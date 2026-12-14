@@ -1,0 +1,54 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  background: var(--surface-200);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-16);
+}
+
+.image-placeholder {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: var(--surface-pink-tint);
+  border-radius: var(--radius-md);
+}
+
+.card h3 {
+  font-size: var(--type-display-md-size);
+  line-height: var(--type-display-md-line);
+  font-weight: var(--type-display-md-weight);
+}
+
+.price {
+  font-family: var(--font-body);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  font-weight: var(--type-label-weight);
+  color: var(--brand-pink-deep);
+}
+
+.description {
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+  color: var(--ink-muted);
+  flex-grow: 1;
+}
+
+.cta {
+  align-self: flex-start;
+  border: none;
+  border-radius: var(--radius-pill);
+  padding: var(--space-8) var(--space-24);
+  background: var(--brand-pink);
+  color: var(--surface-200);
+  font-family: var(--font-body);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  cursor: pointer;
+}
+
+.cta:hover {
+  background: var(--brand-pink-deep);
+}

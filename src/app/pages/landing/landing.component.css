@@ -1,0 +1,115 @@
+/* Flush band of brand-pink/brand-purple blocks (docs/spec.md §6: "bold
+   color blocking") — full width, no outer margin; radius-lg only on the
+   band's own outer bottom corners, not between the two blocks. */
+.hero {
+  display: flex;
+  flex-wrap: wrap;
+  overflow: hidden;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  color: var(--surface-200);
+}
+
+.hero-block {
+  padding: var(--space-64) var(--space-32);
+}
+
+.hero-block-pink {
+  flex: 1.6 1 320px;
+  background: var(--brand-pink);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-16);
+}
+
+.hero-block-purple {
+  flex: 1 1 200px;
+  background: var(--brand-purple);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero h1 {
+  font-size: var(--type-display-xl-size);
+  line-height: var(--type-display-xl-line);
+  font-weight: var(--type-display-xl-weight);
+  max-width: 20ch;
+}
+
+.value-prop {
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
+  max-width: 50ch;
+}
+
+/* Single paint-splash motif, used once as a callout accent in the purple
+   block — not tiled, not a background texture (docs/spec.md §6). */
+.splash {
+  width: 140px;
+  height: 140px;
+  fill: var(--surface-200);
+  opacity: 0.25;
+}
+
+.delivery-blurb {
+  padding: var(--space-24) var(--space-32) 0;
+  color: var(--ink-muted);
+}
+
+.hero-ctas {
+  display: flex;
+  gap: var(--space-16);
+}
+
+.cta {
+  display: inline-block;
+  border-radius: var(--radius-pill);
+  padding: var(--space-12) var(--space-24);
+  font-family: var(--font-body);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.cta-primary {
+  background: var(--brand-pink);
+  color: var(--surface-200);
+  border: none;
+}
+
+.hero .cta-primary {
+  background: var(--surface-200);
+  color: var(--brand-pink-deep);
+}
+
+.cta-secondary {
+  background: transparent;
+  color: var(--surface-200);
+  border: 1px solid var(--surface-200);
+}
+
+.showcase {
+  padding: var(--space-32);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
+
+.showcase-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-24);
+}
+
+.showcase .cta-secondary {
+  align-self: flex-start;
+  border-color: var(--brand-purple);
+  color: var(--brand-purple);
+}
+
+.error {
+  color: var(--brand-pink-deep);
+}
