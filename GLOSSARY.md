@@ -68,6 +68,10 @@ _Avoid_: Finance, Bookkeeper.
 Landing-page text and images managed by a **Content Writer**, stored separately from booking data.
 _Avoid_: CMS, Page Content.
 
+**Setting**:
+A business-wide configuration value (e.g. the WhatsApp number) editable only by **Admin** — distinct from **Content**, which **Content Writer** manages, even where a Setting is displayed on the landing page.
+_Avoid_: Config, Preference.
+
 ### Money
 
 **Quote**:
