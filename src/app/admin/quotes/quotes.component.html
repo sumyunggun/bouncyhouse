@@ -1,0 +1,21 @@
+<section class="admin-section">
+  <h1>Quotes</h1>
+  <table class="admin-table">
+    <thead>
+      <tr>
+        <th>Customer</th>
+        <th>Amount (ZAR)</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (quote of quotes; track quote.customerName) {
+        <tr>
+          <td>{{ quote.customerName }}</td>
+          <td>R{{ quote.amount }}</td>
+          <td><span class="admin-status">{{ quote.status }}</span></td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>

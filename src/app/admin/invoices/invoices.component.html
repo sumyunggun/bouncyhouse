@@ -1,0 +1,21 @@
+<section class="admin-section">
+  <h1>Invoices</h1>
+  <table class="admin-table">
+    <thead>
+      <tr>
+        <th>Customer</th>
+        <th>Amount (ZAR)</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (invoice of invoices; track invoice.customerName) {
+        <tr>
+          <td>{{ invoice.customerName }}</td>
+          <td>R{{ invoice.amount }}</td>
+          <td><span class="admin-status">{{ invoice.status }}</span></td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>

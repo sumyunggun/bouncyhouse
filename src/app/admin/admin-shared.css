@@ -1,0 +1,99 @@
+/* Shared table/section styling for admin section components — imported
+   via @import into each section's own .css file. Uses the design tokens
+   from src/styles.css only (docs/spec.md §6) — no new colors. */
+
+.admin-section h1 {
+  font-size: var(--type-display-md-size);
+  line-height: var(--type-display-md-line);
+  font-weight: var(--type-display-md-weight);
+  margin-bottom: var(--space-16);
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface-200);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.admin-table th,
+.admin-table td {
+  text-align: left;
+  padding: var(--space-12) var(--space-16);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--type-body-size);
+}
+
+.admin-table th {
+  font-family: var(--font-display);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  background: var(--surface-100);
+}
+
+.admin-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.admin-status {
+  display: inline-block;
+  padding: var(--space-4) var(--space-12);
+  border-radius: var(--radius-pill);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-caption-weight);
+  background: var(--surface-pink-tint);
+  color: var(--brand-pink-deep);
+}
+
+.admin-actions button {
+  font-family: var(--font-body);
+  font-size: var(--type-caption-size);
+  font-weight: 600;
+  padding: var(--space-4) var(--space-12);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-200);
+  color: var(--ink);
+  cursor: pointer;
+  margin-right: var(--space-8);
+}
+
+.admin-actions button.primary {
+  background: var(--brand-pink);
+  border-color: var(--brand-pink);
+  color: var(--surface-200);
+}
+
+.admin-form label {
+  display: block;
+  font-family: var(--font-display);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  margin-bottom: var(--space-8);
+}
+
+.admin-form input[type='text'] {
+  width: 320px;
+  max-width: 100%;
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: var(--type-body-size);
+  margin-bottom: var(--space-16);
+}
+
+.admin-form button {
+  font-family: var(--font-body);
+  font-weight: 600;
+  padding: var(--space-8) var(--space-24);
+  border-radius: var(--radius-pill);
+  border: none;
+  background: var(--brand-pink);
+  color: var(--surface-200);
+  cursor: pointer;
+}

@@ -1,0 +1,23 @@
+<section class="admin-section">
+  <h1>Bookings</h1>
+  <table class="admin-table">
+    <thead>
+      <tr>
+        <th>Customer</th>
+        <th>Catalog Items booked</th>
+        <th>Event date</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (booking of bookings; track booking.customerName) {
+        <tr>
+          <td>{{ booking.customerName }}</td>
+          <td>{{ booking.itemsBooked }}</td>
+          <td>{{ booking.eventDate }}</td>
+          <td><span class="admin-status">{{ booking.status }}</span></td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>

@@ -1,0 +1,23 @@
+<section class="admin-section">
+  <h1>Inventory</h1>
+  <table class="admin-table">
+    <thead>
+      <tr>
+        <th>Catalog Item</th>
+        <th>Kind</th>
+        <th>Price (ZAR)</th>
+        <th>Units</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (item of catalogItems; track item.name) {
+        <tr>
+          <td>{{ item.name }}</td>
+          <td>{{ item.kind }}</td>
+          <td>R{{ item.price }}</td>
+          <td>{{ item.unitCount }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>

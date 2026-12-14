@@ -1,0 +1,28 @@
+<section class="admin-section">
+  <h1>Reviews</h1>
+  <table class="admin-table">
+    <thead>
+      <tr>
+        <th>Reviewer</th>
+        <th>Rating</th>
+        <th>Review</th>
+        <th>Status</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (review of reviews; track review.reviewerName) {
+        <tr>
+          <td>{{ review.reviewerName }}</td>
+          <td>{{ review.rating }}/5</td>
+          <td>{{ review.snippet }}</td>
+          <td><span class="admin-status">{{ review.status }}</span></td>
+          <td class="admin-actions">
+            <button type="button" class="primary" (click)="approve(review)">Approve</button>
+            <button type="button" (click)="reject(review)">Reject</button>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>
