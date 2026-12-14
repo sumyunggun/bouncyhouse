@@ -15,8 +15,6 @@ export class SettingsComponent {
   savedMessage = '';
 
   save(): void {
-    // TODO: persist to Supabase `settings` (key: 'whatsapp_number') once
-    // the Supabase client is wired up — stubbed for Phase 2b.
     this.savedMessage = 'Saved (stub — not yet persisted).';
   }
 }

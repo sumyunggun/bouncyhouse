@@ -1,3 +1,4 @@
+import { Type } from '@angular/core';
 import { Routes } from '@angular/router';
 import { LandingComponent } from './pages/landing/landing.component';
 import { ProductsComponent } from './pages/products/products.component';
@@ -13,19 +14,35 @@ import { ContentComponent } from './admin/content/content.component';
 import { ReviewsComponent } from './admin/reviews/reviews.component';
 import { QuotesComponent } from './admin/quotes/quotes.component';
 import { InvoicesComponent } from './admin/invoices/invoices.component';
+import { ADMIN_SECTIONS } from './admin/admin-sections';
 import { roleGuard } from './core/role.guard';
 import { sectionRoleGuard } from './core/section-role.guard';
+
+// Each admin section's component, keyed by its ADMIN_SECTIONS path — the
+// only place that path has to line up with a component, since the Role
+// access for each section lives solely in admin-sections.ts (read by both
+// the nav and the route guards below, so there's one list to keep in
+// sync, not two).
+const ADMIN_SECTION_COMPONENTS: Record<(typeof ADMIN_SECTIONS)[number]['path'], Type<unknown>> = {
+  bookings: BookingsComponent,
+  inventory: InventoryComponent,
+  inquiries: InquiriesComponent,
+  staff: StaffComponent,
+  settings: SettingsComponent,
+  content: ContentComponent,
+  reviews: ReviewsComponent,
+  quotes: QuotesComponent,
+  invoices: InvoicesComponent,
+};
 
 // Public routes (docs/spec.md §3) + /admin shell behind a Role guard
 // (docs/spec.md §4). Public page components are still Phase 1 placeholders
 // (owned by the storefront worker this phase) — see each for its TODO.
 //
-// /admin children: each section is additionally gated by sectionRoleGuard,
-// with its allowed Roles matching admin-sections.ts's ADMIN_SECTIONS (the
-// single source of truth the admin shell's nav also reads) — keep both in
-// sync if a section's Role access ever changes. The bare '/admin' path
-// redirects to 'bookings'; sectionRoleGuard then redirects a non-Admin
-// Role on to the first section it can actually access.
+// /admin children are generated from ADMIN_SECTIONS, each gated by
+// sectionRoleGuard(section.roles). The bare '/admin' path redirects to
+// 'bookings'; sectionRoleGuard then redirects a non-Admin Role on to the
+// first section it can actually access.
 export const routes: Routes = [
   { path: '', component: LandingComponent },
   { path: 'products', component: ProductsComponent },
@@ -37,15 +54,11 @@ export const routes: Routes = [
     canActivate: [roleGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'bookings' },
-      { path: 'bookings', component: BookingsComponent, canActivate: [sectionRoleGuard(['admin'])] },
-      { path: 'inventory', component: InventoryComponent, canActivate: [sectionRoleGuard(['admin'])] },
-      { path: 'inquiries', component: InquiriesComponent, canActivate: [sectionRoleGuard(['admin'])] },
-      { path: 'staff', component: StaffComponent, canActivate: [sectionRoleGuard(['admin'])] },
-      { path: 'settings', component: SettingsComponent, canActivate: [sectionRoleGuard(['admin'])] },
-      { path: 'content', component: ContentComponent, canActivate: [sectionRoleGuard(['admin', 'content_writer'])] },
-      { path: 'reviews', component: ReviewsComponent, canActivate: [sectionRoleGuard(['admin', 'content_writer'])] },
-      { path: 'quotes', component: QuotesComponent, canActivate: [sectionRoleGuard(['admin', 'accounting'])] },
-      { path: 'invoices', component: InvoicesComponent, canActivate: [sectionRoleGuard(['admin', 'accounting'])] },
+      ...ADMIN_SECTIONS.map((section) => ({
+        path: section.path,
+        component: ADMIN_SECTION_COMPONENTS[section.path],
+        canActivate: [sectionRoleGuard(section.roles)],
+      })),
     ],
   },
 ];

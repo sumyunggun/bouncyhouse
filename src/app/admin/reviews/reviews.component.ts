@@ -33,12 +33,10 @@ export class ReviewsComponent {
   ];
 
   approve(review: ReviewRow): void {
-    // TODO: persist review_status = 'approved' via Supabase once wired up.
     review.status = 'approved';
   }
 
   reject(review: ReviewRow): void {
-    // TODO: persist review_status = 'rejected' via Supabase once wired up.
     review.status = 'rejected';
   }
 }
