@@ -1,4 +1,67 @@
-<section>
-  <h1>Book</h1>
-  <p>Booking completion wizard placeholder — date, zone, contact details, submit (docs/spec.md §3).</p>
+<section class="book">
+  <h1>Book your event</h1>
+
+  @if (submitted) {
+    <p class="success">
+      Thanks! We've received your booking request and will be in touch to
+      confirm details and the deposit amount.
+    </p>
+  } @else {
+    <p class="deposit-note">
+      A deposit will be required to confirm your Booking — the exact amount
+      is still to be confirmed (payment provider pending), we'll let you
+      know when we reach out.
+    </p>
+
+    <form (ngSubmit)="onSubmit()" novalidate>
+      <label>
+        Your name
+        <input name="customerName" [(ngModel)]="form.customerName" type="text" />
+      </label>
+      @if (errors['customerName']) {
+        <p class="field-error">{{ errors['customerName'] }}</p>
+      }
+
+      <label>
+        Phone or email
+        <input name="customerContact" [(ngModel)]="form.customerContact" type="text" />
+      </label>
+      @if (errors['customerContact']) {
+        <p class="field-error">{{ errors['customerContact'] }}</p>
+      }
+
+      <label>
+        Event date
+        <input name="eventDate" [(ngModel)]="form.eventDate" type="date" />
+      </label>
+      @if (errors['eventDate']) {
+        <p class="field-error">{{ errors['eventDate'] }}</p>
+      }
+
+      <label>
+        Delivery zone
+        @if (zonesLoadError) {
+          <span class="field-error">{{ zonesLoadError }}</span>
+        } @else {
+          <select name="deliveryZoneId" [(ngModel)]="form.deliveryZoneId">
+            <option value="" disabled>Choose a zone</option>
+            @for (zone of deliveryZones; track zone.id) {
+              <option [value]="zone.id">
+                {{ zone.name }}{{ zone.fee === null ? ' (price on application)' : ' (R' + zone.fee + ')' }}
+              </option>
+            }
+          </select>
+        }
+      </label>
+      @if (errors['deliveryZoneId']) {
+        <p class="field-error">{{ errors['deliveryZoneId'] }}</p>
+      }
+
+      @if (submitError) {
+        <p class="field-error">{{ submitError }}</p>
+      }
+
+      <button type="submit" class="cta cta-primary">Submit Booking</button>
+    </form>
+  }
 </section>

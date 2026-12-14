@@ -3,14 +3,16 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
-    "build": "ng build",
+    "env:write": "bun run scripts/write-env.ts",
+    "start": "bun run env:write && ng serve",
+    "build": "bun run env:write && ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.db.json",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:seed:delivery-zones": "bun run db/seed/delivery-zones.ts"
+    "db:seed:delivery-zones": "bun run db/seed/delivery-zones.ts",
+    "db:seed:catalog-items": "bun run db/seed/catalog-items.ts"
   },
   "private": true,
   "dependencies": {
@@ -21,6 +23,7 @@
     "@angular/platform-browser": "^19.2.0",
     "@angular/platform-browser-dynamic": "^19.2.0",
     "@angular/router": "^19.2.0",
+    "@supabase/supabase-js": "^2.120.0",
     "drizzle-orm": "^0.45.4",
     "postgres": "^4.3.0",
     "rxjs": "~7.8.0",

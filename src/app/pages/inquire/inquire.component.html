@@ -1,4 +1,56 @@
-<section>
-  <h1>Inquire</h1>
-  <p>Standalone Inquiry form placeholder — no items required (docs/spec.md §3).</p>
+<section class="inquire">
+  <h1>Ask us a question</h1>
+  <p class="intro">
+    Not ready to book yet? Tell us about your event and we'll get back to
+    you with advice and a quote.
+  </p>
+
+  @if (submitted) {
+    <p class="success">Thanks! We've received your inquiry and will be in touch.</p>
+  } @else {
+    <form (ngSubmit)="onSubmit()" novalidate>
+      <label>
+        Your name
+        <input name="customerName" [(ngModel)]="form.customerName" type="text" />
+      </label>
+      @if (errors['customerName']) {
+        <p class="field-error">{{ errors['customerName'] }}</p>
+      }
+
+      <label>
+        Phone or email
+        <input name="customerContact" [(ngModel)]="form.customerContact" type="text" />
+      </label>
+      @if (errors['customerContact']) {
+        <p class="field-error">{{ errors['customerContact'] }}</p>
+      }
+
+      <label>
+        Event date
+        <input name="eventDate" [(ngModel)]="form.eventDate" type="date" />
+      </label>
+      @if (errors['eventDate']) {
+        <p class="field-error">{{ errors['eventDate'] }}</p>
+      }
+
+      <label>
+        Guest count (optional)
+        <input name="guestCount" [(ngModel)]="form.guestCount" type="number" min="1" />
+      </label>
+      @if (errors['guestCount']) {
+        <p class="field-error">{{ errors['guestCount'] }}</p>
+      }
+
+      <label>
+        Tell us more (optional)
+        <textarea name="note" [(ngModel)]="form.note" rows="4"></textarea>
+      </label>
+
+      @if (submitError) {
+        <p class="field-error">{{ submitError }}</p>
+      }
+
+      <button type="submit" class="cta cta-primary">Send Inquiry</button>
+    </form>
+  }
 </section>

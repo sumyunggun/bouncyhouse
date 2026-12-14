@@ -1,0 +1,94 @@
+.hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-16);
+  padding: var(--space-64) var(--space-32);
+  background: linear-gradient(135deg, var(--brand-pink) 0%, var(--brand-purple) 100%);
+  border-radius: var(--radius-lg);
+  margin: var(--space-24);
+  color: var(--surface-200);
+}
+
+.hero h1 {
+  font-size: var(--type-display-xl-size);
+  line-height: var(--type-display-xl-line);
+  font-weight: var(--type-display-xl-weight);
+  max-width: 20ch;
+}
+
+.value-prop {
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
+  max-width: 50ch;
+}
+
+/* Single paint-splash motif, used once as a callout accent behind the
+   headline — not tiled, not a background texture (docs/spec.md §6). */
+.splash {
+  position: absolute;
+  top: -20px;
+  right: -20px;
+  width: 220px;
+  height: 220px;
+  fill: var(--surface-200);
+  opacity: 0.12;
+}
+
+.hero-ctas {
+  display: flex;
+  gap: var(--space-16);
+}
+
+.cta {
+  display: inline-block;
+  border-radius: var(--radius-pill);
+  padding: var(--space-12) var(--space-24);
+  font-family: var(--font-body);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.cta-primary {
+  background: var(--brand-pink);
+  color: var(--surface-200);
+  border: none;
+}
+
+.hero .cta-primary {
+  background: var(--surface-200);
+  color: var(--brand-pink-deep);
+}
+
+.cta-secondary {
+  background: transparent;
+  color: var(--surface-200);
+  border: 1px solid var(--surface-200);
+}
+
+.showcase {
+  padding: var(--space-32);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
+
+.showcase-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-24);
+}
+
+.showcase .cta-secondary {
+  align-self: flex-start;
+  border-color: var(--brand-purple);
+  color: var(--brand-purple);
+}
+
+.error {
+  color: var(--brand-pink-deep);
+}

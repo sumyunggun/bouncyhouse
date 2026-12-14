@@ -1,4 +1,20 @@
-<section>
+<section class="products">
   <h1>Products</h1>
-  <p>Catalog grid + sidebar (date, delivery zone, running total) placeholder — Booking gets built up here (docs/spec.md §3).</p>
+  <p class="intro">
+    Browse everything we offer. Ready to book? Head to the
+    <a routerLink="/book">booking form</a> — item selection as part of the
+    booking flow is coming in a later phase.
+  </p>
+
+  @if (loadError) {
+    <p class="error">{{ loadError }}</p>
+  } @else if (items.length === 0) {
+    <p>Loading our catalog…</p>
+  } @else {
+    <div class="grid">
+      @for (item of items; track item.id) {
+        <app-catalog-item-card [item]="item" ctaLabel="Request" />
+      }
+    </div>
+  }
 </section>
