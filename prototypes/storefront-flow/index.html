@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<!--
+  PROTOTYPE — throwaway code, not production.
+  Answers: wayfinder issue #9, "Prototype storefront booking/inquiry flow".
+  Three structurally different variants of the storefront flow, switchable via ?variant=A|B|C.
+  No real backend: availability, pricing and submission are stubbed in memory.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>bouncyhouse — storefront flow prototype</title>
+<style>
+  :root { --accent: #6b5fd9; --ink: #1f2430; --muted: #6b7280; --line: #e3e3ea; --bg: #fafafe; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: var(--ink); background: #fff; }
+  .hidden { display: none !important; }
+  .pill { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #efecfc; color: var(--accent); font-weight: 600; }
+  button { font: inherit; cursor: pointer; }
+  .item-card { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--bg); }
+  .item-card h4 { margin: 0 0 4px 0; font-size: 14px; }
+  .item-card p { margin: 0 0 8px 0; font-size: 12px; color: var(--muted); }
+  .zone-pill { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 13px; cursor: pointer; background: #fff; }
+  .zone-pill.selected { border-color: var(--accent); background: #efecfc; }
+  input, select, textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; width: 100%; }
+  label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; margin-top: 10px; }
+  .primary-btn { background: var(--accent); color: #fff; border: none; border-radius: 8px; padding: 10px 18px; font-weight: 600; }
+  .ghost-btn { background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 10px 18px; font-weight: 600; }
+
+  /* WhatsApp floating button, shared across all variants */
+  #wa-float { position: fixed; bottom: 70px; right: 20px; background: #25D366; color: #fff; border-radius: 999px;
+    width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; font-size: 22px;
+    text-decoration: none; box-shadow: 0 4px 14px rgba(0,0,0,.2); z-index: 50; }
+
+  /* Switcher bar */
+  #switcher { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: #1f2430; color: #fff;
+    border-radius: 999px; padding: 8px 6px; display: flex; align-items: center; gap: 10px; z-index: 100; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+  #switcher button { background: transparent; border: none; color: #fff; font-size: 16px; padding: 4px 10px; border-radius: 999px; }
+  #switcher button:hover { background: rgba(255,255,255,.15); }
+  #switcher .label { font-size: 12px; padding: 0 6px; }
+
+  /* Variant A: grid + persistent sidebar */
+  .a-layout { display: flex; gap: 20px; padding: 24px; max-width: 1100px; margin: 0 auto 80px; }
+  .a-main { flex: 1; min-width: 0; }
+  .a-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+  .a-sidebar { width: 280px; flex-shrink: 0; border: 1px solid var(--line); border-radius: 12px; padding: 16px; height: fit-content; position: sticky; top: 20px; }
+
+  /* Variant B: step wizard */
+  .b-wrap { max-width: 640px; margin: 0 auto 80px; padding: 24px; }
+  .b-steps { display: flex; gap: 6px; margin-bottom: 20px; }
+  .b-steps .dot { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
+  .b-steps .dot.done { background: var(--accent); }
+  .b-step { display: none; }
+  .b-step.active { display: block; }
+  .b-item-row { display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; }
+  .b-nav { display: flex; justify-content: space-between; margin-top: 20px; }
+
+  /* Variant C: single scroll landing */
+  .c-wrap { max-width: 760px; margin: 0 auto 80px; }
+  .c-hero { padding: 48px 24px; text-align: center; background: linear-gradient(180deg, var(--bg), #fff); }
+  .c-hero h1 { font-size: 26px; margin: 0 0 8px; }
+  .c-section { padding: 24px; }
+  .c-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+  .c-cta-row { display: flex; gap: 12px; justify-content: center; padding: 24px; }
+  .c-slideover { position: fixed; top: 0; right: 0; height: 100%; width: 360px; max-width: 90vw; background: #fff;
+    box-shadow: -8px 0 24px rgba(0,0,0,.15); padding: 20px; transform: translateX(100%); transition: transform .2s; z-index: 80; overflow-y: auto; }
+  .c-slideover.open { transform: translateX(0); }
+  .c-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.3); z-index: 70; display: none; }
+  .c-overlay.open { display: block; }
+</style>
+</head>
+<body>
+
+<div id="root"></div>
+
+<a id="wa-float" href="https://wa.me/00000000000?text=Hi%2C%20I%20saw%20your%20bouncyhouse%20page%20and%20have%20a%20question" target="_blank" rel="noopener" title="Chat on WhatsApp">💬</a>
+
+<div id="switcher">
+  <button id="prev">←</button>
+  <span class="label" id="switcher-label">A — Grid + sidebar</span>
+  <button id="next">→</button>
+</div>
+
+<script>
+// ---- shared stub data (no backend) ----
+const CATALOG = [
+  { id: 'jc', name: 'Jumping Castle', blurb: 'Classic bounce house, seats ~15 kids', price: 650 },
+  { id: 'mf', name: 'Mobile Fridge', blurb: 'Keeps drinks cold all event', price: 400 },
+  { id: 'ct', name: 'Cabana Tent', blurb: 'Shade for ~20 guests', price: 550 },
+  { id: 'gen', name: 'Generator', blurb: 'Backup power, 5kVA', price: 300 },
+  { id: 'bar', name: 'Bar Service', blurb: 'Staffed bartender, 4hr session', price: 900 },
+];
+const ZONES = [
+  { id: 'local', name: 'Local (Rustenburg cluster)', fee: 0 },
+  { id: 'regional', name: 'Regional', fee: 250 },
+  { id: 'poa', name: 'Outside our zones (POA)', fee: null },
+];
+
+const state = {
+  selected: new Set(),
+  date: '',
+  zone: 'local',
+  mode: 'booking', // 'booking' | 'inquiry'
+  name: '', contact: '', guests: '', note: '',
+  submitted: null,
+};
+
+function toggleItem(id) {
+  state.selected.has(id) ? state.selected.delete(id) : state.selected.add(id);
+  render();
+}
+function total() {
+  const itemsTotal = CATALOG.filter(c => state.selected.has(c.id)).reduce((s, c) => s + c.price, 0);
+  const zone = ZONES.find(z => z.id === state.zone);
+  const fee = zone.fee === null ? 'POA' : zone.fee;
+  return { itemsTotal, fee };
+}
+function submit(mode) {
+  state.submitted = { mode, at: new Date().toLocaleTimeString() };
+  render();
+}
+
+// ---- Variant A: catalog grid + persistent sidebar ----
+function renderA() {
+  const { itemsTotal, fee } = total();
+  return `
+    <div class="a-layout">
+      <div class="a-main">
+        <h2>Browse what you need</h2>
+        <div class="a-grid">
+          ${CATALOG.map(c => `
+            <div class="item-card">
+              <h4>${c.name}</h4>
+              <p>${c.blurb} · R${c.price}</p>
+              <button class="${state.selected.has(c.id) ? 'primary-btn' : 'ghost-btn'}" onclick="toggleItem('${c.id}')">
+                ${state.selected.has(c.id) ? 'Added ✓' : 'Add'}
+              </button>
+            </div>`).join('')}
+        </div>
+      </div>
+      <div class="a-sidebar">
+        <h3>Your selection</h3>
+        <label>Event date</label>
+        <input type="date" value="${state.date}" onchange="state.date=this.value; render()" />
+        <label>Delivery zone</label>
+        ${ZONES.map(z => `
+          <div class="zone-pill ${state.zone === z.id ? 'selected' : ''}" style="margin-bottom:6px" onclick="state.zone='${z.id}'; render()">
+            ${z.name} — ${z.fee === null ? 'POA' : (z.fee === 0 ? 'Free' : 'R' + z.fee)}
+          </div>`).join('')}
+        <p style="font-size:13px;margin-top:14px">Items: R${itemsTotal} + delivery ${fee === 'POA' ? '(POA)' : 'R' + fee}</p>
+        ${renderActions()}
+      </div>
+    </div>`;
+}
+
+// ---- Variant B: linear step wizard ----
+let bStep = 1;
+function bGoto(n) { bStep = n; render(); }
+function renderB() {
+  const { itemsTotal, fee } = total();
+  const steps = [1,2,3,4];
+  return `
+    <div class="b-wrap">
+      <div class="b-steps">${steps.map(s => `<div class="dot ${s <= bStep ? 'done' : ''}"></div>`).join('')}</div>
+
+      <div class="b-step ${bStep===1?'active':''}">
+        <h2>1. When's your event?</h2>
+        <label>Event date</label>
+        <input type="date" value="${state.date}" onchange="state.date=this.value" />
+        <div class="b-nav"><span></span><button class="primary-btn" onclick="bGoto(2)">Next</button></div>
+      </div>
+
+      <div class="b-step ${bStep===2?'active':''}">
+        <h2>2. What do you need?</h2>
+        ${CATALOG.map(c => `
+          <div class="b-item-row">
+            <div><strong>${c.name}</strong><div style="font-size:12px;color:var(--muted)">${c.blurb} · R${c.price}</div></div>
+            <button class="${state.selected.has(c.id) ? 'primary-btn' : 'ghost-btn'}" onclick="toggleItem('${c.id}'); bGoto(2)">
+              ${state.selected.has(c.id) ? 'Added ✓' : 'Add'}
+            </button>
+          </div>`).join('')}
+        <div class="b-nav"><button class="ghost-btn" onclick="bGoto(1)">Back</button><button class="primary-btn" onclick="bGoto(3)">Next</button></div>
+      </div>
+
+      <div class="b-step ${bStep===3?'active':''}">
+        <h2>3. Where's delivery?</h2>
+        ${ZONES.map(z => `
+          <div class="zone-pill ${state.zone === z.id ? 'selected' : ''}" style="margin-bottom:6px" onclick="state.zone='${z.id}'; bGoto(3)">
+            ${z.name} — ${z.fee === null ? 'POA' : (z.fee === 0 ? 'Free' : 'R' + z.fee)}
+          </div>`).join('')}
+        <div class="b-nav"><button class="ghost-btn" onclick="bGoto(2)">Back</button><button class="primary-btn" onclick="bGoto(4)">Next</button></div>
+      </div>
+
+      <div class="b-step ${bStep===4?'active':''}">
+        <h2>4. You or us — booking or just asking?</h2>
+        <p style="font-size:13px;color:var(--muted)">Items: R${itemsTotal} + delivery ${fee === 'POA' ? '(POA)' : 'R' + fee}</p>
+        ${renderActions()}
+        <div class="b-nav"><button class="ghost-btn" onclick="bGoto(3)">Back</button><span></span></div>
+      </div>
+    </div>`;
+}
+
+// ---- Variant C: single-scroll landing with slide-over forms ----
+let cSlideOpen = null; // null | 'booking' | 'inquiry'
+function cOpenSlide(mode) { cSlideOpen = mode; render(); }
+function cCloseSlide() { cSlideOpen = null; render(); }
+function renderC() {
+  const { itemsTotal, fee } = total();
+  return `
+    <div class="c-overlay ${cSlideOpen ? 'open' : ''}" onclick="cCloseSlide()"></div>
+    <div class="c-wrap">
+      <div class="c-hero">
+        <h1>Make your event unforgettable</h1>
+        <p style="color:var(--muted)">Jumping castles, cooling, shade, power and a bartender — North West, South Africa.</p>
+      </div>
+      <div class="c-section">
+        <h3>What we offer</h3>
+        <div class="c-grid">
+          ${CATALOG.map(c => `
+            <div class="item-card">
+              <h4>${c.name}</h4>
+              <p>${c.blurb} · R${c.price}</p>
+              <button class="${state.selected.has(c.id) ? 'primary-btn' : 'ghost-btn'}" onclick="toggleItem('${c.id}')">
+                ${state.selected.has(c.id) ? 'Added ✓' : 'Add'}
+              </button>
+            </div>`).join('')}
+        </div>
+      </div>
+      <div class="c-section">
+        <h3>Delivery area</h3>
+        ${ZONES.map(z => `
+          <div class="zone-pill ${state.zone === z.id ? 'selected' : ''}" style="margin-bottom:6px" onclick="state.zone='${z.id}'; render()">
+            ${z.name} — ${z.fee === null ? 'POA' : (z.fee === 0 ? 'Free' : 'R' + z.fee)}
+          </div>`).join('')}
+        <p style="font-size:13px;color:var(--muted)">Items: R${itemsTotal} + delivery ${fee === 'POA' ? '(POA)' : 'R' + fee}</p>
+      </div>
+      <div class="c-cta-row">
+        <button class="primary-btn" onclick="cOpenSlide('booking')">Request a Booking</button>
+        <button class="ghost-btn" onclick="cOpenSlide('inquiry')">Just ask us a question</button>
+      </div>
+    </div>
+    <div class="c-slideover ${cSlideOpen ? 'open' : ''}">
+      ${cSlideOpen ? `<h3>${cSlideOpen === 'booking' ? 'Request a Booking' : 'Ask a question'}</h3>` +
+        (cSlideOpen === 'booking' ? renderBookingForm() : renderInquiryForm()) +
+        `<button class="ghost-btn" style="margin-top:10px" onclick="cCloseSlide()">Close</button>` : ''}
+    </div>`;
+}
+
+// ---- shared form fragments ----
+function renderActions() {
+  if (state.submitted) {
+    return `<p style="margin-top:14px;color:#1a9e5c;font-weight:600">✓ ${state.submitted.mode === 'booking' ? 'Booking' : 'Inquiry'} submitted at ${state.submitted.at} (stub — no backend)</p>`;
+  }
+  return `
+    <div style="margin-top:14px">
+      <button class="primary-btn" onclick="submit('booking')" ${state.selected.size === 0 ? 'disabled title="pick at least one item"' : ''}>Request Booking</button>
+      <button class="ghost-btn" style="margin-top:8px" onclick="submit('inquiry')">Just ask a question (Inquiry)</button>
+    </div>`;
+}
+function renderBookingForm() {
+  const { itemsTotal, fee } = total();
+  return `
+    <p style="font-size:13px;color:var(--muted)">Items: R${itemsTotal} + delivery ${fee === 'POA' ? '(POA)' : 'R' + fee}</p>
+    <label>Your name</label><input value="${state.name}" onchange="state.name=this.value" />
+    <label>Phone / email</label><input value="${state.contact}" onchange="state.contact=this.value" />
+    <label>Event date</label><input type="date" value="${state.date}" onchange="state.date=this.value" />
+    <button class="primary-btn" style="margin-top:14px" onclick="submit('booking')">Submit Booking</button>
+    ${state.submitted && state.submitted.mode === 'booking' ? `<p style="color:#1a9e5c;margin-top:8px">✓ submitted (stub)</p>` : ''}`;
+}
+function renderInquiryForm() {
+  return `
+    <p style="font-size:13px;color:var(--muted)">No items needed — just tell us what you're thinking.</p>
+    <label>Your name</label><input value="${state.name}" onchange="state.name=this.value" />
+    <label>Phone / email</label><input value="${state.contact}" onchange="state.contact=this.value" />
+    <label>Rough guest count</label><input value="${state.guests}" onchange="state.guests=this.value" />
+    <label>What are you thinking?</label><textarea rows="3" onchange="state.note=this.value"></textarea>
+    <button class="primary-btn" style="margin-top:14px" onclick="submit('inquiry')">Submit Inquiry</button>
+    ${state.submitted && state.submitted.mode === 'inquiry' ? `<p style="color:#1a9e5c;margin-top:8px">✓ submitted (stub)</p>` : ''}`;
+}
+
+// ---- variant switcher plumbing ----
+const VARIANTS = {
+  A: { label: 'A — Grid + sidebar', render: renderA },
+  B: { label: 'B — Step wizard', render: renderB },
+  C: { label: 'C — Single-scroll landing', render: renderC },
+};
+const order = ['A', 'B', 'C'];
+
+function currentVariant() {
+  const params = new URLSearchParams(location.search);
+  return VARIANTS[params.get('variant')] ? params.get('variant') : 'A';
+}
+function setVariant(key) {
+  const params = new URLSearchParams(location.search);
+  params.set('variant', key);
+  history.replaceState(null, '', '?' + params.toString());
+  render();
+}
+function render() {
+  const key = currentVariant();
+  document.getElementById('root').innerHTML = VARIANTS[key].render();
+  document.getElementById('switcher-label').textContent = VARIANTS[key].label;
+}
+document.getElementById('prev').onclick = () => {
+  const i = order.indexOf(currentVariant());
+  setVariant(order[(i - 1 + order.length) % order.length]);
+};
+document.getElementById('next').onclick = () => {
+  const i = order.indexOf(currentVariant());
+  setVariant(order[(i + 1) % order.length]);
+};
+document.addEventListener('keydown', (e) => {
+  const tag = (document.activeElement || {}).tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  if (e.key === 'ArrowLeft') document.getElementById('prev').click();
+  if (e.key === 'ArrowRight') document.getElementById('next').click();
+});
+
+render();
+</script>
+</body>
+</html>
