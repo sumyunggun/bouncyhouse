@@ -1,0 +1,84 @@
+/* Global styles. Design tokens below — see the design system link in
+   docs/spec.md §6 for full rationale/usage rules and component previews.
+   This phase: tokens only, not a component library. */
+
+:root {
+  /* Colors */
+  --surface-100: #fbf8f5;
+  --surface-200: #ffffff;
+  --surface-pink-tint: #fbe7ee;
+  --ink: #3a2e28;
+  --ink-muted: #8c8178;
+  --brand-pink: #df678c;
+  --brand-pink-deep: #c14d72;
+  --brand-purple: #3d155f;
+  --border: #ece4dd;
+
+  /* Fonts */
+  --font-display: 'Poppins', sans-serif;
+  --font-body: 'Work Sans', sans-serif;
+
+  /* Type scale: size / line-height / weight */
+  --type-display-xl-size: 56px;
+  --type-display-xl-line: 58px;
+  --type-display-xl-weight: 800;
+
+  --type-display-lg-size: 40px;
+  --type-display-lg-line: 44px;
+  --type-display-lg-weight: 800;
+
+  --type-display-md-size: 28px;
+  --type-display-md-line: 32px;
+  --type-display-md-weight: 700;
+
+  --type-body-lg-size: 18px;
+  --type-body-lg-line: 27px;
+  --type-body-lg-weight: 400;
+
+  --type-body-size: 15px;
+  --type-body-line: 22px;
+  --type-body-weight: 400;
+
+  --type-caption-size: 12px;
+  --type-caption-line: 16px;
+  --type-caption-weight: 500;
+
+  --type-label-size: 13px;
+  --type-label-line: 16px;
+  --type-label-weight: 600;
+
+  /* Spacing scale */
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+  --space-64: 64px;
+
+  /* Radius — every button/CTA/chip uses --radius-pill, no exceptions */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 24px;
+  --radius-pill: 9999px;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--surface-100);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+  font-weight: var(--type-body-weight);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  margin: 0;
+}

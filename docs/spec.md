@@ -6,14 +6,14 @@ Terminology throughout follows [GLOSSARY.md](../GLOSSARY.md) — read that first
 
 ## 1. Overview
 
-A single-location events-rental business (North West, South Africa; ZAR; English) renting physical equipment (Jumping Castle, Mobile Fridge, Cabana Tent, Generator) and a staffed Bar Service. Customers book as guests (no login). Staff use role-gated admin screens. Built as an Angular SPA + Supabase backend (Postgres/Auth/Storage), migrations managed by Drizzle, package manager Bun, hosted on Netlify.
+A single-location events-rental business (North West, South Africa; ZAR; English) renting physical equipment (Jumping Castle, Mobile Fridge, Cabana Tent, Generator, Stretch Tent, Tables & Chairs, Themed Decorations) and a staffed Bar Service. Customers book as guests (no login). Staff use role-gated admin screens. Built as an Angular SPA + Supabase backend (Postgres/Auth/Storage), migrations managed by Drizzle, package manager Bun, hosted on Netlify.
 
 ## 2. Data model
 
 Entity definitions: see [GLOSSARY.md](../GLOSSARY.md). Below is the relational shape, not final column-level DDL.
 
 - **Customer** — not a stored account; captured inline on Booking/Inquiry (name, contact).
-- **Catalog Item** — `id, name, description, price, kind ('equipment' | 'bar_service')`. 5 rows, hardcoded English (no locale column — see i18n decision below).
+- **Catalog Item** — `id, name, description, price, kind ('equipment' | 'bar_service')`. 8 rows (Jumping Castle, Mobile Fridge, Cabana Tent, Generator, Stretch Tent, Tables & Chairs, Themed Decorations, Bar Service), hardcoded English (no locale column — see i18n decision below).
 - **Unit** — `id, catalog_item_id, label` (e.g. "Jumping Castle #2"). One or more per Catalog Item.
 - **Booking** — `id, customer_name, customer_contact, event_date, delivery_zone_id (TBD), status, created_at`. Links to one or more Units/Bar Service sessions via a join table `booking_items (booking_id, unit_id, bar_service_session_id)`.
 - **Inquiry** — `id, customer_name, customer_contact, event_date, guest_count, note, created_at`. No items.
