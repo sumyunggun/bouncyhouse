@@ -1,6 +1,6 @@
 # bouncyhouse
 
-Angular SPA + backend for a small/medium events rental business (jumping castles, mobile fridges, cabana tents, generators).
+Angular SPA + backend for a small/medium events rental business (jumping castles, mobile fridges, cabana tents, generators, stretch tents, tables & chairs, themed decorations, and a staffed bar service).
 
 Phase 1 scaffold is in place: Angular standalone-component SPA (`src/`), Drizzle schema + migration setup (`db/`), design tokens in `src/styles.css`. See `docs/spec.md` for the handoff spec and `GLOSSARY.md` for domain terminology.
 

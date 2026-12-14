@@ -11,7 +11,7 @@ The person who submits a **Booking** or **Inquiry**, identified only by contact 
 _Avoid_: User, Account, Guest.
 
 **Catalog Item**:
-A type of thing bouncyhouse offers for booking — a physical equipment category (Jumping Castle, Mobile Fridge, Cabana Tent, Generator) or the staffed **Bar Service**.
+A type of thing bouncyhouse offers for booking — a physical equipment category (Jumping Castle, Mobile Fridge, Cabana Tent, Generator, Stretch Tent, Tables & Chairs, Themed Decorations) or the staffed **Bar Service**.
 _Avoid_: Product, Service, Rental Item.
 
 **Unit**:

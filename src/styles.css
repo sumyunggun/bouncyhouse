@@ -4,18 +4,18 @@
 
 :root {
   /* Colors */
-  --surface-100: #faf8f1;
+  --surface-100: #fbf8f5;
   --surface-200: #ffffff;
-  --ink: #16140f;
-  --ink-muted: #5b584e;
-  --brand-lime: #d7ff4a;
-  --brand-lime-deep: #9ed400;
-  --accent-lavender: #d9c9fb;
-  --signal-splash: #16140f;
-  --border: #e7e3d5;
+  --surface-pink-tint: #fbe7ee;
+  --ink: #3a2e28;
+  --ink-muted: #8c8178;
+  --brand-pink: #df678c;
+  --brand-pink-deep: #c14d72;
+  --brand-purple: #3d155f;
+  --border: #ece4dd;
 
   /* Fonts */
-  --font-display: 'Bricolage Grotesque', sans-serif;
+  --font-display: 'Poppins', sans-serif;
   --font-body: 'Work Sans', sans-serif;
 
   /* Type scale: size / line-height / weight */

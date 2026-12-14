@@ -4,7 +4,8 @@ import { pgEnum, pgTable, text, numeric, uuid } from 'drizzle-orm/pg-core';
 export const catalogItemKind = pgEnum('catalog_item_kind', ['equipment', 'bar_service']);
 
 // Catalog Item — a type of thing bouncyhouse offers for booking
-// (Jumping Castle, Mobile Fridge, Cabana Tent, Generator, or Bar Service).
+// (Jumping Castle, Mobile Fridge, Cabana Tent, Generator, Stretch Tent,
+// Tables & Chairs, Themed Decorations, or Bar Service).
 // Hardcoded English per spec §5 (i18n) — no locale column here.
 export const catalogItems = pgTable('catalog_items', {
   id: uuid('id').defaultRandom().primaryKey(),
