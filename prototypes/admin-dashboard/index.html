@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<!--
+  PROTOTYPE — throwaway code, not production.
+  Answers: wayfinder issue #10, "Prototype admin dashboard layout per role".
+  Three structurally different admin SHELL approaches, switchable via ?variant=A|B|C.
+  A role selector (independent of the variant switcher) simulates being logged in as
+  Admin / Content Writer / Accounting, to see how each variant handles role boundaries.
+  No real backend: all data is stubbed in memory.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>bouncyhouse — admin dashboard prototype</title>
+<style>
+  :root { --accent: #6b5fd9; --ink: #1f2430; --muted: #6b7280; --line: #e3e3ea; --bg: #fafafe; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: var(--ink); background: #fff; }
+  button { font: inherit; cursor: pointer; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: var(--bg); margin-bottom: 10px; }
+  .card h4 { margin: 0 0 4px; font-size: 14px; }
+  .card p { margin: 0; font-size: 12px; color: var(--muted); }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: #efecfc; color: var(--accent); margin-left: 6px; }
+  .primary-btn { background: var(--accent); color: #fff; border: none; border-radius: 8px; padding: 7px 14px; font-weight: 600; font-size: 13px; }
+  .ghost-btn { background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; font-weight: 600; font-size: 13px; }
+
+  /* role picker (simulated login) */
+  #role-picker { position: fixed; top: 14px; right: 14px; background: #1f2430; color: #fff; border-radius: 10px; padding: 8px 10px; z-index: 100; font-size: 12px; display: flex; gap: 6px; align-items: center; }
+  #role-picker select { background: #343b4d; color: #fff; border: none; border-radius: 6px; padding: 4px 6px; }
+
+  /* switcher bar (variant) */
+  #switcher { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: #1f2430; color: #fff;
+    border-radius: 999px; padding: 8px 6px; display: flex; align-items: center; gap: 10px; z-index: 100; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+  #switcher button { background: transparent; border: none; color: #fff; font-size: 16px; padding: 4px 10px; border-radius: 999px; }
+  #switcher button:hover { background: rgba(255,255,255,.15); }
+  #switcher .label { font-size: 12px; padding: 0 6px; }
+
+  /* Variant A: one shell, nav items filtered by role */
+  .shell-a { display: flex; min-height: 100vh; }
+  .shell-a nav { width: 200px; border-right: 1px solid var(--line); padding: 20px 14px; flex-shrink: 0; }
+  .shell-a nav .brand { font-weight: 700; margin-bottom: 18px; }
+  .shell-a nav a { display: block; padding: 8px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 13px; margin-bottom: 2px; }
+  .shell-a nav a.active { background: #efecfc; color: var(--accent); font-weight: 600; }
+  .shell-a main { flex: 1; padding: 24px 28px; }
+
+  /* Variant B: full shell, full nav always visible, disabled items greyed, adaptive home */
+  .shell-b { display: flex; min-height: 100vh; }
+  .shell-b nav { width: 200px; border-right: 1px solid var(--line); padding: 20px 14px; flex-shrink: 0; }
+  .shell-b nav .brand { font-weight: 700; margin-bottom: 18px; }
+  .shell-b nav a { display: block; padding: 8px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 13px; margin-bottom: 2px; }
+  .shell-b nav a.active { background: #efecfc; color: var(--accent); font-weight: 600; }
+  .shell-b nav a.disabled { color: #c7c9d1; cursor: not-allowed; }
+  .shell-b main { flex: 1; padding: 24px 28px; }
+  .shell-b .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px,1fr)); gap: 10px; margin-bottom: 20px; }
+  .shell-b .kpi { border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  .shell-b .kpi .num { font-size: 22px; font-weight: 700; }
+  .shell-b .kpi .lbl { font-size: 11px; color: var(--muted); }
+
+  /* Variant C: role gets its own distinct minimal app, no shared sidebar */
+  .shell-c-admin { display: flex; min-height: 100vh; }
+  .shell-c-admin nav { width: 200px; border-right: 1px solid var(--line); padding: 20px 14px; }
+  .shell-c-admin nav a { display: block; padding: 8px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 13px; }
+  .shell-c-admin nav a.active { background: #efecfc; color: var(--accent); font-weight: 600; }
+  .shell-c-admin main { flex: 1; padding: 24px 28px; }
+  .shell-c-mini { max-width: 480px; margin: 0 auto; padding: 40px 20px; }
+  .shell-c-mini .top-tabs { display: flex; gap: 8px; margin-bottom: 20px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+  .shell-c-mini .top-tabs button { background: none; border: none; font-size: 13px; padding: 6px 10px; border-radius: 6px; color: var(--muted); }
+  .shell-c-mini .top-tabs button.active { background: #efecfc; color: var(--accent); font-weight: 600; }
+</style>
+</head>
+<body>
+
+<div id="root"></div>
+
+<div id="role-picker">
+  Logged in as:
+  <select id="role-select" onchange="state.role=this.value; state.section=null; render()">
+    <option value="admin">Admin</option>
+    <option value="content">Content Writer</option>
+    <option value="accounting">Accounting</option>
+  </select>
+</div>
+
+<div id="switcher">
+  <button id="prev">←</button>
+  <span class="label" id="switcher-label">A — Filtered nav, one shell</span>
+  <button id="next">→</button>
+</div>
+
+<script>
+// ---- stub data ----
+const DATA = {
+  bookings: [
+    { id: 1, who: 'Thabo M.', date: '2026-12-20', items: 'Jumping Castle, Generator', status: 'confirmed' },
+    { id: 2, who: 'Lerato K.', date: '2026-12-27', items: 'Bar Service, Cabana Tent', status: 'pending' },
+  ],
+  inquiries: [
+    { id: 1, who: 'Sipho N.', note: '100 guests, not sure what we need', date: '2026-12-10' },
+  ],
+  inventory: [
+    { id: 1, name: 'Jumping Castle #1', status: 'available' },
+    { id: 2, name: 'Jumping Castle #2', status: 'booked 2026-12-20' },
+    { id: 3, name: 'Generator', status: 'available' },
+  ],
+  content: [
+    { id: 1, section: 'Hero headline', value: 'Make your event unforgettable' },
+    { id: 2, section: 'About blurb', value: 'Family-run events rental in the North West...' },
+  ],
+  reviews: [
+    { id: 1, who: 'Thabo M.', text: 'Great service, kids loved the castle!', status: 'pending' },
+  ],
+  quotes: [
+    { id: 1, who: 'Sipho N.', amount: 4200, status: 'sent' },
+  ],
+  invoices: [
+    { id: 1, who: 'Thabo M.', amount: 1950, status: 'deposit_paid' },
+    { id: 2, who: 'Lerato K.', amount: 2600, status: 'unpaid' },
+  ],
+  settings: { whatsapp: '+27 00 000 0000' },
+};
+
+const SECTIONS = {
+  bookings: { label: 'Bookings', roles: ['admin'] },
+  inquiries: { label: 'Inquiries', roles: ['admin'] },
+  inventory: { label: 'Inventory', roles: ['admin'] },
+  content: { label: 'Content', roles: ['admin', 'content'] },
+  reviews: { label: 'Review approval', roles: ['admin', 'content'] },
+  quotes: { label: 'Quotes', roles: ['admin', 'accounting'] },
+  invoices: { label: 'Invoices', roles: ['admin', 'accounting'] },
+  settings: { label: 'Settings', roles: ['admin'] },
+};
+
+const state = { role: 'admin', section: null };
+
+function sectionsForRole(role) {
+  return Object.entries(SECTIONS).filter(([, s]) => s.roles.includes(role)).map(([k]) => k);
+}
+function defaultSection(role) {
+  return sectionsForRole(role)[0];
+}
+
+// ---- content renderers for each section (shared across variants) ----
+function renderSection(key) {
+  if (key === 'bookings') return DATA.bookings.map(b => `<div class="card"><h4>${b.who} <span class="tag">${b.status}</span></h4><p>${b.date} · ${b.items}</p></div>`).join('');
+  if (key === 'inquiries') return DATA.inquiries.map(i => `<div class="card"><h4>${i.who}</h4><p>${i.date} · ${i.note}</p></div>`).join('');
+  if (key === 'inventory') return DATA.inventory.map(i => `<div class="card"><h4>${i.name}</h4><p>${i.status}</p></div>`).join('');
+  if (key === 'content') return DATA.content.map(c => `<div class="card"><h4>${c.section}</h4><p>${c.value}</p><button class="ghost-btn">Edit</button></div>`).join('');
+  if (key === 'reviews') return DATA.reviews.map(r => `<div class="card"><h4>${r.who} <span class="tag">${r.status}</span></h4><p>"${r.text}"</p><button class="primary-btn">Approve</button> <button class="ghost-btn">Reject</button></div>`).join('');
+  if (key === 'quotes') return DATA.quotes.map(q => `<div class="card"><h4>${q.who} <span class="tag">${q.status}</span></h4><p>R${q.amount}</p></div>`).join('');
+  if (key === 'invoices') return DATA.invoices.map(inv => `<div class="card"><h4>${inv.who} <span class="tag">${inv.status}</span></h4><p>R${inv.amount}</p></div>`).join('');
+  if (key === 'settings') return `<div class="card"><h4>WhatsApp number</h4><p>${DATA.settings.whatsapp}</p><button class="ghost-btn">Change</button></div>`;
+  return '<p>Select a section</p>';
+}
+
+// ---- Variant A: one shell, nav filtered to only this role's sections ----
+function renderA() {
+  const mine = sectionsForRole(state.role);
+  const current = state.section && mine.includes(state.section) ? state.section : mine[0];
+  return `
+    <div class="shell-a">
+      <nav>
+        <div class="brand">bouncyhouse admin</div>
+        ${mine.map(k => `<a href="#" class="${k === current ? 'active' : ''}" onclick="state.section='${k}'; render(); return false">${SECTIONS[k].label}</a>`).join('')}
+      </nav>
+      <main>
+        <h2>${SECTIONS[current].label}</h2>
+        ${renderSection(current)}
+      </main>
+    </div>`;
+}
+
+// ---- Variant B: full shell, all nav items visible, out-of-role disabled, adaptive home ----
+function renderB() {
+  const all = Object.keys(SECTIONS);
+  const mine = sectionsForRole(state.role);
+  const current = state.section && mine.includes(state.section) ? state.section : null;
+  const home = !current;
+  return `
+    <div class="shell-b">
+      <nav>
+        <div class="brand">bouncyhouse admin</div>
+        <a href="#" class="${home ? 'active' : ''}" onclick="state.section=null; render(); return false">Home</a>
+        ${all.map(k => {
+          const allowed = mine.includes(k);
+          return `<a href="#" class="${k === current ? 'active' : ''} ${allowed ? '' : 'disabled'}"
+            onclick="${allowed ? `state.section='${k}'; render();` : ''} return false">${SECTIONS[k].label}${allowed ? '' : ' 🔒'}</a>`;
+        }).join('')}
+      </nav>
+      <main>
+        ${home ? renderHomeB() : `<h2>${SECTIONS[current].label}</h2>${renderSection(current)}`}
+      </main>
+    </div>`;
+}
+function renderHomeB() {
+  // adaptive: surfaces the role's own KPIs front and center
+  if (state.role === 'accounting') {
+    return `<h2>Accounting home</h2><div class="kpi-row">
+      <div class="kpi"><div class="num">R${DATA.invoices.reduce((s,i)=>s+i.amount,0)}</div><div class="lbl">Invoiced</div></div>
+      <div class="kpi"><div class="num">${DATA.invoices.filter(i=>i.status==='unpaid').length}</div><div class="lbl">Unpaid invoices</div></div>
+      <div class="kpi"><div class="num">${DATA.quotes.length}</div><div class="lbl">Open quotes</div></div>
+    </div><h3>Recent invoices</h3>${renderSection('invoices')}`;
+  }
+  if (state.role === 'content') {
+    return `<h2>Content Writer home</h2><div class="kpi-row">
+      <div class="kpi"><div class="num">${DATA.reviews.filter(r=>r.status==='pending').length}</div><div class="lbl">Reviews pending</div></div>
+      <div class="kpi"><div class="num">${DATA.content.length}</div><div class="lbl">Content blocks</div></div>
+    </div><h3>Pending reviews</h3>${renderSection('reviews')}`;
+  }
+  return `<h2>Admin home</h2><div class="kpi-row">
+    <div class="kpi"><div class="num">${DATA.bookings.length}</div><div class="lbl">Bookings</div></div>
+    <div class="kpi"><div class="num">${DATA.inquiries.length}</div><div class="lbl">New inquiries</div></div>
+    <div class="kpi"><div class="num">${DATA.invoices.filter(i=>i.status==='unpaid').length}</div><div class="lbl">Unpaid invoices</div></div>
+  </div><h3>Recent bookings</h3>${renderSection('bookings')}`;
+}
+
+// ---- Variant C: each role gets its own distinct app shape ----
+function renderC() {
+  if (state.role === 'admin') {
+    const mine = sectionsForRole('admin');
+    const current = state.section && mine.includes(state.section) ? state.section : mine[0];
+    return `
+      <div class="shell-c-admin">
+        <nav>
+          <div class="brand" style="font-weight:700;margin-bottom:18px">bouncyhouse admin</div>
+          ${mine.map(k => `<a href="#" class="${k===current?'active':''}" onclick="state.section='${k}'; render(); return false">${SECTIONS[k].label}</a>`).join('')}
+        </nav>
+        <main><h2>${SECTIONS[current].label}</h2>${renderSection(current)}</main>
+      </div>`;
+  }
+  if (state.role === 'content') {
+    const tabs = ['content', 'reviews'];
+    const current = state.section && tabs.includes(state.section) ? state.section : 'content';
+    return `
+      <div class="shell-c-mini">
+        <div style="font-weight:700;margin-bottom:10px">bouncyhouse — content</div>
+        <div class="top-tabs">
+          ${tabs.map(k => `<button class="${k===current?'active':''}" onclick="state.section='${k}'; render()">${SECTIONS[k].label}</button>`).join('')}
+        </div>
+        ${renderSection(current)}
+      </div>`;
+  }
+  // accounting: minimal single-purpose app, no sidebar at all
+  const tabs = ['invoices', 'quotes'];
+  const current = state.section && tabs.includes(state.section) ? state.section : 'invoices';
+  return `
+    <div class="shell-c-mini">
+      <div style="font-weight:700;margin-bottom:10px">bouncyhouse — accounting</div>
+      <div class="top-tabs">
+        ${tabs.map(k => `<button class="${k===current?'active':''}" onclick="state.section='${k}'; render()">${SECTIONS[k].label}</button>`).join('')}
+      </div>
+      ${renderSection(current)}
+    </div>`;
+}
+
+// ---- switcher plumbing ----
+const VARIANTS = {
+  A: { label: 'A — Filtered nav, one shell', render: renderA },
+  B: { label: 'B — Full nav, disabled items, adaptive home', render: renderB },
+  C: { label: 'C — Separate app per role', render: renderC },
+};
+const order = ['A', 'B', 'C'];
+function currentVariant() {
+  const params = new URLSearchParams(location.search);
+  return VARIANTS[params.get('variant')] ? params.get('variant') : 'A';
+}
+function setVariant(key) {
+  const params = new URLSearchParams(location.search);
+  params.set('variant', key);
+  history.replaceState(null, '', '?' + params.toString());
+  state.section = null;
+  render();
+}
+function render() {
+  const key = currentVariant();
+  document.getElementById('root').innerHTML = VARIANTS[key].render();
+  document.getElementById('switcher-label').textContent = VARIANTS[key].label;
+  document.getElementById('role-select').value = state.role;
+}
+document.getElementById('prev').onclick = () => { const i = order.indexOf(currentVariant()); setVariant(order[(i - 1 + order.length) % order.length]); };
+document.getElementById('next').onclick = () => { const i = order.indexOf(currentVariant()); setVariant(order[(i + 1) % order.length]); };
+document.addEventListener('keydown', (e) => {
+  const tag = (document.activeElement || {}).tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.key === 'ArrowLeft') document.getElementById('prev').click();
+  if (e.key === 'ArrowRight') document.getElementById('next').click();
+});
+
+render();
+</script>
+</body>
+</html>
