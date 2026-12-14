@@ -59,7 +59,20 @@ Prototype (throwaway, not merged): `prototype/admin-dashboard` branch, https://c
 - **i18n**: UI stays hardcoded English — no Angular i18n infrastructure. `Content` rows carry a `locale` column (default `'en'`) for cheap future-proofing; `Catalog Item` names stay plain English ([#7](https://github.com/sumyunggun/bouncyhouse/issues/7)).
 - **WhatsApp**: `wa.me` click-to-chat link only (no Business API) — see §3.
 
-## 6. Open — TBD before this spec is final
+## 6. Visual design direction
+
+Design system: https://claude.ai/artifact/82RiefZbnbVXp3vSwFxz2U
+
+Adapted from a referenced DTC landing-page style (bold color blocking, big condensed display type, pill CTAs, sticker-badge accents) for an events-rental context, plus a paint-splash motif added on request. In brief:
+
+- Palette: warm off-white background, near-black ink, lime-green as the primary brand color, lavender as the secondary section color (alternates with lime to break up long pages).
+- Type: Bricolage Grotesque (display, bold/extra-bold headlines) + Work Sans (body).
+- Every clickable action is a pill shape (`radius-pill`) — no square/rounded-rect buttons anywhere.
+- The paint-splash (thick, hand-irregular blob, not a starburst/sticker-circle) is the one decorative motif — marks a single callout per screen (price, rating, "New"), never tiled or used as background texture.
+
+Full tokens, usage rules and component previews (CTA button, catalog item card, paint-splash badge) live in the design system link above, not duplicated here.
+
+## 7. Open — TBD before this spec is final
 
 - **[#4] Payment provider for deposits**: Research recommended PayFast (runner-up Yoco Invoices) — not yet confirmed by the owner, who wants to see a working POC first ([#13](https://github.com/sumyunggun/bouncyhouse/issues/13), blocked by [#15](https://github.com/sumyunggun/bouncyhouse/issues/15) sandbox access). Also open: deposit-now-vs-full-payment-upfront model, and exact `Invoice.status` states. Refund handling is tentatively phase-2 (manual, outside the system) pending owner confirmation.
 - **[#6] Delivery Zone rows**: "Local" confirmed free (Kwa-Chaneng, Rustenburg North, Phokeng, Ga-Luka). "Regional" zone towns + flat fee, and the POA cutoff rule, are not yet defined — need the person who actually sets pricing.
