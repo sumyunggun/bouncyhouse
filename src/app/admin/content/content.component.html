@@ -1,0 +1,19 @@
+<section class="admin-section">
+  <h1>Content</h1>
+  <table class="admin-table">
+    <thead>
+      <tr>
+        <th>Section</th>
+        <th>Last edited</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (block of contentBlocks; track block.sectionKey) {
+        <tr>
+          <td>{{ block.sectionKey }}</td>
+          <td>{{ block.lastEdited }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>
