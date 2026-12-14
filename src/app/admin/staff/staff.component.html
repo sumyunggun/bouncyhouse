@@ -1,0 +1,19 @@
+<section class="admin-section">
+  <h1>Staff</h1>
+  <table class="admin-table">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Role(s)</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (staffAccount of staffAccounts; track staffAccount.displayName) {
+        <tr>
+          <td>{{ staffAccount.displayName }}</td>
+          <td>{{ staffAccount.roles.join(', ') }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>

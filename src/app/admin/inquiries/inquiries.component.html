@@ -1,0 +1,23 @@
+<section class="admin-section">
+  <h1>Inquiries</h1>
+  <table class="admin-table">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Message</th>
+        <th>Received</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (inquiry of inquiries; track inquiry.customerName) {
+        <tr>
+          <td>{{ inquiry.customerName }}</td>
+          <td>{{ inquiry.messageSnippet }}</td>
+          <td>{{ inquiry.receivedDate }}</td>
+          <td><span class="admin-status">{{ inquiry.status }}</span></td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>

@@ -1,0 +1,16 @@
+<section class="admin-section">
+  <h1>Settings</h1>
+  <form class="admin-form" (ngSubmit)="save()">
+    <label for="whatsapp-number">WhatsApp number</label>
+    <input
+      id="whatsapp-number"
+      type="text"
+      name="whatsappNumber"
+      [(ngModel)]="whatsappNumber"
+    />
+    <button type="submit">Save</button>
+  </form>
+  @if (savedMessage) {
+    <p>{{ savedMessage }}</p>
+  }
+</section>
