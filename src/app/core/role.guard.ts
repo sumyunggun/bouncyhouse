@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { AuthService, Role } from './auth.service';
+import { ALL_ROLES, AuthService } from './auth.service';
 
 // Route guard for /admin (docs/spec.md §4): checks the Staff Account's
 // Role via AuthService and redirects away if it doesn't have access.
@@ -15,9 +15,9 @@ export const roleGuard: CanActivateFn = () => {
 
   // Any Staff Role gets into the shared admin shell; individual sections
   // hide/show per Role inside it (docs/spec.md §4) — not modeled yet in
-  // this phase's routing stub.
-  const allowedForAdminShell: Role[] = ['admin', 'content_writer', 'accounting'];
-  const hasAccess = allowedForAdminShell.some((role) => authService.hasRole(role));
+  // this phase's routing stub. ALL_ROLES is the canonical role list
+  // (defined once in auth.service.ts) so this can't drift from it.
+  const hasAccess = ALL_ROLES.some((role) => authService.hasRole(role));
 
   return hasAccess ? true : router.createUrlTree(['/']);
 };

@@ -2,7 +2,10 @@ import { Injectable } from '@angular/core';
 
 // Role — one of the three permission sets a Staff Account can hold
 // (see GLOSSARY.md "Role"). Mirrors db/schema/staff.ts's `role` pgEnum.
-export type Role = 'admin' | 'content_writer' | 'accounting';
+// ALL_ROLES is the single source of truth for the full set — derive from
+// it (e.g. in role.guard.ts) instead of re-listing roles elsewhere.
+export const ALL_ROLES = ['admin', 'content_writer', 'accounting'] as const;
+export type Role = (typeof ALL_ROLES)[number];
 
 @Injectable({
   providedIn: 'root',

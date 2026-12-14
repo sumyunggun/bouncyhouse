@@ -12,6 +12,9 @@ export const bookings = pgTable('bookings', {
   eventDate: date('event_date').notNull(),
   // Nullable: POA bookings (outside any Delivery Zone) have no zone row.
   deliveryZoneId: uuid('delivery_zone_id').references(() => deliveryZones.id),
+  // Plain text, not an enum: spec §2 names this column but doesn't
+  // enumerate its states (unlike reviews.status/invoices.status, which
+  // the spec does commit to) — avoiding inventing values it hasn't given.
   status: text('status').notNull().default('pending'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 });

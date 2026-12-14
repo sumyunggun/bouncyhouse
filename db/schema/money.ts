@@ -9,6 +9,8 @@ export const quotes = pgTable('quotes', {
   bookingId: uuid('booking_id').references(() => bookings.id),
   customerName: text('customer_name').notNull(),
   amount: numeric('amount', { precision: 10, scale: 2 }).notNull(),
+  // Plain text, not an enum: spec §2 doesn't enumerate Quote states —
+  // see the same note on bookings.status in db/schema/bookings.ts.
   status: text('status').notNull().default('draft'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 });
