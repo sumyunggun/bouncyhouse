@@ -1,0 +1,19 @@
+.whatsapp-button {
+  position: fixed;
+  right: var(--space-24);
+  bottom: var(--space-24);
+  z-index: 10;
+  border-radius: var(--radius-pill);
+  padding: var(--space-12) var(--space-24);
+  background: var(--brand-purple);
+  color: var(--surface-200);
+  font-family: var(--font-body);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  text-decoration: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.whatsapp-button:hover {
+  background: var(--brand-pink-deep);
+}

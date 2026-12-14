@@ -1,15 +1,34 @@
+/* Flush band of brand-pink/brand-purple blocks (docs/spec.md §6: "bold
+   color blocking") — full width, no outer margin; radius-lg only on the
+   band's own outer bottom corners, not between the two blocks. */
 .hero {
-  position: relative;
+  display: flex;
+  flex-wrap: wrap;
   overflow: hidden;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  color: var(--surface-200);
+}
+
+.hero-block {
+  padding: var(--space-64) var(--space-32);
+}
+
+.hero-block-pink {
+  flex: 1.6 1 320px;
+  background: var(--brand-pink);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-16);
-  padding: var(--space-64) var(--space-32);
-  background: linear-gradient(135deg, var(--brand-pink) 0%, var(--brand-purple) 100%);
-  border-radius: var(--radius-lg);
-  margin: var(--space-24);
-  color: var(--surface-200);
+}
+
+.hero-block-purple {
+  flex: 1 1 200px;
+  background: var(--brand-purple);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .hero h1 {
@@ -25,16 +44,18 @@
   max-width: 50ch;
 }
 
-/* Single paint-splash motif, used once as a callout accent behind the
-   headline — not tiled, not a background texture (docs/spec.md §6). */
+/* Single paint-splash motif, used once as a callout accent in the purple
+   block — not tiled, not a background texture (docs/spec.md §6). */
 .splash {
-  position: absolute;
-  top: -20px;
-  right: -20px;
-  width: 220px;
-  height: 220px;
+  width: 140px;
+  height: 140px;
   fill: var(--surface-200);
-  opacity: 0.12;
+  opacity: 0.25;
+}
+
+.delivery-blurb {
+  padding: var(--space-24) var(--space-32) 0;
+  color: var(--ink-muted);
 }
 
 .hero-ctas {

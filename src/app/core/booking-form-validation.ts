@@ -16,14 +16,17 @@ function isPastDate(isoDate: string): boolean {
   return eventDate.getTime() < today.getTime();
 }
 
-export interface BookingFormInput {
+// customerName/customerContact/eventDate travel together and validate
+// identically on both Booking and Inquiry (they're both "who's asking and
+// when", per GLOSSARY.md's Customer/Booking/Inquiry definitions) — shared
+// here so the two forms' rules can't drift apart.
+export interface ContactDetails {
   customerName: string;
   customerContact: string;
   eventDate: string;
-  deliveryZoneId: string;
 }
 
-export function validateBookingForm(input: BookingFormInput): FormErrors {
+function validateContactDetails(input: ContactDetails): FormErrors {
   const errors: FormErrors = {};
 
   if (isBlank(input.customerName)) {
@@ -37,6 +40,16 @@ export function validateBookingForm(input: BookingFormInput): FormErrors {
   if (isBlank(input.eventDate) || isPastDate(input.eventDate)) {
     errors['eventDate'] = 'Event date must be today or later.';
   }
+
+  return errors;
+}
+
+export interface BookingFormInput extends ContactDetails {
+  deliveryZoneId: string;
+}
+
+export function validateBookingForm(input: BookingFormInput): FormErrors {
+  const errors = validateContactDetails(input);
 
   if (isBlank(input.deliveryZoneId)) {
     errors['deliveryZoneId'] = 'Please choose a delivery zone.';
@@ -45,28 +58,13 @@ export function validateBookingForm(input: BookingFormInput): FormErrors {
   return errors;
 }
 
-export interface InquiryFormInput {
-  customerName: string;
-  customerContact: string;
-  eventDate: string;
+export interface InquiryFormInput extends ContactDetails {
   guestCount: number | null;
   note?: string;
 }
 
 export function validateInquiryForm(input: InquiryFormInput): FormErrors {
-  const errors: FormErrors = {};
-
-  if (isBlank(input.customerName)) {
-    errors['customerName'] = 'Please enter your name.';
-  }
-
-  if (isBlank(input.customerContact)) {
-    errors['customerContact'] = 'Please enter a phone number or email so we can reach you.';
-  }
-
-  if (isBlank(input.eventDate) || isPastDate(input.eventDate)) {
-    errors['eventDate'] = 'Event date must be today or later.';
-  }
+  const errors = validateContactDetails(input);
 
   if (input.guestCount !== null && input.guestCount < 1) {
     errors['guestCount'] = 'Guest count must be at least 1.';
