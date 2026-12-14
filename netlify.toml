@@ -1,0 +1,19 @@
+[build]
+  command = "bun run build"
+  publish = "dist/bouncyhouse/browser"
+
+[build.environment]
+  # Netlify auto-detects Node; Bun is used as this project's package manager
+  # and task runner (see README.md / CLAUDE.md). If Netlify's build image
+  # doesn't have Bun available, set BUN_VERSION here or switch this build
+  # command to an npx/corepack-based Bun install step first.
+  NODE_VERSION = "22"
+
+# Angular's router is client-side (no SSR output from this build — see
+# scripts/write-env.ts and the plain dist/bouncyhouse/browser output), so
+# every path must fall through to index.html or a refresh on a deep route
+# 404s.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
