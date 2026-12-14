@@ -2,7 +2,7 @@
 // committed-placeholder Angular environment files before build/serve.
 // Run via `bun run build` / `bun run start` — never commit the result of
 // this script with real values filled in.
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const supabaseUrl = process.env['SUPABASE_URL'] ?? '';
@@ -25,5 +25,9 @@ export const environment = {
 }
 
 const root = join(import.meta.dir, '..');
+// .gitignore only excludes the two generated files below, not the
+// directory itself — a fresh clone (no local dev has run here yet) has
+// no src/environments/ folder at all, so this must exist before writing.
+mkdirSync(join(root, 'src/environments'), { recursive: true });
 writeFileSync(join(root, 'src/environments/environment.ts'), render(true));
 writeFileSync(join(root, 'src/environments/environment.development.ts'), render(false));
