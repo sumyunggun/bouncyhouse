@@ -60,6 +60,23 @@ module.exports = tseslint.config(
     rules: restrictImports(adminImports),
   },
   {
+    files: ["src/app/core/**/*.ts", "src/app/shared/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/admin", "**/admin/**", "**/pages", "**/pages/**"],
+              message:
+                "Shared code (src/app/core, src/app/shared) must not import from src/app/admin or src/app/pages. Move the code into the area that uses it.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["**/*.html"],
     extends: [
       ...angular.configs.templateRecommended,

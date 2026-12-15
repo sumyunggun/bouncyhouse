@@ -4,7 +4,7 @@ import { Role } from '../core/auth.service';
 // Role(s) grant access (docs/spec.md §4 — hidden entirely for out-of-role
 // sections, not disabled). Both the admin shell's nav (filters by
 // AuthService.hasRole) and each section's route guard
-// (core/section-role.guard.ts) read from this list, so they can't drift
+// (admin/section-role.guard.ts) read from this list, so they can't drift
 // apart from each other.
 export interface AdminSection {
   path: string;
