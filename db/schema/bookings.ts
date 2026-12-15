@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { pgTable, text, date, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { publicInsert, roleAll, roleSelect } from './rls';
 import { deliveryZones } from './delivery-zones';
@@ -21,8 +22,9 @@ export const bookings = pgTable(
     status: text('status').notNull().default('pending'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
-  () => [
-    publicInsert('bookings'),
+  // Public submissions always start as pending; only Admin sets other states.
+  (table) => [
+    publicInsert('bookings', sql`${table.status} = 'pending'`),
     roleAll('bookings', 'admin'),
     roleSelect('bookings', 'accounting'),
   ],

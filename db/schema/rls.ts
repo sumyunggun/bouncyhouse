@@ -47,11 +47,12 @@ export function publicSelect(table: string): PgPolicy {
   });
 }
 
-// Anyone (anon or signed in) may insert; no select, update or delete.
-export function publicInsert(table: string): PgPolicy {
+// Anyone (anon or signed in) may insert rows that pass withCheck; no
+// select, update or delete.
+export function publicInsert(table: string, withCheck: SQL = sql`true`): PgPolicy {
   return pgPolicy(`${table}_public_insert`, {
     for: 'insert',
     to: publicRoles,
-    withCheck: sql`true`,
+    withCheck,
   });
 }

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { ID, as, createTestDb, errorOf, type TestDb } from './harness';
+import { ID, as, createTestDb, errorOf, type TestDb, type Tx } from './harness';
 
 // Row- and column-level detail the matrix only counts: which rows each
 // actor sees, the Content Writer's status-only review updates, staff
@@ -27,11 +27,59 @@ describe('row-level security is on', () => {
     expect(rows.filter((r) => !r['relrowsecurity']).map((r) => r['relname'])).toEqual([]);
   });
 
-  test('anon and authenticated hold Supabase default table grants, so RLS is the only gate', async () => {
+});
+
+describe('table grants', () => {
+  const TABLES = [
+    'booking_items', 'bookings', 'catalog_items', 'content', 'delivery_zones', 'inquiries', 'invoices',
+    'quotes', 'receipts', 'reviews', 'settings', 'staff_accounts', 'staff_roles', 'units',
+  ];
+
+  // Every privilege a role holds on each public table, from the table ACLs.
+  async function privileges(grantee: string): Promise<Record<string, string[]>> {
+    const rows = await db.sql`
+      select c.relname as table, array_agg(a.privilege_type order by a.privilege_type) as privileges
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+      cross join lateral aclexplode(c.relacl) a
+      join pg_roles r on r.oid = a.grantee
+      where n.nspname = 'public' and c.relkind = 'r' and r.rolname = ${grantee}
+      group by c.relname`;
+    return Object.fromEntries(rows.map((r) => [r['table'], r['privileges']]));
+  }
+
+  test('anon holds exactly SELECT on storefront tables and INSERT on submission tables', async () => {
+    expect(await privileges('anon')).toEqual({
+      catalog_items: ['SELECT'],
+      units: ['SELECT'],
+      content: ['SELECT'],
+      delivery_zones: ['SELECT'],
+      reviews: ['SELECT'],
+      settings: ['SELECT'],
+      bookings: ['INSERT'],
+      booking_items: ['INSERT'],
+      inquiries: ['INSERT'],
+    });
+  });
+
+  test('anon holds no privilege at all on quotes, invoices, receipts, staff_accounts, staff_roles', async () => {
     const [row] = await db.sql`
-      select has_table_privilege('anon', 'public.bookings', 'select') as anon_select,
-             has_table_privilege('authenticated', 'public.quotes', 'delete') as auth_delete`;
-    expect(row).toEqual({ anon_select: true, auth_delete: true });
+      select count(*)::int as n
+      from unnest(${['quotes', 'invoices', 'receipts', 'staff_accounts', 'staff_roles']}::text[]) as t(name)
+      cross join unnest(${['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN']}::text[]) as p(priv)
+      where has_table_privilege('anon', 'public.' || t.name, p.priv)`;
+    expect(row['n']).toBe(0);
+  });
+
+  test('authenticated holds exactly SELECT, INSERT, UPDATE, DELETE on every table', async () => {
+    const expected = Object.fromEntries(TABLES.map((t) => [t, ['DELETE', 'INSERT', 'SELECT', 'UPDATE']]));
+    expect(await privileges('authenticated')).toEqual(expected);
+  });
+
+  test('service_role holds every privilege on every table', async () => {
+    const all = ['DELETE', 'INSERT', 'MAINTAIN', 'REFERENCES', 'SELECT', 'TRIGGER', 'TRUNCATE', 'UPDATE'];
+    const expected = Object.fromEntries(TABLES.map((t) => [t, all]));
+    expect(await privileges('service_role')).toEqual(expected);
   });
 });
 
@@ -55,12 +103,14 @@ describe('public reviews', () => {
     const err = await errorOf(
       as(db.sql, 'anon', (tx) => tx`insert into reviews (booking_id, text) values (${ID.booking}, 'x')`),
     );
-    expect(err.message).toContain('violates row-level security policy');
+    expect(err.message).toContain('permission denied for table reviews');
   });
 
   test('anon cannot approve a review', async () => {
-    const result = await as(db.sql, 'anon', (tx) => tx`update reviews set status = 'approved' where id = ${ID.reviewPending}`);
-    expect(result.count).toBe(0);
+    const err = await errorOf(
+      as(db.sql, 'anon', (tx) => tx`update reviews set status = 'approved' where id = ${ID.reviewPending}`),
+    );
+    expect(err.message).toContain('permission denied for table reviews');
   });
 });
 
@@ -283,7 +333,7 @@ describe('anon booking flow', () => {
                    values ('Web Customer', '+27444444444', '2027-06-06') returning id`,
       ),
     );
-    expect(err.message).toContain('violates row-level security policy');
+    expect(err.message).toContain('permission denied for table bookings');
   });
 
   test('inserts a booking with a client-generated id, then its items', async () => {
@@ -298,20 +348,53 @@ describe('anon booking flow', () => {
     expect(items).toEqual([ID.unitLeaf]);
   });
 
-  test('inserts an inquiry but cannot read inquiries', async () => {
-    const visible = await as(db.sql, 'anon', async (tx) => {
+  test('inserts an inquiry', async () => {
+    const count = await as(db.sql, 'anon', async (tx) => {
       await tx`insert into inquiries (customer_name, customer_contact, event_date) values ('P', '+27', '2027-07-07')`;
-      return (await tx`select id from inquiries`).length;
+      await tx.unsafe('reset role');
+      return (await tx`select id from inquiries where customer_name = 'P'`).length;
     });
-    expect(visible).toBe(0);
+    expect(count).toBe(1);
   });
 
-  test('cannot read, change or delete existing bookings', async () => {
-    await as(db.sql, 'anon', async (tx) => {
-      expect((await tx`select id from bookings`).length).toBe(0);
-      expect((await tx`select id from booking_items`).length).toBe(0);
-      expect((await tx`update bookings set customer_contact = 'x'`).count).toBe(0);
-      expect((await tx`delete from booking_items`).count).toBe(0);
+  for (const [statement, table] of [
+    ['select id from inquiries', 'inquiries'],
+    ['select id from bookings', 'bookings'],
+    ['select id from booking_items', 'booking_items'],
+    [`update bookings set customer_contact = 'x'`, 'bookings'],
+    ['delete from booking_items', 'booking_items'],
+  ] as const) {
+    test(`cannot run: ${statement}`, async () => {
+      const err = await errorOf(as(db.sql, 'anon', (tx) => tx.unsafe(statement)));
+      expect(err.message).toContain(`permission denied for table ${table}`);
     });
+  }
+});
+
+describe('public bookings start as pending', () => {
+  const insertWithStatus = (status: string) => (tx: Tx) =>
+    tx`insert into bookings (customer_name, customer_contact, event_date, status)
+       values ('Web Customer', '+27444444444', '2027-06-06', ${status})`;
+
+  test('the bookings.status column defaults to pending', async () => {
+    const [row] = await db.sql`
+      select column_default from information_schema.columns
+      where table_schema = 'public' and table_name = 'bookings' and column_name = 'status'`;
+    expect(row['column_default']).toBe(`'pending'::text`);
+  });
+
+  for (const actor of ['anon', 'nonstaff', 'accounting', 'writer'] as const) {
+    test(`${actor} may insert a booking with status pending`, async () => {
+      await as(db.sql, actor, insertWithStatus('pending'));
+    });
+
+    test(`${actor} cannot insert a booking with status confirmed`, async () => {
+      const err = await errorOf(as(db.sql, actor, insertWithStatus('confirmed')));
+      expect(err.message).toContain('violates row-level security policy');
+    });
+  }
+
+  test('admin may insert a booking with any status', async () => {
+    await as(db.sql, 'admin', insertWithStatus('confirmed'));
   });
 });
