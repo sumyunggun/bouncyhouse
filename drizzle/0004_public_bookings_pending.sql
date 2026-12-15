@@ -1,0 +1,1 @@
+ALTER POLICY "bookings_public_insert" ON "bookings" TO anon,authenticated WITH CHECK ("bookings"."status" = 'pending');

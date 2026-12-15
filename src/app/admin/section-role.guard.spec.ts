@@ -33,15 +33,22 @@ describe('sectionRoleGuard', () => {
     expect(result).toBe(true);
   });
 
-  it('redirects to the first accessible section when the current Role cannot access this one', () => {
-    // content_writer can't see Staff (admin-only) but can see Content.
+  it('redirects to the admin Home when the current Role cannot access this section', () => {
+    // content_writer can't see Staff (admin-only); Home is open to every staff Role.
     const result = runGuard(['admin'], ['content_writer']);
     expect(result).not.toBe(true);
     const tree = router.serializeUrl(result as ReturnType<Router['createUrlTree']>);
-    expect(tree).toBe('/admin/content');
+    expect(tree).toBe('/admin');
   });
 
-  it('redirects to / when the current Role(s) cannot access any admin section', () => {
+  it('redirects an Accounting Role away from a Content Writer section to the admin Home', () => {
+    const result = runGuard(['admin', 'content_writer'], ['accounting']);
+    expect(result).not.toBe(true);
+    const tree = router.serializeUrl(result as ReturnType<Router['createUrlTree']>);
+    expect(tree).toBe('/admin');
+  });
+
+  it('redirects to / when the Staff Account holds no staff Role at all', () => {
     const result = runGuard(['admin'], []);
     expect(result).not.toBe(true);
     const tree = router.serializeUrl(result as ReturnType<Router['createUrlTree']>);

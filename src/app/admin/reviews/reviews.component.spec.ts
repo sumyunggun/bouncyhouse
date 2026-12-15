@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ReviewsComponent } from './reviews.component';
+import { SAMPLE_REVIEWS } from './reviews.data';
 
 describe('ReviewsComponent', () => {
   let fixture: ComponentFixture<ReviewsComponent>;
@@ -26,5 +27,10 @@ describe('ReviewsComponent', () => {
     const review = component.reviews[0];
     component.reject(review);
     expect(review.status).toBe('rejected');
+  });
+
+  it('leaves the shared sample Reviews untouched when one is approved', () => {
+    component.approve(component.reviews[0]);
+    expect(SAMPLE_REVIEWS[0].status).toBe('pending');
   });
 });

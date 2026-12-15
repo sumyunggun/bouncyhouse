@@ -8,6 +8,34 @@
       "when": 1797285292295,
       "tag": "0000_rainy_romulus",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797376556141,
+      "tag": "0001_rls_functions",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797376611465,
+      "tag": "0002_rls_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797377068954,
+      "tag": "0003_table_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797377132090,
+      "tag": "0004_public_bookings_pending",
+      "breakpoints": true
     }
   ]
 }

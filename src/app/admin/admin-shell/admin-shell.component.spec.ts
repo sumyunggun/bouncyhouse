@@ -52,4 +52,13 @@ describe('AdminShellComponent', () => {
     expect(labels).toContain('Quotes');
     expect(labels).toContain('Invoices');
   });
+
+  for (const role of ['admin', 'content_writer', 'accounting']) {
+    it(`shows a Home link to /admin for the ${role} Role`, () => {
+      configure([role]);
+      const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('nav a'));
+      const home = links.find((link) => link.textContent?.trim() === 'Home');
+      expect(home?.getAttribute('href')).toBe('/admin');
+    });
+  }
 });
