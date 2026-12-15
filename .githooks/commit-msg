@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Rejects commit messages that carry attribution or tool mentions.
+# Enable once per clone: git config core.hooksPath .githooks
+set -euo pipefail
+
+if grep -v '^#' "$1" | grep -qiE 'co-authored-by|generated with|noreply@anthropic'; then
+  echo "commit-msg: commit messages carry no attribution or tool mentions. Remove that line and commit again." >&2
+  exit 1
+fi
