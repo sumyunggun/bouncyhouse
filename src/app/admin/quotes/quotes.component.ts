@@ -1,12 +1,5 @@
 import { Component } from '@angular/core';
-
-// Quote — db/schema/money.ts. status is plain text per that schema's note
-// (spec §2 doesn't enumerate Quote states).
-interface QuoteRow {
-  customerName: string;
-  amount: number;
-  status: string;
-}
+import { SAMPLE_QUOTES } from './quotes.data';
 
 @Component({
   selector: 'app-admin-quotes',
@@ -15,9 +8,5 @@ interface QuoteRow {
   styleUrl: './quotes.component.css',
 })
 export class QuotesComponent {
-  readonly quotes: QuoteRow[] = [
-    { customerName: 'Naledi Mokoena', amount: 2400, status: 'sent' },
-    { customerName: 'Johan Pretorius', amount: 3150, status: 'draft' },
-    { customerName: 'Amogelang Khumalo', amount: 5600, status: 'accepted' },
-  ];
+  readonly quotes = SAMPLE_QUOTES;
 }
