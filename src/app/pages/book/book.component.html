@@ -38,11 +38,11 @@
         <p class="field-error">{{ errors['eventDate'] }}</p>
       }
 
-      <label>
-        Delivery zone
-        @if (zonesLoadError) {
-          <span class="field-error">{{ zonesLoadError }}</span>
-        } @else {
+      @if (zonesLoadError) {
+        <p class="field-error">{{ zonesLoadError }}</p>
+      } @else {
+        <label>
+          Delivery zone
           <select name="deliveryZoneId" [(ngModel)]="form.deliveryZoneId">
             <option value="" disabled>Choose a zone</option>
             @for (zone of deliveryZones; track zone.id) {
@@ -51,8 +51,8 @@
               </option>
             }
           </select>
-        }
-      </label>
+        </label>
+      }
       @if (errors['deliveryZoneId']) {
         <p class="field-error">{{ errors['deliveryZoneId'] }}</p>
       }

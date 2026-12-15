@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { sectionRoleGuard } from './section-role.guard';
-import { AuthService } from './auth.service';
+import { AuthService } from '../core/auth.service';
 import { routes } from '../app.routes';
 
 describe('sectionRoleGuard', () => {

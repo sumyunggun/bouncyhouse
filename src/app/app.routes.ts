@@ -16,7 +16,7 @@ import { QuotesComponent } from './admin/quotes/quotes.component';
 import { InvoicesComponent } from './admin/invoices/invoices.component';
 import { ADMIN_SECTIONS } from './admin/admin-sections';
 import { roleGuard } from './core/role.guard';
-import { sectionRoleGuard } from './core/section-role.guard';
+import { sectionRoleGuard } from './admin/section-role.guard';
 
 // Each admin section's component, keyed by its ADMIN_SECTIONS path — the
 // only place that path has to line up with a component, since the Role
