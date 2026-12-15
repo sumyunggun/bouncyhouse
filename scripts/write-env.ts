@@ -4,9 +4,17 @@
 // this script with real values filled in.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { validateSupabaseEnv } from './supabase-env';
 
 const supabaseUrl = process.env['SUPABASE_URL'] ?? '';
 const supabaseAnonKey = process.env['SUPABASE_ANON_KEY'] ?? '';
+
+// Netlify sets NETLIFY=true in its build environment: a deploy must have real values.
+const errors = validateSupabaseEnv(supabaseUrl, supabaseAnonKey, process.env['NETLIFY'] === 'true');
+if (errors.length > 0) {
+  for (const error of errors) console.error(`write-env: ${error}`);
+  process.exit(1);
+}
 
 if (!supabaseUrl || !supabaseAnonKey) {
   console.warn(

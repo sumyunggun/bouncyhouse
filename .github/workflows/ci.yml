@@ -43,6 +43,9 @@ jobs:
       - name: Unit tests
         run: bun run test -- --watch=false --browsers=ChromeHeadless
 
+      - name: Script tests
+        run: bun run test:scripts
+
       - name: Build
         run: bun run build
 
