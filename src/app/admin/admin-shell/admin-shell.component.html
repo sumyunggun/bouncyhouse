@@ -2,6 +2,9 @@
   <nav class="admin-nav">
     <h2>bouncyhouse admin</h2>
     <ul>
+      <li>
+        <a routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
+      </li>
       @for (section of visibleSections; track section.path) {
         <li>
           <a [routerLink]="['/admin', section.path]" routerLinkActive="active">{{ section.label }}</a>

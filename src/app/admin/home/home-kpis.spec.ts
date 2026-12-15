@@ -1,0 +1,120 @@
+import {
+  bookingsWithinDays,
+  openInquiries,
+  openQuotes,
+  pendingReviews,
+  unpaidInvoices,
+  upcomingBookings,
+} from './home-kpis';
+
+describe('home KPIs', () => {
+  describe('unpaidInvoices', () => {
+    it('counts and totals only unpaid Invoices', () => {
+      const result = unpaidInvoices([
+        { customerName: 'A', amount: 1200, status: 'paid' },
+        { customerName: 'B', amount: 1575, status: 'unpaid' },
+        { customerName: 'C', amount: 425, status: 'unpaid' },
+        { customerName: 'D', amount: 900, status: 'manual_refund_recorded' },
+      ]);
+      expect(result.rows.map((invoice) => invoice.customerName)).toEqual(['B', 'C']);
+      expect(result.total).toBe(2000);
+    });
+
+    it('is zero for no Invoices', () => {
+      expect(unpaidInvoices([])).toEqual({ rows: [], total: 0 });
+    });
+  });
+
+  describe('openQuotes', () => {
+    it('counts and totals draft and sent Quotes, not accepted ones', () => {
+      const result = openQuotes([
+        { customerName: 'A', amount: 2400, status: 'sent' },
+        { customerName: 'B', amount: 3150, status: 'draft' },
+        { customerName: 'C', amount: 5600, status: 'accepted' },
+      ]);
+      expect(result.rows.map((quote) => quote.customerName)).toEqual(['A', 'B']);
+      expect(result.total).toBe(5550);
+    });
+  });
+
+  describe('pendingReviews', () => {
+    it('returns only Reviews awaiting approval', () => {
+      const result = pendingReviews([
+        { reviewerName: 'A', rating: 5, snippet: '', status: 'pending' },
+        { reviewerName: 'B', rating: 4, snippet: '', status: 'approved' },
+        { reviewerName: 'C', rating: 2, snippet: '', status: 'rejected' },
+        { reviewerName: 'D', rating: 3, snippet: '', status: 'pending' },
+      ]);
+      expect(result.map((review) => review.reviewerName)).toEqual(['A', 'D']);
+    });
+  });
+
+  describe('openInquiries', () => {
+    it('counts Inquiries not yet responded to', () => {
+      const result = openInquiries([
+        { customerName: 'A', messageSnippet: '', receivedDate: '2026-12-10', status: 'new' },
+        { customerName: 'B', messageSnippet: '', receivedDate: '2026-12-08', status: 'responded' },
+        { customerName: 'C', messageSnippet: '', receivedDate: '2026-12-05', status: 'new' },
+      ]);
+      expect(result).toBe(2);
+    });
+  });
+
+  describe('bookingsWithinDays', () => {
+    const booking = (eventDate: string) => ({
+      customerName: eventDate,
+      itemsBooked: '',
+      eventDate,
+      status: 'confirmed',
+    });
+    const today = new Date(2026, 11, 16, 21, 30);
+
+    it('counts Bookings from today up to, not including, today plus the window', () => {
+      const result = bookingsWithinDays(
+        [
+          booking('2026-12-15'),
+          booking('2026-12-16'),
+          booking('2026-12-22'),
+          booking('2026-12-23'),
+          booking('2027-01-17'),
+        ],
+        today,
+        7,
+      );
+      expect(result).toBe(2);
+    });
+
+    it('rolls the window across a month and year boundary', () => {
+      const result = bookingsWithinDays(
+        [booking('2026-12-31'), booking('2027-01-02'), booking('2027-01-03')],
+        new Date(2026, 11, 27),
+        7,
+      );
+      expect(result).toBe(2);
+    });
+  });
+});
+
+describe('upcomingBookings', () => {
+  const booking = (eventDate: string) => ({
+    customerName: eventDate,
+    itemsBooked: '',
+    eventDate,
+    status: 'confirmed',
+  });
+
+  it('returns Bookings from today onwards, soonest first, up to the limit', () => {
+    const result = upcomingBookings(
+      [
+        booking('2027-02-02'),
+        booking('2026-12-01'),
+        booking('2026-12-16'),
+        booking('2027-01-17'),
+        booking('2027-01-24'),
+      ],
+      new Date(2026, 11, 16),
+      3,
+    );
+    expect(result.map((row) => row.eventDate)).toEqual(['2026-12-16', '2027-01-17', '2027-01-24']);
+  });
+});
