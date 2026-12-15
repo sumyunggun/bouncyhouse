@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { AuthService, Role } from './auth.service';
-import { ADMIN_SECTIONS } from '../admin/admin-sections';
+import { AuthService, Role } from '../core/auth.service';
+import { ADMIN_SECTIONS } from './admin-sections';
 
 // Per-section route guard factory (docs/spec.md §4): gates an individual
 // admin section behind the Role(s) allowed to see it, so direct URL

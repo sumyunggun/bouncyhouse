@@ -10,3 +10,13 @@ For any PR that changes rendered UI (a page, component, or layout a user would a
 4. Skip this for PRs that only touch placeholder/scaffold pages with no real markup yet — a screenshot of unstyled placeholder text isn't evidence of anything. Once a page has real content, screenshot it.
 
 Stop the dev server/background process you started once screenshots are captured.
+
+## Parallel work
+
+When two pieces of work touch disjoint files, run them in parallel, then land them as one PR:
+
+1. Give each worker its own git worktree and branch, both cut from the current `more_cowbell` tip (e.g. `more_cowbell` itself for one, `more_cowbell-<slug>` for the other). State in each brief which files the other worker owns.
+2. When both finish, merge the side branch into `more_cowbell` with `git merge --no-ff`. Resolve any conflicts there.
+3. Re-run `bun run typecheck`, the full test suite, and `bun run build` on the combined branch. Green on each branch alone does not prove green together.
+4. Push `more_cowbell` and open (or update) a single PR into `master`. Do not open a separate PR for the side branch; delete it once merged.
+5. The human merges the PR into `master`.
