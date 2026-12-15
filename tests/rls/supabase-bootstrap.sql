@@ -33,9 +33,12 @@ $$;
 GRANT USAGE ON SCHEMA auth TO anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated, service_role;
 
--- Supabase's default grants: the API roles get every privilege on objects
--- in public, and row-level security is the only gate.
+-- Default privileges as observed on the hosted project for tables created
+-- by the migrating role (postgres): the API roles get only TRUNCATE,
+-- REFERENCES, TRIGGER and MAINTAIN (ACL "Dxtm"), no SELECT, INSERT, UPDATE
+-- or DELETE. Migrations must grant table access explicitly.
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLES TO anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role;

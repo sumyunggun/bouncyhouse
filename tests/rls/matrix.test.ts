@@ -6,6 +6,8 @@ import { ACTORS, ID, as, createTestDb, errorOf, type Actor, type TestDb, type Tx
 //   select  all = every row, filtered = some rows, none = 0 rows
 //   insert  allowed = succeeds, denied = raises an RLS violation
 //   update/delete  allowed = 1 row affected, denied = 0 rows affected
+//   denied by grant = anon lacks the table privilege, so the statement
+//   raises "permission denied" before RLS runs
 
 type Visibility = 'all' | 'filtered' | 'none';
 
@@ -185,46 +187,90 @@ test('the matrix covers every table in public', async () => {
   expect(rows.map((r) => r['tablename'])).toEqual(Object.keys(RULES).sort());
 });
 
+type Operation = 'select' | 'insert' | 'update' | 'delete';
+
+// anon's table privileges (drizzle/0003_table_grants.sql). Without the
+// privilege Postgres rejects the statement before RLS is consulted.
+const ANON_GRANTS: Record<string, Operation[]> = {
+  catalog_items: ['select'],
+  units: ['select'],
+  content: ['select'],
+  delivery_zones: ['select'],
+  reviews: ['select'],
+  settings: ['select'],
+  bookings: ['insert'],
+  booking_items: ['insert'],
+  inquiries: ['insert'],
+};
+
+const lacksGrant = (actor: Actor, table: string, op: Operation) =>
+  actor === 'anon' && !(ANON_GRANTS[table] ?? []).includes(op);
+
+const NO_GRANT = 'permission denied for table';
+const NO_POLICY = 'violates row-level security policy';
+
+test('anon grants cover only tables in the matrix', () => {
+  for (const table of Object.keys(ANON_GRANTS)) expect(Object.keys(RULES)).toContain(table);
+});
+
 for (const [table, rules] of Object.entries(RULES)) {
   describe(table, () => {
     for (const actor of ACTORS) {
       const visibility = rules.select[actor];
-      test(`${actor} select: ${visibility}`, async () => {
-        const visible = await as(db.sql, actor, async (tx) => {
-          const [row] = await tx`select count(*)::int as n from ${tx(table)}`;
-          return row['n'] as number;
+      if (lacksGrant(actor, table, 'select')) {
+        test(`${actor} select: denied by grant`, async () => {
+          const err = await errorOf(as(db.sql, actor, (tx) => tx`select count(*) from ${tx(table)}`));
+          expect(err.message).toContain(NO_GRANT);
         });
-        const total = totals[table];
-        expect(total).toBeGreaterThan(0);
-        if (visibility === 'all') expect(visible).toBe(total);
-        if (visibility === 'none') expect(visible).toBe(0);
-        if (visibility === 'filtered') {
-          expect(visible).toBeGreaterThan(0);
-          expect(visible).toBeLessThan(total);
-        }
-      });
+      } else {
+        test(`${actor} select: ${visibility}`, async () => {
+          const visible = await as(db.sql, actor, async (tx) => {
+            const [row] = await tx`select count(*)::int as n from ${tx(table)}`;
+            return row['n'] as number;
+          });
+          const total = totals[table];
+          expect(total).toBeGreaterThan(0);
+          if (visibility === 'all') expect(visible).toBe(total);
+          if (visibility === 'none') expect(visible).toBe(0);
+          if (visibility === 'filtered') {
+            expect(visible).toBeGreaterThan(0);
+            expect(visible).toBeLessThan(total);
+          }
+        });
+      }
 
       const canInsert = rules.insert.includes(actor);
-      test(`${actor} insert: ${canInsert ? 'allowed' : 'denied'}`, async () => {
-        if (canInsert) {
-          await as(db.sql, actor, rules.doInsert);
-        } else {
+      if (lacksGrant(actor, table, 'insert')) {
+        test(`${actor} insert: denied by grant`, async () => {
           const err = await errorOf(as(db.sql, actor, rules.doInsert));
-          expect(err.message).toContain('violates row-level security policy');
+          expect(err.message).toContain(NO_GRANT);
+        });
+      } else {
+        test(`${actor} insert: ${canInsert ? 'allowed' : 'denied'}`, async () => {
+          if (canInsert) {
+            await as(db.sql, actor, rules.doInsert);
+          } else {
+            const err = await errorOf(as(db.sql, actor, rules.doInsert));
+            expect(err.message).toContain(NO_POLICY);
+          }
+        });
+      }
+
+      for (const op of ['update', 'delete'] as const) {
+        const run = op === 'update' ? rules.doUpdate : rules.doDelete;
+        const allowed = rules[op].includes(actor);
+        if (lacksGrant(actor, table, op)) {
+          test(`${actor} ${op}: denied by grant`, async () => {
+            const err = await errorOf(as(db.sql, actor, run));
+            expect(err.message).toContain(NO_GRANT);
+          });
+        } else {
+          test(`${actor} ${op}: ${allowed ? 'allowed' : 'denied'}`, async () => {
+            const result = await as(db.sql, actor, run);
+            expect(result.count).toBe(allowed ? 1 : 0);
+          });
         }
-      });
-
-      const canUpdate = rules.update.includes(actor);
-      test(`${actor} update: ${canUpdate ? 'allowed' : 'denied'}`, async () => {
-        const result = await as(db.sql, actor, rules.doUpdate);
-        expect(result.count).toBe(canUpdate ? 1 : 0);
-      });
-
-      const canDelete = rules.delete.includes(actor);
-      test(`${actor} delete: ${canDelete ? 'allowed' : 'denied'}`, async () => {
-        const result = await as(db.sql, actor, rules.doDelete);
-        expect(result.count).toBe(canDelete ? 1 : 0);
-      });
+      }
     }
   });
 }
