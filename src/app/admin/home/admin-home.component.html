@@ -1,0 +1,136 @@
+<section class="admin-section">
+  <h1>Home</h1>
+
+  @for (panel of panels; track panel) {
+    @switch (panel) {
+      @case ('admin') {
+        <section class="home-panel" data-panel="admin" aria-labelledby="home-panel-admin">
+          <h2 id="home-panel-admin">Business summary</h2>
+          <div class="kpi-row">
+            <a class="kpi" routerLink="/admin/bookings">
+              <span class="kpi-value">{{ bookingsThisWeek }}</span>
+              <span class="kpi-label">Bookings in the next 7 days</span>
+            </a>
+            <a class="kpi" routerLink="/admin/inquiries">
+              <span class="kpi-value">{{ openInquiries }}</span>
+              <span class="kpi-label">Open inquiries</span>
+            </a>
+            <a class="kpi" routerLink="/admin/invoices">
+              <span class="kpi-value">{{ unpaidInvoices.rows.length }}</span>
+              <span class="kpi-label">Unpaid invoices (R{{ unpaidInvoices.total }})</span>
+            </a>
+          </div>
+          <h3>Upcoming bookings</h3>
+          @if (upcomingBookings.length > 0) {
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Catalog Items booked</th>
+                  <th>Event date</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (booking of upcomingBookings; track booking.customerName) {
+                  <tr>
+                    <td>{{ booking.customerName }}</td>
+                    <td>{{ booking.itemsBooked }}</td>
+                    <td>{{ booking.eventDate }}</td>
+                    <td><span class="admin-status">{{ booking.status }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          } @else {
+            <p class="home-empty">No upcoming bookings.</p>
+          }
+          <a class="home-more" routerLink="/admin/bookings">All bookings</a>
+        </section>
+      }
+      @case ('accounting') {
+        <section class="home-panel" data-panel="accounting" aria-labelledby="home-panel-accounting">
+          <h2 id="home-panel-accounting">Invoices and quotes</h2>
+          <div class="kpi-row">
+            <a class="kpi" routerLink="/admin/invoices">
+              <span class="kpi-value">{{ unpaidInvoices.rows.length }}</span>
+              <span class="kpi-label">Unpaid invoices</span>
+            </a>
+            <a class="kpi" routerLink="/admin/invoices">
+              <span class="kpi-value">R{{ unpaidInvoices.total }}</span>
+              <span class="kpi-label">Outstanding on unpaid invoices</span>
+            </a>
+            <a class="kpi" routerLink="/admin/quotes">
+              <span class="kpi-value">{{ openQuotes.rows.length }}</span>
+              <span class="kpi-label">Open quotes (draft or sent)</span>
+            </a>
+            <a class="kpi" routerLink="/admin/quotes">
+              <span class="kpi-value">R{{ openQuotes.total }}</span>
+              <span class="kpi-label">Value of open quotes</span>
+            </a>
+          </div>
+          <h3>Unpaid invoices</h3>
+          @if (unpaidInvoices.rows.length > 0) {
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Amount (ZAR)</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (invoice of unpaidInvoices.rows; track invoice.customerName) {
+                  <tr>
+                    <td>{{ invoice.customerName }}</td>
+                    <td>R{{ invoice.amount }}</td>
+                    <td><span class="admin-status">{{ invoice.status }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          } @else {
+            <p class="home-empty">No unpaid invoices.</p>
+          }
+          <a class="home-more" routerLink="/admin/invoices">All invoices</a>
+        </section>
+      }
+      @case ('content_writer') {
+        <section class="home-panel" data-panel="content_writer" aria-labelledby="home-panel-content-writer">
+          <h2 id="home-panel-content-writer">Reviews awaiting approval</h2>
+          <div class="kpi-row">
+            <a class="kpi" routerLink="/admin/reviews">
+              <span class="kpi-value">{{ pendingReviews.length }}</span>
+              <span class="kpi-label">Pending reviews</span>
+            </a>
+          </div>
+          @if (pendingReviews.length > 0) {
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Reviewer</th>
+                  <th>Rating</th>
+                  <th>Review</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (review of pendingReviews; track review.reviewerName) {
+                  <tr>
+                    <td>{{ review.reviewerName }}</td>
+                    <td>{{ review.rating }}/5</td>
+                    <td>{{ review.snippet }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          } @else {
+            <p class="home-empty">No reviews are waiting for approval.</p>
+          }
+          <a class="home-more" routerLink="/admin/reviews">Approve or reject in Reviews</a>
+        </section>
+      }
+    }
+  } @empty {
+    <p class="home-empty">This Staff Account has no Role, so there is nothing to show yet.</p>
+  }
+</section>

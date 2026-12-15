@@ -5,6 +5,7 @@ import { ProductsComponent } from './pages/products/products.component';
 import { BookComponent } from './pages/book/book.component';
 import { InquireComponent } from './pages/inquire/inquire.component';
 import { AdminShellComponent } from './admin/admin-shell/admin-shell.component';
+import { AdminHomeComponent } from './admin/home/admin-home.component';
 import { BookingsComponent } from './admin/bookings/bookings.component';
 import { InventoryComponent } from './admin/inventory/inventory.component';
 import { InquiriesComponent } from './admin/inquiries/inquiries.component';
@@ -39,10 +40,10 @@ const ADMIN_SECTION_COMPONENTS: Record<(typeof ADMIN_SECTIONS)[number]['path'], 
 // (docs/spec.md §4). Public page components are still Phase 1 placeholders
 // (owned by the storefront worker this phase) — see each for its TODO.
 //
-// /admin children are generated from ADMIN_SECTIONS, each gated by
-// sectionRoleGuard(section.roles). The bare '/admin' path redirects to
-// 'bookings'; sectionRoleGuard then redirects a non-Admin Role on to the
-// first section it can actually access.
+// The bare '/admin' path is the Role-adaptive home screen, open to every
+// Staff Role that roleGuard lets into the shell. The other /admin children
+// are generated from ADMIN_SECTIONS, each gated by
+// sectionRoleGuard(section.roles).
 export const routes: Routes = [
   { path: '', component: LandingComponent },
   { path: 'products', component: ProductsComponent },
@@ -53,7 +54,7 @@ export const routes: Routes = [
     component: AdminShellComponent,
     canActivate: [roleGuard],
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'bookings' },
+      { path: '', pathMatch: 'full', component: AdminHomeComponent },
       ...ADMIN_SECTIONS.map((section) => ({
         path: section.path,
         component: ADMIN_SECTION_COMPONENTS[section.path],
