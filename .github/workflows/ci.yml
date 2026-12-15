@@ -1,0 +1,152 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master, more_cowbell]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  BUN_VERSION: 1.4.2
+  GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1
+
+jobs:
+  verify:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/more_cowbell'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Unit tests
+        run: bun run test -- --watch=false --browsers=ChromeHeadless
+
+      - name: Build
+        run: bun run build
+
+  migration-drift:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/more_cowbell'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SUPABASE_DB_URL: postgres://drift-check:unused@127.0.0.1:1/unused
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Generate migrations from db/schema
+        run: bunx drizzle-kit generate
+
+      - name: Fail if drizzle/ changed
+        run: |
+          changes="$(git status --porcelain --untracked-files=all drizzle/)"
+          if [ -n "$changes" ]; then
+            echo "::error title=Migration drift::db/schema/ does not match the committed drizzle/ migrations. Run 'bun run db:generate' locally and commit the result."
+            echo "$changes"
+            git --no-pager diff -- drizzle/
+            exit 1
+          fi
+          echo "drizzle/ matches db/schema/."
+
+  commit-policy:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check commit messages
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: scripts/check-commit-messages.sh "$BASE_SHA" "$HEAD_SHA"
+
+  history-guard:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Detect force-push
+        env:
+          FORCED: ${{ github.event.forced }}
+          REF: ${{ github.ref_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+          PUSHER: ${{ github.event.pusher.name }}
+        run: |
+          if [ "$FORCED" = "true" ]; then
+            echo "::error title=Force-push detected::${REF} was force-pushed by ${PUSHER} (${BEFORE} -> ${AFTER}). History on ${REF} must never be rewritten. Restore the previous tip ${BEFORE} and reapply the change as new commits."
+            exit 1
+          fi
+          echo "No force-push on ${REF}."
+
+  secret-scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select commit range
+        id: range
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            range="${PR_BASE}..${PR_HEAD}"
+          elif [ -n "$BEFORE" ] && ! [[ "$BEFORE" =~ ^0+$ ]] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            range="${BEFORE}..${AFTER}"
+          else
+            range="${AFTER}"
+          fi
+          echo "Scanning: $range"
+          echo "log_opts=$range" >> "$GITHUB_OUTPUT"
+
+      - name: Run gitleaks
+        env:
+          LOG_OPTS: ${{ steps.range.outputs.log_opts }}
+        run: |
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            -v "$GITHUB_WORKSPACE:/repo" -w /repo \
+            "$GITLEAKS_IMAGE" \
+            git --redact --verbose --exit-code 1 --log-opts="$LOG_OPTS" .
