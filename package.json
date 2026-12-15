@@ -11,6 +11,7 @@
     "pretest": "bun run env:write",
     "test": "ng test",
     "test:scripts": "bun test scripts",
+    "test:rls": "bun test tests/rls",
     "pretypecheck": "bun run env:write",
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.db.json",
     "db:generate": "drizzle-kit generate",

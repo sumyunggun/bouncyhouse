@@ -1,0 +1,176 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import postgres from 'postgres';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import { migrate } from 'drizzle-orm/postgres-js/migrator';
+
+// Builds a throwaway database that looks like a fresh Supabase project
+// (supabase-bootstrap.sql), applies every migration in drizzle/ in journal
+// order with Drizzle's own migrator, seeds fixtures as the superuser, and
+// runs each check inside a transaction that is always rolled back.
+
+const repoRoot = join(import.meta.dir, '..', '..');
+
+export type Sql = postgres.Sql;
+export type Tx = postgres.ReservedSql;
+
+export type Actor = 'anon' | 'nonstaff' | 'admin' | 'writer' | 'accounting' | 'multi';
+
+export const ACTORS: Actor[] = ['anon', 'nonstaff', 'admin', 'writer', 'accounting', 'multi'];
+
+export const ID = {
+  admin: '00000000-0000-4000-8000-000000000001',
+  writer: '00000000-0000-4000-8000-000000000002',
+  accounting: '00000000-0000-4000-8000-000000000003',
+  multi: '00000000-0000-4000-8000-000000000004',
+  nonstaff: '00000000-0000-4000-8000-000000000005',
+  staffLeaf: '00000000-0000-4000-8000-000000000006',
+  catalogItem: '10000000-0000-4000-8000-000000000001',
+  catalogItemLeaf: '10000000-0000-4000-8000-000000000002',
+  unit: '11000000-0000-4000-8000-000000000001',
+  unitLeaf: '11000000-0000-4000-8000-000000000002',
+  zone: '12000000-0000-4000-8000-000000000001',
+  zoneLeaf: '12000000-0000-4000-8000-000000000002',
+  content: '13000000-0000-4000-8000-000000000001',
+  settingWhatsapp: '14000000-0000-4000-8000-000000000001',
+  settingPrivate: '14000000-0000-4000-8000-000000000002',
+  booking: '20000000-0000-4000-8000-000000000001',
+  bookingLeaf: '20000000-0000-4000-8000-000000000002',
+  bookingItem: '21000000-0000-4000-8000-000000000001',
+  inquiry: '22000000-0000-4000-8000-000000000001',
+  reviewApproved: '23000000-0000-4000-8000-000000000001',
+  reviewPending: '23000000-0000-4000-8000-000000000002',
+  reviewRejected: '23000000-0000-4000-8000-000000000003',
+  quote: '30000000-0000-4000-8000-000000000001',
+  invoice: '31000000-0000-4000-8000-000000000001',
+  invoiceLeaf: '31000000-0000-4000-8000-000000000002',
+  receipt: '32000000-0000-4000-8000-000000000001',
+} as const;
+
+const SUBJECT: Record<Exclude<Actor, 'anon'>, string> = {
+  nonstaff: ID.nonstaff,
+  admin: ID.admin,
+  writer: ID.writer,
+  accounting: ID.accounting,
+  multi: ID.multi,
+};
+
+function adminUrl(): string {
+  const url = process.env['RLS_DATABASE_URL'];
+  if (!url) {
+    throw new Error(
+      'RLS_DATABASE_URL is not set: point it at a throwaway postgres:17 superuser connection',
+    );
+  }
+  return url;
+}
+
+export interface TestDb {
+  sql: Sql;
+  drop: () => Promise<void>;
+}
+
+export async function createTestDb(): Promise<TestDb> {
+  const url = adminUrl();
+  const admin = postgres(url, { max: 1, onnotice: () => undefined });
+  const name = `rls_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
+  await admin.unsafe(`create database ${name}`);
+
+  const dbUrl = new URL(url);
+  dbUrl.pathname = `/${name}`;
+  const sql = postgres(dbUrl.toString(), { max: 4, onnotice: () => undefined });
+
+  await sql.unsafe(readFileSync(join(import.meta.dir, 'supabase-bootstrap.sql'), 'utf8'));
+  await migrate(drizzle(sql), { migrationsFolder: join(repoRoot, 'drizzle') });
+  await seed(sql);
+
+  return {
+    sql,
+    drop: async () => {
+      await sql.end();
+      await admin.unsafe(`drop database if exists ${name} with (force)`);
+      await admin.end();
+    },
+  };
+}
+
+async function seed(sql: Sql): Promise<void> {
+  await sql.begin(async (tx) => {
+    await tx`insert into staff_accounts (id, email) values
+      (${ID.admin}, 'admin@example.test'),
+      (${ID.writer}, 'writer@example.test'),
+      (${ID.accounting}, 'accounting@example.test'),
+      (${ID.multi}, 'multi@example.test'),
+      (${ID.staffLeaf}, 'leaf@example.test')`;
+    await tx`insert into staff_roles (staff_account_id, role) values
+      (${ID.admin}, 'admin'),
+      (${ID.writer}, 'content_writer'),
+      (${ID.accounting}, 'accounting'),
+      (${ID.multi}, 'content_writer'),
+      (${ID.multi}, 'accounting')`;
+    await tx`insert into catalog_items (id, name, price, kind) values
+      (${ID.catalogItem}, 'Jumping Castle', 500, 'equipment'),
+      (${ID.catalogItemLeaf}, 'Generator', 300, 'equipment')`;
+    await tx`insert into units (id, catalog_item_id, label) values
+      (${ID.unit}, ${ID.catalogItem}, 'Castle 1'),
+      (${ID.unitLeaf}, ${ID.catalogItem}, 'Castle 2')`;
+    await tx`insert into delivery_zones (id, name, fee) values
+      (${ID.zone}, 'Local', 0),
+      (${ID.zoneLeaf}, 'Regional', null)`;
+    await tx`insert into content (id, section_key, value) values
+      (${ID.content}, 'hero_title', 'Bouncy fun')`;
+    await tx`insert into settings (id, key, value) values
+      (${ID.settingWhatsapp}, 'whatsapp_number', '+27000000000'),
+      (${ID.settingPrivate}, 'internal_note', 'staff only')`;
+    await tx`insert into bookings (id, customer_name, customer_contact, event_date, delivery_zone_id) values
+      (${ID.booking}, 'Customer One', '+27111111111', '2027-01-10', ${ID.zone}),
+      (${ID.bookingLeaf}, 'Customer Two', '+27222222222', '2027-02-10', null)`;
+    await tx`insert into booking_items (id, booking_id, unit_id) values
+      (${ID.bookingItem}, ${ID.booking}, ${ID.unit})`;
+    await tx`insert into inquiries (id, customer_name, customer_contact, event_date) values
+      (${ID.inquiry}, 'Prospect', '+27333333333', '2027-03-10')`;
+    await tx`insert into reviews (id, booking_id, text, rating, status) values
+      (${ID.reviewApproved}, ${ID.booking}, 'Great', 5, 'approved'),
+      (${ID.reviewPending}, ${ID.booking}, 'Pending text', 4, 'pending'),
+      (${ID.reviewRejected}, ${ID.booking}, 'Rejected text', 1, 'rejected')`;
+    await tx`insert into quotes (id, booking_id, customer_name, amount) values
+      (${ID.quote}, ${ID.booking}, 'Customer One', 800)`;
+    await tx`insert into invoices (id, booking_id, amount, kind) values
+      (${ID.invoice}, ${ID.booking}, 400, 'deposit'),
+      (${ID.invoiceLeaf}, ${ID.booking}, 400, 'balance')`;
+    await tx`insert into receipts (id, invoice_id, paid_at, amount) values
+      (${ID.receipt}, ${ID.invoice}, now(), 400)`;
+  });
+}
+
+// Runs fn as the given actor, the way PostgREST does for a request: switch
+// to the anon or authenticated role and expose the JWT claims. The
+// transaction is always rolled back, so checks never affect each other.
+export async function as<T>(sql: Sql, actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  const tx = await sql.reserve();
+  try {
+    await tx`begin`;
+    if (actor === 'anon') {
+      await tx`select set_config('request.jwt.claims', ${JSON.stringify({ role: 'anon' })}, true)`;
+      await tx.unsafe('set local role anon');
+    } else {
+      const claims = JSON.stringify({ sub: SUBJECT[actor], role: 'authenticated' });
+      await tx`select set_config('request.jwt.claims', ${claims}, true)`;
+      await tx.unsafe('set local role authenticated');
+    }
+    return await fn(tx);
+  } finally {
+    await tx`rollback`.catch(() => undefined);
+    tx.release();
+  }
+}
+
+// Resolves to the error a statement raised, or fails when it succeeded.
+export async function errorOf(promise: Promise<unknown>): Promise<Error> {
+  try {
+    await promise;
+  } catch (err) {
+    return err as Error;
+  }
+  throw new Error('expected the statement to be rejected, but it succeeded');
+}

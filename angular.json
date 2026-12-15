@@ -110,6 +110,7 @@
               "src/**/*.html",
               "db/**/*.ts",
               "scripts/**/*.ts",
+              "tests/**/*.ts",
               "drizzle.config.ts"
             ]
           }
