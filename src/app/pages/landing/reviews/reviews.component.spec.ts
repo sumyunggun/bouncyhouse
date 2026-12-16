@@ -62,4 +62,12 @@ describe('ReviewsComponent', () => {
     const fixture = await render(() => Promise.resolve([review('a', 4)]));
     expect(fixture.nativeElement.querySelector('.stars').getAttribute('aria-label')).toBe('Rated 4 out of 5');
   });
+
+  it('draws at most five stars and never fails on an out-of-range rating', async () => {
+    const fixture = await render(() => Promise.resolve([]));
+    const component = fixture.componentInstance;
+    expect(component.stars(7)).toBe('★★★★★');
+    expect(component.stars(-1)).toBe('☆☆☆☆☆');
+    expect(component.stars(3)).toBe('★★★☆☆');
+  });
 });

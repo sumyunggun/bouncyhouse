@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ReviewService } from '../../../core/review.service';
 import { PublicReview } from '../../../core/review.model';
@@ -19,24 +19,23 @@ export class ReviewsComponent implements OnInit {
   private readonly reviewService = inject(ReviewService);
 
   readonly reviews = signal<PublicReview[]>([]);
-  readonly shown = signal<PublicReview[]>([]);
-  readonly average = signal<number | null>(null);
+  readonly shown = computed(() => this.reviews().slice(0, SHOWN));
+  readonly average = computed(() => {
+    const ratings = this.reviews()
+      .map((review) => review.rating)
+      .filter((rating): rating is number => rating !== null);
+    return ratings.length === 0 ? null : ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length;
+  });
 
   ngOnInit(): void {
     this.reviewService
       .getApproved()
-      .then((reviews) => {
-        const rated = reviews.filter((review) => review.rating !== null);
-        this.reviews.set(reviews);
-        this.shown.set(reviews.slice(0, SHOWN));
-        this.average.set(
-          rated.length === 0 ? null : rated.reduce((sum, review) => sum + review.rating!, 0) / rated.length,
-        );
-      })
+      .then((reviews) => this.reviews.set(reviews))
       .catch(() => this.reviews.set([]));
   }
 
   stars(rating: number): string {
-    return '★'.repeat(rating) + '☆'.repeat(Math.max(0, 5 - rating));
+    const filled = Math.min(5, Math.max(0, Math.round(rating)));
+    return '★'.repeat(filled) + '☆'.repeat(5 - filled);
   }
 }

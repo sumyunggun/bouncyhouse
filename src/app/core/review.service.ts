@@ -15,12 +15,14 @@ interface ReviewRow {
 export class ReviewService {
   private readonly supabaseService = inject(SupabaseService);
 
-  // Approved Reviews, newest first.
+  // Active approved Reviews, newest first. RLS already limits the public
+  // to these; the filters keep a signed-in Admin's view the same.
   async getApproved(): Promise<PublicReview[]> {
     const { data, error } = await this.supabaseService.client
       .from('reviews')
       .select('id, text, rating, date_created')
       .eq('status', 'approved')
+      .eq('is_active', true)
       .order('date_created', { ascending: false });
 
     if (error) {

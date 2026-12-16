@@ -50,7 +50,6 @@
 .caption h3 {
   margin: 0 0 var(--space-4);
   font-family: var(--font-body);
-  font-stretch: normal;
   font-size: 20px;
   line-height: 28px;
   font-weight: 600;

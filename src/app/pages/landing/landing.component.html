@@ -12,7 +12,7 @@
     } @else {
       <div class="card-grid">
         @for (item of featuredItems; track item.id) {
-          <app-catalog-item-card [item]="item" [featured]="item.kind === 'bar_service'" />
+          <app-catalog-item-card [item]="item" />
         }
       </div>
     }

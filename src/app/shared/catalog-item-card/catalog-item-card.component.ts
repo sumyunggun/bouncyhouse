@@ -6,7 +6,7 @@ import { placeholderImageFor } from '../placeholder-image';
 
 // A Catalog Item as a fixed-size card: every card is the same width and
 // height whatever its name or description length (text is clamped), so
-// grids line up. A featured card takes the brand pink fill and a hard
+// grids line up. The featured card takes the brand pink fill and a hard
 // shadow.
 @Component({
   selector: 'app-catalog-item-card',
@@ -18,13 +18,17 @@ import { placeholderImageFor } from '../placeholder-image';
 })
 export class CatalogItemCardComponent {
   @Input({ required: true }) item!: CatalogItem;
-  @Input() featured = false;
+
+  // The staffed Bar Service is the featured card wherever the catalog shows.
+  get featured(): boolean {
+    return this.item.kind === 'bar_service';
+  }
 
   get image(): string {
     return placeholderImageFor(this.item.name);
   }
 
   get kindLabel(): string {
-    return this.item.kind === 'bar_service' ? 'Bar service' : 'Equipment';
+    return this.featured ? 'Bar service' : 'Equipment';
   }
 }

@@ -10,8 +10,8 @@ import { RouterLink } from '@angular/router';
 })
 export class BarServiceComponent {
   readonly specs = [
-    ['Bartender', 'Staffed for your event'],
-    ['Cold drinks', 'Add a mobile fridge'],
-    ['Booking', 'Request it with the rest of your hire'],
+    { term: 'Bartender', detail: 'Staffed for your event' },
+    { term: 'Cold drinks', detail: 'Add a mobile fridge' },
+    { term: 'Booking', detail: 'Request it with the rest of your hire' },
   ];
 }

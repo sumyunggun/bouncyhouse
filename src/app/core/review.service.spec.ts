@@ -19,7 +19,7 @@ describe('ReviewService', () => {
     return { service: TestBed.inject(ReviewService), calls };
   }
 
-  it('asks for approved Reviews, newest first, and maps the rows', async () => {
+  it('asks for active approved Reviews, newest first, and maps the rows', async () => {
     const { service, calls } = setup({
       data: [{ id: 'r1', text: 'Great day', rating: 5, date_created: '2026-11-01T10:00:00Z' }],
       error: null,
@@ -32,6 +32,7 @@ describe('ReviewService', () => {
       ['from', 'reviews'],
       ['select', 'id, text, rating, date_created'],
       ['eq', 'status', 'approved'],
+      ['eq', 'is_active', true],
       ['order', 'date_created', { ascending: false }],
     ]);
   });

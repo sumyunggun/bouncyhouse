@@ -1,5 +1,5 @@
 <section class="bar" aria-labelledby="bar-heading">
-  <div class="photo">
+  <div class="photo fill-photo">
     <img src="placeholders/bar.svg" alt="" width="800" height="800" loading="lazy" />
   </div>
   <div class="copy">
@@ -10,10 +10,10 @@
       enjoy the party too.
     </p>
     <dl class="specs">
-      @for (spec of specs; track spec[0]) {
+      @for (spec of specs; track spec.term) {
         <div>
-          <dt>{{ spec[0] }}</dt>
-          <dd>{{ spec[1] }}</dd>
+          <dt>{{ spec.term }}</dt>
+          <dd>{{ spec.detail }}</dd>
         </div>
       }
     </dl>

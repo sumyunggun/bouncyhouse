@@ -19,7 +19,7 @@ const LONG: CatalogItem = {
   template: `
     <div style="display: flex; align-items: flex-start; gap: 8px">
       <app-catalog-item-card [item]="short" />
-      <app-catalog-item-card [item]="long" [featured]="true" />
+      <app-catalog-item-card [item]="long" />
     </div>
   `,
 })
@@ -76,7 +76,7 @@ describe('CatalogItemCardComponent', () => {
     expect(action?.getAttribute('aria-label')).toBe('Request a Booking for Generator');
   });
 
-  it('marks only the featured card', () => {
+  it('features the Bar Service card only', () => {
     expect(cards[0].querySelector('article')?.classList).not.toContain('featured');
     expect(cards[1].querySelector('article')?.classList).toContain('featured');
   });

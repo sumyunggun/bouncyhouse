@@ -34,7 +34,9 @@ describe('HeroComponent', () => {
   it('fills the viewport below the nav', () => {
     const hero = el.querySelector('.hero') as HTMLElement;
     expect(getComputedStyle(hero).minHeight).not.toBe('0px');
-    expect(hero.getBoundingClientRect().height).toBeGreaterThanOrEqual(window.innerHeight - 117 - 1);
+    const navHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-height'));
+    expect(navHeight).toBeGreaterThan(0);
+    expect(hero.getBoundingClientRect().height).toBeGreaterThanOrEqual(window.innerHeight - navHeight - 1);
   });
 
   it('keeps the decorative sticker and ticker out of the accessibility tree', () => {

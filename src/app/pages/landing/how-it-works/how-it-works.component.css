@@ -50,7 +50,6 @@
 .steps h3 {
   margin: var(--space-16) 0 var(--space-4);
   font-family: var(--font-body);
-  font-stretch: normal;
   font-size: 18px;
   line-height: 24px;
   font-weight: 600;

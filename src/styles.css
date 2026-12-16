@@ -25,9 +25,10 @@
   --brand-purple: #3d155f;
   --border: #ece4dd;
 
-  /* Fonts: Bricolage Grotesque at its condensed width for headlines (its
-     optical-size axis follows the font size, so the ink traps show at
-     display sizes), an italic serif for one or two contrast words per
+  /* Fonts: Bricolage Grotesque for headings, at its condensed width
+     (--font-display-stretch) for storefront headlines; its optical-size
+     axis follows the font size, so the ink traps show at display sizes.
+     An italic serif for one or two contrast words per
      headline, Work Sans for body copy. */
   --font-display: 'Bricolage Grotesque', 'Arial Narrow', sans-serif;
   --font-display-stretch: 75%;
@@ -37,11 +38,11 @@
   /* Type scale: size / line-height / weight */
   --type-display-xl-size: 56px;
   --type-display-xl-line: 58px;
-  --type-display-xl-weight: 700;
+  --type-display-xl-weight: 800;
 
   --type-display-lg-size: 40px;
   --type-display-lg-line: 44px;
-  --type-display-lg-weight: 700;
+  --type-display-lg-weight: 800;
 
   --type-display-md-size: 28px;
   --type-display-md-line: 32px;
@@ -93,6 +94,13 @@
   --radius-pill: 9999px;
 }
 
+/* Narrow phones: a fixed 16px gutter so a 320px card fits from 352px. */
+@media (max-width: 400px) {
+  :root {
+    --gutter: 16px;
+  }
+}
+
 /* Below this width the nav wraps to two rows (brand + Menu, then Request a
    Booking); see site-nav.component.css. */
 @media (max-width: 720px) {
@@ -117,7 +125,6 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  font-stretch: var(--font-display-stretch);
   margin: 0;
 }
 
@@ -199,7 +206,7 @@ h3 {
 }
 
 .pill:focus-visible {
-  outline: 2px solid var(--ink-black);
+  outline: 2px solid var(--focus-ring, var(--ink-black));
   outline-offset: 3px;
 }
 
@@ -252,7 +259,8 @@ h3 {
 }
 
 /* Grid of fixed-size catalog cards: 3 across on desktop, 2 on tablet, 1
-   on mobile; the card sets its own size. */
+   on mobile; the card sets its own size. The breakpoints leave room for
+   the gutters and a classic 15px scrollbar. */
 .card-grid {
   display: grid;
   grid-template-columns: repeat(3, auto);
@@ -260,13 +268,13 @@ h3 {
   gap: var(--space-24);
 }
 
-@media (max-width: 1159px) {
+@media (max-width: 1179px) {
   .card-grid {
     grid-template-columns: repeat(2, auto);
   }
 }
 
-@media (max-width: 763px) {
+@media (max-width: 783px) {
   .card-grid {
     grid-template-columns: auto;
   }
@@ -375,4 +383,30 @@ h3 {
     grid-template-columns: 1fr;
     gap: var(--space-32);
   }
+}
+
+/* Deep purple block: white text, soft pink italic words, white focus
+   ring. */
+.block-dark {
+  --focus-ring: var(--surface-200);
+  background: var(--brand-purple);
+  color: var(--surface-200);
+}
+
+.block-dark .headline em {
+  color: var(--brand-pink-soft);
+}
+
+/* A block that an image fills edge to edge, cropped to fit. */
+.fill-photo {
+  position: relative;
+}
+
+.fill-photo img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }

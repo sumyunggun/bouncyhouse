@@ -102,8 +102,7 @@
     grid-template-columns: auto 1fr;
     grid-template-areas:
       'brand brand'
-      'toggle cta'
-      'links links';
+      'toggle cta';
     gap: var(--space-8) var(--space-12);
     padding: var(--space-12) var(--space-16);
   }
@@ -117,8 +116,11 @@
     align-items: center;
   }
 
+  /* An implicit third row, so the closed list adds no row gap and the bar
+     stays at --nav-height. */
   .links {
     display: none;
+    grid-area: 3 / 1 / 4 / -1;
     flex-direction: column;
     align-items: stretch;
     gap: 0;

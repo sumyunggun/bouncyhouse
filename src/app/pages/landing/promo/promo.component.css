@@ -13,13 +13,7 @@
   padding: var(--space-96) var(--space-24);
   border: var(--rule);
   border-bottom: none;
-  background: var(--brand-purple);
-  color: var(--surface-200);
   text-align: center;
-}
-
-.headline em {
-  color: var(--brand-pink-soft);
 }
 
 .lede {

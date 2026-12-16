@@ -52,6 +52,7 @@ describe('token pairs used by buttons and links', () => {
     ['--surface-200', '--ink-black', 'marquee and footer text'],
     ['--brand-pink-soft', '--ink-black', 'footer wordmark and link headings'],
     ['--brand-purple', '--surface-lavender', 'purple text on the lavender block'],
+    ['--ink-black', '--brand-pink-soft', 'soft pill hover label'],
   ];
 
   for (const [text, background, use] of pairs) {

@@ -108,7 +108,6 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   font-family: var(--font-body);
-  font-stretch: normal;
   font-size: 20px;
   line-height: 28px;
   font-weight: 600;

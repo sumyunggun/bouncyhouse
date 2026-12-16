@@ -43,7 +43,7 @@ The data model is the schema in [`db/schema/`](../db/schema/); the exact access 
 
 Resolved in [#9](https://github.com/sumyunggun/bouncyhouse/issues/9):
 
-- **Landing page**: hero + inline catalog showcase + delivery-zone blurb + two CTAs ("Request a Booking", "Just ask a question"). Persistent WhatsApp `wa.me` floating button on every page (pre-filled generic opener), alongside the forms, not replacing them ([#5](https://github.com/sumyunggun/bouncyhouse/issues/5)).
+- **Landing page**: full-screen hero with two CTAs ("Request a Booking", "Ask a question") + inline catalog showcase, then numbered sections: why us (including free Local delivery), event moods, the staffed bar, approved Reviews (hidden when there are none), how it works, and a seasonal promo. A footer with the delivery note shows on every public page. Persistent WhatsApp `wa.me` floating button on every page (pre-filled generic opener), alongside the forms, not replacing them ([#5](https://github.com/sumyunggun/bouncyhouse/issues/5)).
 - **Products page** (standalone): catalog grid + persistent sidebar (event date, delivery zone, running total) — this is where a Booking gets built up.
 - **Booking completion**: step wizard once items are selected — date → zone → contact details → submit.
 - **Inquiry**: simple standalone form (no items required), reachable from the landing page CTA.
@@ -76,8 +76,8 @@ An editorial, colour-blocked storefront: square-cornered blocks with thin near-b
 
 - Palette: brand pink `#DF678C` and deep purple `#3D155F` (from the logo and business card), with a soft lavender block colour, a warm off-white page and near-black ink. Brand pink is a fill (white text on it fails AA); `#BE2856` carries pink buttons and pink text. Text on deep purple and on near-black is white or a light pink.
 - Type: Bricolage Grotesque at its condensed width for headlines, with one or two words per headline in DM Serif Display italic for contrast; Work Sans for body copy. Small uppercase eyebrow labels, numbered per landing section.
-- Shape: blocks and cards are square with 1px near-black borders, and sections are separated by full-width 1px rules. Hard offset shadows (no blur) mark the one featured card and the primary pill.
-- Every clickable action is a pill; the primary pill carries a round arrow badge.
+- Shape: blocks and cards are square with 1px near-black borders, and sections are separated by full-width 1px rules. Hard offset shadows (no blur) lift the few raised elements: the featured card and mood, the primary pill, the form card, icon badges and stickers.
+- Every button and call to action is a pill; the primary pill carries a round arrow badge. Nav, footer and inline text links stay plain text links.
 - Catalog cards are one fixed size per breakpoint whatever their text, in a grid of 3, 2 or 1 across.
 - The landing hero fills the first screen below the nav: deep purple copy block with both CTAs, a full-bleed image, a rotated starburst sticker over the seam and a ticker strip.
 - Images are local placeholder illustrations in brand colours until real photos exist; no stock photos.
