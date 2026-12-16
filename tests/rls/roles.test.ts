@@ -11,6 +11,7 @@ import {
   createEmptyDb,
   createTestDb,
   errorOf,
+  switchActor,
   type Actor,
   type Sql,
   type TestDb,
@@ -136,13 +137,115 @@ describe('a Staff Account is only given an active Role', () => {
     );
     expect(err.message).toContain(NOT_ACTIVE);
   });
+});
 
-  test('deactivating a Role does not change what existing assignments grant', async () => {
+describe('deactivating a Role revokes it for everyone holding it', () => {
+  const deactivateWriterRole = (tx: Tx) => tx`update roles set is_active = false where key = 'content_writer'`;
+
+  test('no holder of a deactivated Role has it any more', async () => {
     const holds = await after(deactivateAccountingRole, 'accounting', async (tx) => {
-      const [row] = await tx`select public.has_role('accounting') as holds`;
-      return row['holds'];
+      const own = (await tx`select public.has_role('accounting') as holds`)[0]['holds'];
+      await switchActor(tx, 'multi');
+      const multi = (await tx`select public.has_role('accounting') as holds`)[0]['holds'];
+      return { own, multi };
     });
-    expect(holds).toBe(true);
+    expect(holds).toEqual({ own: false, multi: false });
+  });
+
+  test('a writer loses content access when Content Writer is deactivated', async () => {
+    const result = await after(deactivateWriterRole, 'writer', async (tx) => ({
+      reviews: (await tx`select id from reviews order by id`).map((r) => r['id']),
+      updated: (await tx`update content set value = 'x' where id = ${ID.content}`).count,
+    }));
+    expect(result).toEqual({ reviews: [ID.reviewApproved], updated: 0 });
+  });
+
+  test('Accounting loses quotes, invoices and receipts when Accounting is deactivated', async () => {
+    const counts = await after(deactivateAccountingRole, 'accounting', async (tx) => [
+      (await tx`select id from quotes`).length,
+      (await tx`select id from invoices`).length,
+      (await tx`select id from receipts`).length,
+      (await tx`update quotes set amount = amount where id = ${ID.quote}`).count,
+    ]);
+    expect(counts).toEqual([0, 0, 0, 0]);
+  });
+
+  test('a Staff Account holding several Roles keeps the access of the ones still active', async () => {
+    const result = await after(deactivateAccountingRole, 'multi', async (tx) => ({
+      quotes: (await tx`select id from quotes`).length,
+      contentUpdated: (await tx`update content set value = 'x' where id = ${ID.content}`).count,
+    }));
+    expect(result).toEqual({ quotes: 0, contentUpdated: 1 });
+  });
+
+  test('Admin reactivating the Role restores access', async () => {
+    const quotes = await as(db.sql, 'admin', async (tx) => {
+      expect((await tx`update roles set is_active = false where key = 'accounting'`).count).toBe(1);
+      await switchActor(tx, 'accounting');
+      expect((await tx`select id from quotes`).length).toBe(0);
+      await switchActor(tx, 'admin');
+      expect((await tx`update roles set is_active = true where key = 'accounting'`).count).toBe(1);
+      await switchActor(tx, 'accounting');
+      return (await tx`select id from quotes`).map((r) => r['id']);
+    });
+    expect(quotes).toEqual([ID.quote]);
+  });
+
+  test('a staff member reading their own Roles no longer sees a deactivated one', async () => {
+    const roles = await after(deactivateAccountingRole, 'multi', async (tx) =>
+      (await tx`select role from staff_roles order by role`).map((r) => r['role']),
+    );
+    expect(roles).toEqual(['content_writer']);
+  });
+
+  test('the events log records the deactivated Role as no longer held', async () => {
+    const roles = await after(deactivateAccountingRole, 'multi', async (tx) => {
+      const [last] = await asSuperuser(tx, () => tx`select coalesce(max(id), 0)::int as id from events_log`);
+      await tx`update content set value = 'x' where id = ${ID.content}`;
+      return asSuperuser(tx, async () =>
+        (await tx`select actor_roles from events_log where id > ${last['id']}`).map((e) => e['actor_roles']),
+      );
+    });
+    expect(roles).toEqual([['content_writer']]);
+  });
+
+  test('the events log records the Role deactivation', async () => {
+    const events = await as(db.sql, 'admin', async (tx) => {
+      const [last] = await asSuperuser(tx, () => tx`select coalesce(max(id), 0)::int as id from events_log`);
+      await tx`update roles set is_active = false where key = 'content_writer'`;
+      return asSuperuser(
+        tx,
+        () => tx`select actor_id, table_name, row_id, action, changes from events_log where id > ${last['id']} order by id`,
+      );
+    });
+    expect([...events]).toEqual([
+      {
+        actor_id: ID.admin,
+        table_name: 'roles',
+        row_id: { key: 'content_writer' },
+        action: 'deactivate',
+        changes: { is_active: { old: true, new: false } },
+      },
+    ]);
+  });
+});
+
+describe('the Admin Role cannot be deactivated', () => {
+  const NOT_ADMIN = 'the admin Role cannot be deactivated';
+
+  test('Admin cannot deactivate it', async () => {
+    const err = await errorOf(as(db.sql, 'admin', (tx) => tx`update roles set is_active = false where key = 'admin'`));
+    expect(err.message).toContain(NOT_ADMIN);
+  });
+
+  test('nor can a session with no signed-in user (migrations, seeds, the service role)', async () => {
+    const err = await errorOf(rolledBack((tx) => tx`update roles set is_active = false where key = 'admin'`));
+    expect(err.message).toContain(NOT_ADMIN);
+  });
+
+  test('Admin may still change its name and description', async () => {
+    const result = await as(db.sql, 'admin', (tx) => tx`update roles set description = 'Changed' where key = 'admin'`);
+    expect(result.count).toBe(1);
   });
 });
 

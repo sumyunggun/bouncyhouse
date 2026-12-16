@@ -206,6 +206,8 @@ const RULES: Record<string, TableRules> = {
     doUpdate: (tx) => tx`update roles set description = description where key = 'accounting'`,
     doDelete: (tx) => tx`delete from roles where key = 'accounting'`,
     setActive: (tx, isActive) => tx`update roles set is_active = ${isActive} where key = 'accounting'`,
+    // The admin Role cannot be deactivated.
+    deactivateAll: (tx) => tx`update roles set is_active = false where key <> 'admin'`,
   },
   events_log: {
     select: { ...everyone('none'), admin: 'all' },

@@ -322,6 +322,23 @@ describe('has_role()', () => {
   });
 });
 
+describe('held_roles()', () => {
+  test('anon cannot execute it', async () => {
+    const err = await errorOf(as(db.sql, 'anon', (tx) => tx`select public.held_roles()`));
+    expect(err.message).toContain('permission denied for function held_roles');
+  });
+
+  test('lists only the caller’s own Roles', async () => {
+    const rows = await as(db.sql, 'multi', (tx) => tx`select r from public.held_roles() as r`);
+    expect(rows.map((row) => row['r'])).toEqual(['content_writer', 'accounting']);
+  });
+
+  test('is empty when the caller has no Roles', async () => {
+    const rows = await as(db.sql, 'nonstaff', (tx) => tx`select r from public.held_roles() as r`);
+    expect(rows.length).toBe(0);
+  });
+});
+
 describe('anon booking flow', () => {
   test('inserts a booking without reading it back, as BookingService does', async () => {
     const count = await as(db.sql, 'anon', async (tx) => {

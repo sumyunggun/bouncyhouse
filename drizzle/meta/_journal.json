@@ -78,6 +78,20 @@
       "when": 1797382018144,
       "tag": "0010_staff_roles_role_fk",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797383041013,
+      "tag": "0011_role_deactivation_revokes",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797383066541,
+      "tag": "0012_staff_roles_self_select_held_roles",
+      "breakpoints": true
     }
   ]
 }
