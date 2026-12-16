@@ -191,6 +191,22 @@ const RULES: Record<string, TableRules> = {
     setActive: (tx, isActive) => tx`update staff_roles set is_active = ${isActive} where staff_account_id = ${ID.multi} and role = 'accounting'`,
     deactivateAll: (tx) => tx`update staff_roles set is_active = false where staff_account_id <> ${ID.admin}`,
   },
+  roles: {
+    select: { ...everyone('all'), anon: 'none', nonstaff: 'none' },
+    insert: ADMIN,
+    update: ADMIN,
+    // Every Role is already listed, so the superuser first frees one.
+    doInsert: async (tx) => {
+      await asSuperuser(tx, async () => {
+        await tx`delete from staff_roles where role = 'accounting'`;
+        await tx`delete from roles where key = 'accounting'`;
+      });
+      return tx`insert into roles (key, name, description) values ('accounting', 'Accounting', 'Money')`;
+    },
+    doUpdate: (tx) => tx`update roles set description = description where key = 'accounting'`,
+    doDelete: (tx) => tx`delete from roles where key = 'accounting'`,
+    setActive: (tx, isActive) => tx`update roles set is_active = ${isActive} where key = 'accounting'`,
+  },
   events_log: {
     select: { ...everyone('none'), admin: 'all' },
     insert: [],

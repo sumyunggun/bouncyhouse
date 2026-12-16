@@ -1,0 +1,1 @@
+ALTER TABLE "staff_roles" ADD CONSTRAINT "staff_roles_role_roles_key_fk" FOREIGN KEY ("role") REFERENCES "public"."roles"("key") ON DELETE no action ON UPDATE no action;

@@ -49,7 +49,7 @@ A login identity for bouncyhouse's internal team, assigned one or more **Role**s
 _Avoid_: User, Staff Member.
 
 **Role**:
-One of three permission sets assigned to a **Staff Account** — **Admin**, **Content Writer**, or **Accounting** — determining what the account can access.
+One of three permission sets assigned to a **Staff Account** — **Admin**, **Content Writer**, or **Accounting** — determining what the account can access. Each Role has a name and a plain-language description in the Roles list; what it can access is set by the database's access rules, not by that list.
 _Avoid_: Permission, Group.
 
 **Admin**:
