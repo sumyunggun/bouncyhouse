@@ -3,7 +3,7 @@ import { pgEnum, pgPolicy, pgTable, text, integer, uuid } from 'drizzle-orm/pg-c
 import { authenticatedRole } from 'drizzle-orm/supabase';
 import { audited } from './audit';
 import { bookings } from './bookings';
-import { active, hasRole, publicRoles, roleAll } from './rls';
+import { active, hasRoleOnActive, publicRoles, roleAll } from './rls';
 
 export const reviewStatus = pgEnum('review_status', ['pending', 'approved', 'rejected']);
 
@@ -36,13 +36,13 @@ export const reviews = pgTable(
     pgPolicy('reviews_content_writer_select', {
       for: 'select',
       to: authenticatedRole,
-      using: sql`${hasRole('content_writer')} and ${active('reviews')}`,
+      using: hasRoleOnActive('reviews', 'content_writer'),
     }),
     pgPolicy('reviews_content_writer_update', {
       for: 'update',
       to: authenticatedRole,
-      using: sql`${hasRole('content_writer')} and ${active('reviews')}`,
-      withCheck: sql`${hasRole('content_writer')} and ${active('reviews')}`,
+      using: hasRoleOnActive('reviews', 'content_writer'),
+      withCheck: hasRoleOnActive('reviews', 'content_writer'),
     }),
   ],
 ).enableRLS();

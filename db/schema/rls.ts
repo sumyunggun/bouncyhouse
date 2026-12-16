@@ -25,11 +25,16 @@ export function active(table: string): SQL {
   return sql.raw(`"${table}"."is_active"`);
 }
 
+// Holders of Role r, on the table's active rows only.
+export function hasRoleOnActive(table: string, r: StaffRole): SQL {
+  return sql`${hasRole(r)} and ${active(table)}`;
+}
+
 // Full read/write on the table for holders of Role r. Admin sees every row
 // and may deactivate and reactivate; any other Role sees and writes only
 // active rows.
 export function roleAll(table: string, r: StaffRole): PgPolicy {
-  const check = r === 'admin' ? hasRole(r) : sql`${hasRole(r)} and ${active(table)}`;
+  const check = r === 'admin' ? hasRole(r) : hasRoleOnActive(table, r);
   return pgPolicy(`${table}_${r}_all`, {
     for: 'all',
     to: authenticatedRole,
@@ -43,7 +48,7 @@ export function roleSelect(table: string, r: StaffRole): PgPolicy {
   return pgPolicy(`${table}_${r}_select`, {
     for: 'select',
     to: authenticatedRole,
-    using: sql`${hasRole(r)} and ${active(table)}`,
+    using: hasRoleOnActive(table, r),
   });
 }
 

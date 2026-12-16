@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { ACTORS, ID, as, createTestDb, errorOf, type Actor, type TestDb, type Tx } from './harness';
+import { ACTORS, ID, as, asSuperuser, createTestDb, errorOf, type Actor, type TestDb, type Tx } from './harness';
 
 // Table x actor access matrix (docs/spec.md §2 RLS, owner-approved rules).
 // Every cell is asserted, allowed and denied alike:
@@ -327,12 +327,11 @@ for (const [table, rules] of Object.entries(RULES)) {
         }
 
         if (!lacksGrant(actor, table, 'select')) {
+          const deactivateAll = rules.deactivateAll ?? ((tx: Tx) => tx`update ${tx(table)} set is_active = false`);
           const expected = actor === 'admin' ? 'all' : 'none';
           test(`${actor} select with every row inactive: ${expected}`, async () => {
             const visible = await as(db.sql, actor, async (tx) => {
-              await tx.unsafe('reset role');
-              await (rules.deactivateAll ?? ((t: Tx) => t`update ${t(table)} set is_active = false`))(tx);
-              await tx.unsafe(`set local role ${actor === 'anon' ? 'anon' : 'authenticated'}`);
+              await asSuperuser(tx, () => deactivateAll(tx));
               const [row] = await tx`select count(*)::int as n from ${tx(table)}`;
               return row['n'] as number;
             });

@@ -4,8 +4,8 @@ import { boolean, timestamp, uuid } from 'drizzle-orm/pg-core';
 // fills the four audit columns itself (set_audit_columns trigger,
 // drizzle/0006_audit_triggers.sql) from auth.uid() and now(), ignoring any
 // value a client sends; created_by and modified_by are null for public
-// visitors. is_active = false is how a row is deleted: hard deletes are not
-// granted to the API roles.
+// visitors. Setting is_active = false deactivates a row; hard deletes are
+// not granted to the API roles.
 export function audited() {
   return {
     dateCreated: timestamp('date_created', { withTimezone: true }).notNull().defaultNow(),

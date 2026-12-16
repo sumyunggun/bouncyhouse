@@ -164,19 +164,34 @@ export async function as<T>(sql: Sql, actor: Actor, fn: (tx: Tx) => Promise<T>):
   const tx = await sql.reserve();
   try {
     await tx`begin`;
-    if (actor === 'anon') {
-      await tx`select set_config('request.jwt.claims', ${JSON.stringify({ role: 'anon' })}, true)`;
-      await tx.unsafe('set local role anon');
-    } else {
-      const claims = JSON.stringify({ sub: SUBJECT[actor], role: 'authenticated' });
-      await tx`select set_config('request.jwt.claims', ${claims}, true)`;
-      await tx.unsafe('set local role authenticated');
-    }
+    await switchActor(tx, actor);
     return await fn(tx);
   } finally {
     await tx`rollback`.catch(() => undefined);
     tx.release();
   }
+}
+
+// Makes the rest of an `as` transaction run as another actor.
+export async function switchActor(tx: Tx, actor: Actor): Promise<void> {
+  if (actor === 'anon') {
+    await tx`select set_config('request.jwt.claims', ${JSON.stringify({ role: 'anon' })}, true)`;
+    await tx.unsafe('set local role anon');
+  } else {
+    const claims = JSON.stringify({ sub: SUBJECT[actor], role: 'authenticated' });
+    await tx`select set_config('request.jwt.claims', ${claims}, true)`;
+    await tx.unsafe('set local role authenticated');
+  }
+}
+
+// Runs fn as the superuser inside an `as` transaction (to set up or read
+// back data the actor cannot), then returns to the actor's database role.
+export async function asSuperuser<T>(tx: Tx, fn: () => Promise<T>): Promise<T> {
+  const [role] = await tx`select current_user as name`;
+  await tx.unsafe('reset role');
+  const result = await fn();
+  await tx.unsafe(`set local role ${role['name']}`);
+  return result;
 }
 
 // Resolves to the error a statement raised, or fails when it succeeded.

@@ -2,7 +2,21 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ID, MIGRATIONS, applyMigrations, as, createEmptyDb, createTestDb, errorOf, type Actor, type Sql, type TestDb, type Tx } from './harness';
+import {
+  ID,
+  MIGRATIONS,
+  applyMigrations,
+  as,
+  asSuperuser,
+  createEmptyDb,
+  createTestDb,
+  errorOf,
+  switchActor,
+  type Actor,
+  type Sql,
+  type TestDb,
+  type Tx,
+} from './harness';
 
 // Audit columns, soft deletes and the events log (issue #29).
 
@@ -158,9 +172,10 @@ describe('the database sets the audit columns', () => {
     const row = await as(db.sql, 'anon', async (tx) => {
       await tx`insert into inquiries (customer_name, customer_contact, event_date, created_by)
                values ('Spoof', '+27', '2027-01-01', ${SPOOF.by})`;
-      await tx.unsafe('reset role');
-      const [r] = await tx`
-        select created_by, date_created = now() as created_now from inquiries where customer_name = 'Spoof'`;
+      const [r] = await asSuperuser(
+        tx,
+        () => tx`select created_by, date_created = now() as created_now from inquiries where customer_name = 'Spoof'`,
+      );
       return r;
     });
     expect(row).toEqual({ created_by: null, created_now: true });
@@ -185,17 +200,13 @@ describe('the database sets the audit columns', () => {
 // superuser inside the same (rolled back) transaction.
 async function logged(actor: Actor, fn: (tx: Tx) => Promise<unknown>): Promise<Record<string, unknown>[]> {
   return as(db.sql, actor, async (tx) => {
-    const [role] = await tx`select current_user as name`;
-    await tx.unsafe('reset role');
-    const [last] = await tx`select coalesce(max(id), 0)::int as id from events_log`;
-    await tx.unsafe(`set local role ${role['name']}`);
+    const [last] = await asSuperuser(tx, () => tx`select coalesce(max(id), 0)::int as id from events_log`);
     await fn(tx);
-    await tx.unsafe('reset role');
-    return [
+    return asSuperuser(tx, async () => [
       ...(await tx`
         select actor_id, actor_roles, table_name, row_id, action, changes, occurred_at = now() as now
         from events_log where id > ${last['id']} order by id`),
-    ];
+    ]);
   });
 }
 
@@ -252,6 +263,11 @@ describe('the events log records every change', () => {
     ]);
   });
 
+  test('an update that changes no field records nothing', async () => {
+    const events = await logged('admin', (tx) => tx`update units set label = label where id = ${ID.unitLeaf}`);
+    expect(events).toEqual([]);
+  });
+
   test('a composite primary key is recorded as an object of its columns', async () => {
     const events = await logged(
       'admin',
@@ -281,15 +297,12 @@ describe('the events log records every change', () => {
 // rolled-back transaction.
 async function after<T>(setup: (tx: Tx) => Promise<unknown>, actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return as(db.sql, actor, async (tx) => {
-    const [role] = await tx`select current_user as name`;
-    await tx.unsafe('reset role');
-    await setup(tx);
-    await tx.unsafe(`set local role ${role['name']}`);
+    await asSuperuser(tx, () => setup(tx));
     return fn(tx);
   });
 }
 
-describe('a deactivated Staff Role no longer grants access', () => {
+describe('a deactivated Role no longer grants access', () => {
   const deactivateWriterRole = (tx: Tx) =>
     tx`update staff_roles set is_active = false where staff_account_id = ${ID.writer} and role = 'content_writer'`;
   const deactivateWriterAccount = (tx: Tx) => tx`update staff_accounts set is_active = false where id = ${ID.writer}`;
@@ -323,7 +336,7 @@ describe('a deactivated Staff Role no longer grants access', () => {
       const result = await tx`update staff_roles set is_active = true
                               where staff_account_id = ${ID.writer} and role = 'content_writer'`;
       expect(result.count).toBe(1);
-      await tx`select set_config('request.jwt.claims', ${JSON.stringify({ sub: ID.writer, role: 'authenticated' })}, true)`;
+      await switchActor(tx, 'writer');
       const [row] = await tx`select public.has_role('content_writer') as holds`;
       return row['holds'];
     });
@@ -415,10 +428,9 @@ describe('rows are deactivated, not deleted', () => {
     const seen = await as(db.sql, 'admin', async (tx) => {
       expect((await tx`update reviews set is_active = false where id = ${ID.reviewApproved}`).count).toBe(1);
       const admin = (await tx`select id from reviews where id = ${ID.reviewApproved}`).length;
-      await tx.unsafe('set local role anon');
+      await switchActor(tx, 'anon');
       const anon = (await tx`select id from reviews where id = ${ID.reviewApproved}`).length;
-      await tx`select set_config('request.jwt.claims', ${JSON.stringify({ sub: ID.writer, role: 'authenticated' })}, true)`;
-      await tx.unsafe('set local role authenticated');
+      await switchActor(tx, 'writer');
       const writer = (await tx`select id from reviews where id = ${ID.reviewApproved}`).length;
       return { admin, anon, writer };
     });

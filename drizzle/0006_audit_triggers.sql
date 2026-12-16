@@ -30,7 +30,8 @@ REVOKE EXECUTE ON FUNCTION "public"."set_audit_columns"() FROM PUBLIC, "anon", "
 -- DEFINER because no API role may write to events_log. row_id is the
 -- primary key as an object (some keys are composite). changes is the new
 -- row for an insert, otherwise only the changed columns with old and new
--- values; the audit columns are left out of both.
+-- values; the audit columns are left out of both, so an update that changes
+-- nothing else writes no event.
 CREATE FUNCTION "public"."log_event"()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -74,6 +75,9 @@ BEGIN
       INTO diff
       FROM jsonb_each(new_row) AS n
      WHERE n.value IS DISTINCT FROM old_row -> n.key;
+    IF diff = '{}' THEN
+      RETURN NULL;
+    END IF;
   END IF;
 
   INSERT INTO "public"."events_log" ("actor_id", "actor_roles", "table_name", "row_id", "action", "changes")
@@ -124,7 +128,7 @@ GRANT SELECT ON TABLE "public"."events_log" TO "authenticated", "service_role";
 --> statement-breakpoint
 REVOKE ALL ON SEQUENCE "public"."events_log_id_seq" FROM "anon", "authenticated", "service_role";
 --> statement-breakpoint
--- has_role(r): as in 0001_rls_functions, but a deactivated Staff Role, or
+-- has_role(r): as in 0001_rls_functions, but a deactivated Role, or
 -- any Role of a deactivated Staff Account, no longer counts.
 CREATE OR REPLACE FUNCTION "public"."has_role"("r" "public"."role")
 RETURNS boolean
