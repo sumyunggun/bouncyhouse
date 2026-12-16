@@ -10,7 +10,7 @@
   background: var(--surface-pink-tint);
   border-radius: var(--radius-md);
   padding: var(--space-16);
-  color: var(--ink-muted);
+  color: var(--ink);
 }
 
 form {
@@ -59,10 +59,10 @@ select {
 }
 
 .cta-primary {
-  background: var(--brand-pink);
+  background: var(--brand-pink-deep);
   color: var(--surface-200);
 }
 
 .cta-primary:hover {
-  background: var(--brand-pink-deep);
+  background: var(--brand-purple);
 }

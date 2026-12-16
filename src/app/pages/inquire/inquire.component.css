@@ -56,10 +56,10 @@ textarea {
 }
 
 .cta-primary {
-  background: var(--brand-pink);
+  background: var(--brand-pink-deep);
   color: var(--surface-200);
 }
 
 .cta-primary:hover {
-  background: var(--brand-pink-deep);
+  background: var(--brand-purple);
 }

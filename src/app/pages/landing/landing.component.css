@@ -75,7 +75,7 @@
 }
 
 .cta-primary {
-  background: var(--brand-pink);
+  background: var(--brand-pink-deep);
   color: var(--surface-200);
   border: none;
 }
@@ -89,6 +89,12 @@
   background: transparent;
   color: var(--surface-200);
   border: 1px solid var(--surface-200);
+}
+
+/* White label on the brand-pink hero would be 3.25:1, so this pill gets
+   the deep pink fill. */
+.hero .cta-secondary {
+  background: var(--brand-pink-deep);
 }
 
 .showcase {
