@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { SAMPLE_BOOKINGS } from '../bookings/bookings.data';
@@ -27,8 +27,9 @@ import { panelsForRoles } from './home-panels';
 })
 export class AdminHomeComponent {
   private readonly today = new Date();
+  private readonly authService = inject(AuthService);
 
-  readonly panels = panelsForRoles(inject(AuthService).getCurrentRoles());
+  readonly panels = computed(() => panelsForRoles(this.authService.roles()));
 
   readonly bookingsThisWeek = bookingsWithinDays(SAMPLE_BOOKINGS, this.today, 7);
   readonly upcomingBookings = upcomingBookings(SAMPLE_BOOKINGS, this.today, 3);

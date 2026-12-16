@@ -5,12 +5,13 @@
       <li>
         <a routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
       </li>
-      @for (section of visibleSections; track section.path) {
+      @for (section of visibleSections(); track section.path) {
         <li>
           <a [routerLink]="['/admin', section.path]" routerLinkActive="active">{{ section.label }}</a>
         </li>
       }
     </ul>
+    <button type="button" class="admin-sign-out" (click)="signOut()">Sign out</button>
   </nav>
   <main class="admin-content">
     <router-outlet />

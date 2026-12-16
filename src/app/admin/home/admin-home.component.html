@@ -1,7 +1,7 @@
 <section class="admin-section">
   <h1>Home</h1>
 
-  @for (panel of panels; track panel) {
+  @for (panel of panels(); track panel) {
     @switch (panel) {
       @case ('admin') {
         <section class="home-panel" data-panel="admin" aria-labelledby="home-panel-admin">
