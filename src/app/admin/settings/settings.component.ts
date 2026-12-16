@@ -18,16 +18,28 @@ export class SettingsComponent {
   private readonly whatsapp = inject(WhatsappNumberService);
 
   readonly canEdit = computed(() => this.auth.roles().includes('admin'));
+  // Until the stored number has been read, Save could overwrite it unseen.
+  readonly loadState = signal<'loading' | 'error' | 'ready'>('loading');
+  readonly editable = computed(() => this.canEdit() && this.loadState() === 'ready');
   readonly saving = signal(false);
   readonly message = signal('');
   whatsappNumber = '';
 
   constructor() {
-    void Promise.all([this.auth.whenReady(), this.whatsapp.load()]).then(() => this.showSaved());
+    void this.load();
+  }
+
+  async load(): Promise<void> {
+    this.loadState.set('loading');
+    const [, read] = await Promise.all([this.auth.whenReady(), this.whatsapp.load()]);
+    if (read) {
+      this.showSaved();
+    }
+    this.loadState.set(read ? 'ready' : 'error');
   }
 
   async save(): Promise<void> {
-    if (!this.canEdit() || this.saving()) {
+    if (!this.editable() || this.saving()) {
       return;
     }
     this.saving.set(true);
