@@ -302,7 +302,7 @@ async function after<T>(setup: (tx: Tx) => Promise<unknown>, actor: Actor, fn: (
   });
 }
 
-describe('a deactivated Role no longer grants access', () => {
+describe('a deactivated Role assignment no longer grants access', () => {
   const deactivateWriterRole = (tx: Tx) =>
     tx`update staff_roles set is_active = false where staff_account_id = ${ID.writer} and role = 'content_writer'`;
   const deactivateWriterAccount = (tx: Tx) => tx`update staff_accounts set is_active = false where id = ${ID.writer}`;

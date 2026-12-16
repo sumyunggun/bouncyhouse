@@ -53,7 +53,22 @@ describe('AdminShellComponent', () => {
     expect(labels).not.toContain('Content');
     expect(labels).toContain('Quotes');
     expect(labels).toContain('Invoices');
+    expect(labels).toContain('Bookings');
+    expect(labels).not.toContain('Inquiries');
   });
+
+  it('shows the Events Log only to an Admin', async () => {
+    await configure(['admin']);
+    expect(component.visibleSections().map((section) => section.label)).toContain('Events Log');
+  });
+
+  for (const roles of [['content_writer'], ['accounting'], ['content_writer', 'accounting']] as Role[][]) {
+    it(`leaves the Events Log out of the nav for ${roles.join(' + ')}`, async () => {
+      await configure(roles);
+      const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('nav a'));
+      expect(links.map((link) => link.textContent?.trim())).not.toContain('Events Log');
+    });
+  }
 
   for (const role of ALL_ROLES) {
     it(`shows a Home link to /admin for the ${role} Role`, async () => {

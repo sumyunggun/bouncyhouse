@@ -1,23 +1,64 @@
 <section class="admin-section">
   <h1>Inquiries</h1>
-  <table class="admin-table">
-    <thead>
-      <tr>
-        <th>Name</th>
-        <th>Message</th>
-        <th>Received</th>
-        <th>Status</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (inquiry of inquiries; track inquiry.customerName) {
+  <label class="show-inactive">
+    <input
+      #inactiveToggle
+      type="checkbox"
+      [checked]="showInactive()"
+      (change)="setShowInactive(inactiveToggle.checked)"
+    />
+    Show inactive inquiries
+  </label>
+  @let current = state();
+  @if (current.status === 'loading') {
+    <p class="admin-note" role="status">Loading inquiries…</p>
+  } @else if (current.status === 'error') {
+    <div class="admin-note" role="alert">
+      <p>Could not load inquiries. Check your connection and try again.</p>
+      <button type="button" (click)="load()">Try again</button>
+    </div>
+  } @else if (current.inquiries.length === 0) {
+    <p class="admin-note">No inquiries yet.</p>
+  } @else {
+    <table class="admin-table">
+      <thead>
         <tr>
-          <td>{{ inquiry.customerName }}</td>
-          <td>{{ inquiry.messageSnippet }}</td>
-          <td>{{ inquiry.receivedDate }}</td>
-          <td><span class="admin-status">{{ inquiry.status }}</span></td>
+          <th>Name</th>
+          <th>Contact</th>
+          <th>Event date</th>
+          <th>Guests</th>
+          <th>Message</th>
+          <th>Received</th>
+          <th><span class="visually-hidden">Actions</span></th>
         </tr>
-      }
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        @for (inquiry of current.inquiries; track inquiry.id) {
+          <tr [class.inactive]="!inquiry.isActive">
+            <td>{{ inquiry.customerName }}</td>
+            <td>{{ inquiry.customerContact }}</td>
+            <td>{{ inquiry.eventDate }}</td>
+            <td>{{ inquiry.guestCount ?? '' }}</td>
+            <td>{{ inquiry.note ?? '' }}</td>
+            <td>
+              {{ inquiry.receivedDate }}
+              @if (!inquiry.isActive) {
+                <span class="admin-status">Inactive</span>
+              }
+              @if (rowError()?.id === inquiry.id) {
+                <p class="row-error" role="alert">{{ rowError()?.message }}</p>
+              }
+            </td>
+            <td class="admin-actions">
+              @if (inquiry.isActive) {
+                <button type="button" (click)="setActive(inquiry, false)">Deactivate</button>
+              } @else {
+                <button type="button" (click)="setActive(inquiry, true)">Reactivate</button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
 </section>

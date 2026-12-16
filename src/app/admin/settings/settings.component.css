@@ -1,1 +1,18 @@
 @import '../admin-shared.css';
+
+.settings-note {
+  color: var(--ink-muted);
+  font-size: var(--type-caption-size);
+  margin-bottom: var(--space-8);
+}
+
+.admin-form button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.settings-error {
+  margin-bottom: var(--space-16);
+  color: var(--brand-pink-deep);
+  font-weight: 600;
+}

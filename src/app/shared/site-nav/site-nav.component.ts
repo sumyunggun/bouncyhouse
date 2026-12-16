@@ -5,7 +5,8 @@ import { filter } from 'rxjs';
 
 // Storefront header shown on every public page (docs/spec.md §3). Below the
 // mobile breakpoint the links collapse behind a menu button; the list closes
-// on navigation and on Escape.
+// on navigation and on Escape. Request a Booking stays outside the list so it
+// is always visible.
 @Component({
   selector: 'app-site-nav',
   imports: [RouterLink, RouterLinkActive],

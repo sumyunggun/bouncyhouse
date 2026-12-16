@@ -58,6 +58,13 @@
   color: var(--ink-muted);
 }
 
+.home-panel caption {
+  text-align: left;
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+  margin-bottom: var(--space-8);
+}
+
 .home-empty {
   color: var(--ink-muted);
 }
@@ -68,4 +75,25 @@
   font-size: var(--type-label-size);
   font-weight: var(--type-label-weight);
   color: var(--brand-pink-deep);
+}
+
+.home-error {
+  margin-bottom: var(--space-16);
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-md);
+  background: var(--surface-pink-tint);
+  color: var(--brand-pink-deep);
+  font-weight: 600;
+}
+
+.home-error button {
+  margin-top: var(--space-8);
+  font-family: var(--font-body);
+  font-weight: 600;
+  padding: var(--space-4) var(--space-12);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--brand-pink-deep);
+  background: var(--surface-200);
+  color: var(--brand-pink-deep);
+  cursor: pointer;
 }

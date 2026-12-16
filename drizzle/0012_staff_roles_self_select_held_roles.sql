@@ -1,0 +1,1 @@
+ALTER POLICY "staff_roles_self_select" ON "staff_roles" TO authenticated USING ("staff_roles"."staff_account_id" = (select auth.uid()) and "staff_roles"."role" in (select public.held_roles()));

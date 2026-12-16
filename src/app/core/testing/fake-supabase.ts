@@ -1,20 +1,45 @@
 import { AuthApiError, SupabaseClient } from '@supabase/supabase-js';
-import { Role } from '../auth.service';
+import { ALL_ROLES, Role } from '../auth.service';
 import { SupabaseService } from '../supabase.service';
 
-// In-memory stand-in for the parts of the Supabase client that AuthService
-// uses: Auth (session, password sign-in, sign-out, auth events) and the
-// `staff_roles` table. Responses follow supabase-js's documented shapes
-// ({ data, error }), and wrong credentials fail the way Supabase Auth does
-// (AuthApiError, status 400, code 'invalid_credentials'). Role rows are
-// returned only for the signed-in user, after a network-like delay. A failed sign-out request clears
-// the stored session only with scope 'local', as auth-js does.
+// In-memory stand-in for the parts of the Supabase client the app uses:
+// Auth (session, password sign-in, sign-out, auth events) and the tables
+// listed in TABLE_ACCESS plus `staff_roles`, all behind one query builder
+// (FakeQuery: select with embeds, eq/is/lt/gte filters, order, limit,
+// range, insert, update, upsert, single, maybeSingle). Rows live in
+// `tables`, keyed by table name, in the database's snake_case columns;
+// `seed` adds one with the database's defaults. Each request answers after
+// a short delay and sees what the signed-in Staff Account's Roles allow
+// under the row-level security of tests/rls/matrix.test.ts. Responses
+// follow supabase-js's documented shapes ({ data, error }), and wrong
+// credentials fail the way Supabase Auth does (AuthApiError, status 400,
+// code 'invalid_credentials'). The `held_roles` function answers as
+// drizzle/0011 does: active assignments, on an active Staff Account, of
+// Roles active in `roles`; row-level security uses the same answer. A
+// failed sign-out request clears the stored session only
+// with scope 'local', as auth-js does.
 export interface FakeStaffAccount {
   id: string;
   email: string;
   password: string;
   roles: Role[];
+  // Roles whose staff_roles row is inactive.
+  inactiveRoles?: Role[];
 }
+
+export type FakeRow = Record<string, unknown>;
+export type FakeTable =
+  | 'bookings'
+  | 'inquiries'
+  | 'delivery_zones'
+  | 'quotes'
+  | 'events_log'
+  | 'staff_accounts'
+  | 'settings'
+  | 'catalog_items'
+  | 'units'
+  | 'roles'
+  | 'reviews';
 
 interface FakeSession {
   user: { id: string; email: string };
@@ -22,13 +47,34 @@ interface FakeSession {
 
 type AuthListener = (event: string, session: FakeSession | null) => void;
 
+const CONNECTION_LOST = { message: 'connection lost', code: '08006' };
+
 export class FakeSupabase {
   session: FakeSession | null = null;
   signInFailure: 'network' | 'rate-limit' | null = null;
   rolesQueryFails = false;
   signOutRequestFails = false;
   rolesQueryCount = 0;
+  private readonly reads = new Map<string, number>();
+  // Rows of every modelled table but staff_roles, by table name.
+  readonly tables: Record<FakeTable, FakeRow[]> = {
+    bookings: [],
+    inquiries: [],
+    delivery_zones: [],
+    quotes: [],
+    events_log: [],
+    staff_accounts: [],
+    settings: [],
+    catalog_items: [],
+    units: [],
+    roles: ALL_ROLES.map((key) => ({ key, is_active: true })),
+    reviews: [],
+  };
+  // Tables whose requests fail the way a dropped connection does.
+  readonly failingTables = new Set<string>();
   private readonly listeners: AuthListener[] = [];
+  private nextId = 1;
+  private clock = Date.UTC(2026, 11, 1);
 
   constructor(private readonly users: FakeStaffAccount[] = []) {}
 
@@ -58,6 +104,74 @@ export class FakeSupabase {
   signInElsewhere(email: string): void {
     this.signInAs(email);
     this.emit('SIGNED_IN');
+  }
+
+  // Roles held by the signed-in Staff Account; none for a signed-out visitor.
+  heldRoles(): readonly Role[] {
+    const id = this.session?.user.id;
+    const account = this.tables.staff_accounts.find((row) => row['id'] === id);
+    if (account?.['is_active'] === false) {
+      return [];
+    }
+    const assigned = this.users.find((user) => user.id === id)?.roles ?? [];
+    return assigned.filter((role) =>
+      this.tables.roles.some((row) => row['key'] === role && row['is_active'] === true),
+    );
+  }
+
+  // The settings rows, as the `settings` table holds them.
+  get settings(): FakeRow[] {
+    return this.tables.settings;
+  }
+
+  // Adds rows to a table with the database's defaults.
+  withRows(table: string, rows: FakeRow[]): this {
+    for (const row of rows) {
+      this.seed(table, row);
+    }
+    return this;
+  }
+
+  // Adds a settings row as the database would hold it, without the
+  // generated columns.
+  withSetting(key: string, value: string, isActive = true): this {
+    this.tables.settings.push({ key, value, is_active: isActive });
+    return this;
+  }
+
+  // Whether requests to the settings table fail.
+  get settingsQueryFails(): boolean {
+    return this.failingTables.has('settings');
+  }
+
+  set settingsQueryFails(fails: boolean) {
+    if (fails) {
+      this.failingTables.add('settings');
+    } else {
+      this.failingTables.delete('settings');
+    }
+  }
+
+  get settingsReadCount(): number {
+    return this.readCount('settings');
+  }
+
+  // How many select requests the table has received.
+  readCount(table: string): number {
+    return this.reads.get(table) ?? 0;
+  }
+
+  countRead(table: string): void {
+    this.reads.set(table, this.readCount(table) + 1);
+  }
+
+  // Adds a row to a table, filling what the database would: an id,
+  // is_active true, a creation time one minute after the last, and the
+  // table's column defaults. Returns the stored row.
+  seed(table: string, row: FakeRow): FakeRow {
+    const stored = this.withDefaults(table, row);
+    this.rows(table).push(stored);
+    return stored;
   }
 
   readonly client = {
@@ -109,25 +223,8 @@ export class FakeSupabase {
         };
       },
     },
-    from: (table: string) => ({
-      select: () => ({
-        eq: async (column: string, value: string) => {
-          this.rolesQueryCount++;
-          await new Promise((resolve) => setTimeout(resolve, 5));
-          if (table !== 'staff_roles' || column !== 'staff_account_id') {
-            throw new Error(`FakeSupabase does not model ${table}.${column}`);
-          }
-          if (this.rolesQueryFails) {
-            return { data: null, error: { message: 'connection lost', code: '08006' } };
-          }
-          const visibleTo = this.session?.user.id;
-          const rows = this.users
-            .filter((user) => user.id === value && user.id === visibleTo)
-            .flatMap((user) => user.roles.map((role) => ({ role })));
-          return { data: rows, error: null };
-        },
-      }),
-    }),
+    from: (table: string) => new FakeQuery(this, table),
+    rpc: (name: string) => this.callFunction(name),
   };
 
   provider() {
@@ -137,9 +234,445 @@ export class FakeSupabase {
     };
   }
 
+  private async callFunction(name: string): Promise<FakeResult> {
+    if (name !== 'held_roles') {
+      throw new Error(`FakeSupabase does not model function ${name}`);
+    }
+    this.rolesQueryCount++;
+    await delay();
+    if (this.rolesQueryFails) {
+      return { data: null, error: CONNECTION_LOST };
+    }
+    return this.session
+      ? { data: [...this.heldRoles()], error: null }
+      : { data: null, error: { message: `permission denied for function ${name}`, code: '42501' } };
+  }
+
+  // The rows of a modelled table. staff_roles is derived from the Staff
+  // Accounts the fake was built with.
+  rows(table: string): FakeRow[] {
+    if (table === 'staff_roles') {
+      return this.users.flatMap((user) => {
+        const assignments = (roles: Role[], isActive: boolean) =>
+          roles.map((role) => ({ staff_account_id: user.id, role, is_active: isActive }));
+        return [...assignments(user.roles, true), ...assignments(user.inactiveRoles ?? [], false)];
+      });
+    }
+    accessOf(table);
+    return this.tables[table as FakeTable];
+  }
+
+  // The rows the signed-in Staff Account (or a signed-out visitor) may
+  // see in the table, as its select policy decides.
+  visibleRows(table: string): FakeRow[] {
+    const access = accessOf(table);
+    const roles = this.heldRoles();
+    if (holds(roles, access.seeAll)) {
+      return this.rows(table);
+    }
+    const userId = this.session?.user.id;
+    const own = access.own;
+    return this.rows(table).filter(
+      (row) =>
+        (holds(roles, access.seeActive) &&
+          row['is_active'] === true &&
+          (access.activeWhere?.(row, roles) ?? true)) ||
+        (own !== undefined && userId !== undefined && row[own.column] === userId && own.where(row, roles)),
+    );
+  }
+
+  mayWrite(table: string, operation: 'insert' | 'update'): boolean {
+    return holds(this.heldRoles(), accessOf(table)[operation]);
+  }
+
+  withDefaults(table: string, values: FakeRow): FakeRow {
+    this.clock += 60_000;
+    const generated = KEYED_BY_COLUMN.has(table)
+      ? {}
+      : { id: `${table}-${this.nextId++}`, date_created: new Date(this.clock).toISOString() };
+    return {
+      ...generated,
+      is_active: true,
+      ...COLUMN_DEFAULTS[table],
+      ...values,
+    };
+  }
+
   private emit(event: string): void {
     for (const listener of [...this.listeners]) {
       listener(event, this.session);
     }
   }
+}
+
+type Who = readonly Role[] | 'anyone';
+
+interface TableAccess {
+  // Roles that see every row, inactive ones included.
+  seeAll: Who;
+  // Roles that see active rows only.
+  seeActive: Who;
+  // Narrows the active rows seeActive roles see.
+  activeWhere?: (row: FakeRow, roles: readonly Role[]) => boolean;
+  // A column holding a Staff Account id: a signed-in user also sees the
+  // rows that carry their own id and pass `where`.
+  own?: { column: string; where: (row: FakeRow, roles: readonly Role[]) => boolean };
+  insert: Who;
+  update: Who;
+  // Columns an insert must give a value, as the table's not-null
+  // constraints require.
+  notNull?: readonly string[];
+}
+
+// Who may read, insert and update each modelled table, as
+// tests/rls/matrix.test.ts asserts against the real policies. A manager
+// sees every row and may update them; a reader sees active rows only; an
+// insert the policies deny raises an RLS violation; an update they deny
+// affects no rows and raises no error.
+const TABLE_ACCESS: Record<string, TableAccess> = {
+  bookings: { seeAll: ['admin'], seeActive: ['accounting'], insert: 'anyone', update: ['admin'] },
+  inquiries: { seeAll: ['admin'], seeActive: [], insert: 'anyone', update: ['admin'] },
+  delivery_zones: { seeAll: ['admin'], seeActive: 'anyone', insert: ['admin'], update: ['admin'] },
+  quotes: {
+    seeAll: ['admin', 'accounting'],
+    seeActive: [],
+    insert: ['admin', 'accounting'],
+    update: ['admin', 'accounting'],
+  },
+  // Everyone reads the active WhatsApp number and nothing else.
+  settings: {
+    seeAll: ['admin'],
+    seeActive: 'anyone',
+    activeWhere: (row) => row['key'] === 'whatsapp_number',
+    insert: ['admin'],
+    update: ['admin'],
+  },
+  // Everyone reads the active rows; Admin manages all of them.
+  catalog_items: {
+    seeAll: ['admin'],
+    seeActive: 'anyone',
+    insert: ['admin'],
+    update: ['admin'],
+    notNull: ['name', 'price', 'kind'],
+  },
+  units: {
+    seeAll: ['admin'],
+    seeActive: 'anyone',
+    insert: ['admin'],
+    update: ['admin'],
+    notNull: ['catalog_item_id', 'label'],
+  },
+  // Everyone reads the active approved Reviews; Content Writer reads and
+  // moderates every active one.
+  reviews: {
+    seeAll: ['admin'],
+    seeActive: 'anyone',
+    activeWhere: (row, roles) => row['status'] === 'approved' || roles.includes('content_writer'),
+    insert: ['admin'],
+    update: ['admin', 'content_writer'],
+    notNull: ['booking_id', 'text'],
+  },
+  events_log: { seeAll: ['admin'], seeActive: [], insert: [], update: [] },
+  staff_accounts: {
+    seeAll: ['admin'],
+    seeActive: [],
+    own: { column: 'id', where: (row) => row['is_active'] === true },
+    insert: ['admin'],
+    update: ['admin'],
+  },
+  roles: {
+    seeAll: ['admin'],
+    seeActive: ['content_writer', 'accounting'],
+    insert: ['admin'],
+    update: ['admin'],
+  },
+  staff_roles: {
+    seeAll: ['admin'],
+    seeActive: [],
+    own: {
+      column: 'staff_account_id',
+      where: (row, roles) => roles.includes(row['role'] as Role),
+    },
+    insert: ['admin'],
+    update: ['admin'],
+  },
+};
+
+// Column values the database fills in when an insert leaves them out.
+const COLUMN_DEFAULTS: Record<string, FakeRow> = {
+  quotes: { booking_id: null, status: 'draft' },
+  reviews: { rating: null, status: 'pending' },
+};
+
+// Tables identified by a natural key, whose rows carry no generated id or
+// creation time.
+const KEYED_BY_COLUMN = new Set(['settings', 'roles']);
+
+// Foreign keys a select may embed through, e.g. 'delivery_zones(name)'
+// on bookings resolves bookings.delivery_zone_id.
+const EMBEDS: Record<string, Record<string, string>> = {
+  bookings: { delivery_zones: 'delivery_zone_id' },
+};
+
+function accessOf(table: string): TableAccess {
+  const access = TABLE_ACCESS[table];
+  if (!access) {
+    throw new Error(`FakeSupabase does not model table ${table}`);
+  }
+  return access;
+}
+
+function holds(roles: readonly Role[], who: Who): boolean {
+  return who === 'anyone' || roles.some((role) => who.includes(role));
+}
+
+type Filter =
+  | { op: 'eq' | 'lt' | 'gte'; column: string; value: unknown }
+  | { op: 'is'; column: string; value: null };
+
+interface FakeResult {
+  data: unknown;
+  error: { message: string; code: string } | null;
+}
+
+// The chainable, awaitable part of supabase-js's PostgREST query builder
+// the app uses. As PostgREST does, every filter applies first, then the
+// order, then limit or range, whatever order the builder calls came in.
+class FakeQuery implements PromiseLike<FakeResult> {
+  private columns: string | null = null;
+  private write:
+    | { kind: 'insert' | 'update'; values: FakeRow | FakeRow[] }
+    | { kind: 'upsert'; values: FakeRow; onConflict: string }
+    | null = null;
+  private readonly filters: Filter[] = [];
+  private readonly orderings: { column: string; ascending: boolean }[] = [];
+  private window: { from: number; to: number } | null = null;
+  private wantsSingle: 'one' | 'zero-or-one' | null = null;
+
+  constructor(
+    private readonly db: FakeSupabase,
+    private readonly table: string,
+  ) {}
+
+  select(columns = '*'): this {
+    this.columns = columns;
+    return this;
+  }
+
+  insert(values: FakeRow | FakeRow[]): this {
+    this.write = { kind: 'insert', values };
+    return this;
+  }
+
+  update(values: FakeRow): this {
+    this.write = { kind: 'update', values };
+    return this;
+  }
+
+  upsert(values: FakeRow, { onConflict }: { onConflict: string }): this {
+    this.write = { kind: 'upsert', values, onConflict };
+    return this;
+  }
+
+  eq(column: string, value: unknown): this {
+    this.filters.push({ op: 'eq', column, value });
+    return this;
+  }
+
+  is(column: string, value: null): this {
+    this.filters.push({ op: 'is', column, value });
+    return this;
+  }
+
+  lt(column: string, value: unknown): this {
+    this.filters.push({ op: 'lt', column, value });
+    return this;
+  }
+
+  gte(column: string, value: unknown): this {
+    this.filters.push({ op: 'gte', column, value });
+    return this;
+  }
+
+  order(column: string, { ascending = true }: { ascending?: boolean } = {}): this {
+    this.orderings.push({ column, ascending });
+    return this;
+  }
+
+  limit(count: number): this {
+    this.window = { from: 0, to: count - 1 };
+    return this;
+  }
+
+  range(from: number, to: number): this {
+    this.window = { from, to };
+    return this;
+  }
+
+  single(): this {
+    this.wantsSingle = 'one';
+    return this;
+  }
+
+  maybeSingle(): this {
+    this.wantsSingle = 'zero-or-one';
+    return this;
+  }
+
+  then<R1 = FakeResult, R2 = never>(
+    onFulfilled?: ((value: FakeResult) => R1 | PromiseLike<R1>) | null,
+    onRejected?: ((reason: unknown) => R2 | PromiseLike<R2>) | null,
+  ): PromiseLike<R1 | R2> {
+    return this.run().then(onFulfilled, onRejected);
+  }
+
+  private async run(): Promise<FakeResult> {
+    const { db, table } = this;
+    accessOf(table);
+    if (!this.write) {
+      db.countRead(table);
+    }
+    await delay();
+    if (db.failingTables.has(table)) {
+      return { data: null, error: CONNECTION_LOST };
+    }
+
+    const denied = {
+      data: null,
+      error: { message: `new row violates row-level security policy for table "${table}"`, code: '42501' },
+    };
+    let rows: FakeRow[];
+    if (this.write?.kind === 'insert') {
+      if (!db.mayWrite(table, 'insert')) {
+        return denied;
+      }
+      const values = Array.isArray(this.write.values) ? this.write.values : [this.write.values];
+      const missing = values.flatMap((value) => (TABLE_ACCESS[table].notNull ?? []).filter((column) => value[column] == null));
+      if (missing.length > 0) {
+        return {
+          data: null,
+          error: {
+            message: `null value in column "${missing[0]}" of relation "${table}" violates not-null constraint`,
+            code: '23502',
+          },
+        };
+      }
+      rows = values.map((value) => db.seed(table, value));
+    } else if (this.write?.kind === 'upsert') {
+      const { values, onConflict } = this.write;
+      const existing = db.rows(table).find((row) => row[onConflict] === values[onConflict]);
+      if (!db.mayWrite(table, existing ? 'update' : 'insert')) {
+        return denied;
+      }
+      rows = [existing ? Object.assign(existing, values) : db.seed(table, values)];
+    } else {
+      rows = db.visibleRows(table).filter((row) => this.matches(row));
+      if (this.write?.kind === 'update') {
+        rows = db.mayWrite(table, 'update') ? rows : [];
+        for (const row of rows) {
+          Object.assign(row, this.write.values, { date_modified: new Date().toISOString() });
+        }
+      }
+    }
+
+    if (this.write && this.columns === null) {
+      return { data: null, error: null };
+    }
+    for (const { column, ascending } of [...this.orderings].reverse()) {
+      rows = [...rows].sort((a, b) => compare(a[column], b[column]) * (ascending ? 1 : -1));
+    }
+    if (this.window) {
+      rows = rows.slice(this.window.from, this.window.to + 1);
+    }
+    const projected = rows.map((row) => project(db, table, row, this.columns ?? '*'));
+    if (this.wantsSingle) {
+      return projected.length === 1 || (this.wantsSingle === 'zero-or-one' && projected.length === 0)
+        ? { data: projected[0] ?? null, error: null }
+        : {
+            data: null,
+            error: { message: 'JSON object requested, multiple (or no) rows returned', code: 'PGRST116' },
+          };
+    }
+    return { data: projected, error: null };
+  }
+
+  private matches(row: FakeRow): boolean {
+    return this.filters.every((filter) => {
+      switch (filter.op) {
+        case 'eq':
+          return row[filter.column] === filter.value;
+        case 'is':
+          return row[filter.column] === null;
+        case 'lt':
+          return compare(row[filter.column], filter.value) < 0;
+        case 'gte':
+          return compare(row[filter.column], filter.value) >= 0;
+      }
+    });
+  }
+}
+
+// How long every request takes to answer.
+function delay(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 5));
+}
+
+const TIMESTAMP = /^\d{4}-\d{2}-\d{2}/;
+
+// Timestamps compare as instants, whatever offset each string carries,
+// as Postgres compares timestamptz values.
+function compare(a: unknown, b: unknown): number {
+  if (typeof a === 'number' && typeof b === 'number') {
+    return a - b;
+  }
+  if (TIMESTAMP.test(String(a)) && TIMESTAMP.test(String(b))) {
+    const [timeA, timeB] = [Date.parse(String(a)), Date.parse(String(b))];
+    if (!Number.isNaN(timeA) && !Number.isNaN(timeB)) {
+      return timeA - timeB;
+    }
+  }
+  return String(a).localeCompare(String(b));
+}
+
+function project(db: FakeSupabase, table: string, row: FakeRow, columns: string): FakeRow {
+  if (columns.trim() === '*') {
+    return { ...row };
+  }
+  const result: FakeRow = {};
+  for (const token of splitColumns(columns)) {
+    const embed = /^(\w+)\((.*)\)$/.exec(token);
+    if (!embed) {
+      if (!(token in row)) {
+        throw new Error(`FakeSupabase: ${table} has no column ${token}`);
+      }
+      result[token] = row[token];
+      continue;
+    }
+    const [, target, targetColumns] = embed;
+    const foreignKey = EMBEDS[table]?.[target];
+    if (!foreignKey) {
+      throw new Error(`FakeSupabase does not model the embed ${table} -> ${target}`);
+    }
+    const match = db.visibleRows(target).find((candidate) => candidate['id'] === row[foreignKey]);
+    result[target] = match ? project(db, target, match, targetColumns) : null;
+  }
+  return result;
+}
+
+// Splits a select list on its top-level commas, keeping embeds whole.
+function splitColumns(columns: string): string[] {
+  const tokens: string[] = [];
+  let depth = 0;
+  let current = '';
+  for (const char of columns) {
+    if (char === ',' && depth === 0) {
+      tokens.push(current.trim());
+      current = '';
+      continue;
+    }
+    depth += char === '(' ? 1 : char === ')' ? -1 : 0;
+    current += char;
+  }
+  tokens.push(current.trim());
+  return tokens.filter((token) => token !== '');
 }

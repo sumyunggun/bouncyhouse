@@ -30,6 +30,39 @@ describe('AuthService', () => {
     expect(auth.hasRole('admin')).toBe(false);
   });
 
+  describe('revoked Roles', () => {
+    const revoked: FakeStaffAccount = {
+      id: 'u-revoked',
+      email: 'revoked@example.com',
+      password: 'right-pass',
+      roles: ['admin', 'accounting'],
+      inactiveRoles: ['content_writer'],
+    };
+
+    async function rolesOf(supabase: FakeSupabase): Promise<string[]> {
+      const auth = create(supabase.signInAs(revoked.email));
+      await auth.whenReady();
+      return [...auth.roles()];
+    }
+
+    it('leaves out an Admin’s own inactive assignment', async () => {
+      expect(await rolesOf(new FakeSupabase([revoked]))).toEqual(['admin', 'accounting']);
+    });
+
+    it('leaves out a Role deactivated in the Roles list', async () => {
+      const supabase = new FakeSupabase([revoked]);
+      supabase.tables.roles.find((row) => row['key'] === 'accounting')!['is_active'] = false;
+      expect(await rolesOf(supabase)).toEqual(['admin']);
+    });
+
+    it('holds nothing when the Staff Account is deactivated', async () => {
+      const supabase = new FakeSupabase([revoked]).withRows('staff_accounts', [
+        { id: revoked.id, is_active: false },
+      ]);
+      expect(await rolesOf(supabase)).toEqual([]);
+    });
+  });
+
   it('is signed out with no Roles when there is no session', async () => {
     const auth = create(new FakeSupabase(staff));
     await auth.whenReady();

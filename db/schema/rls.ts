@@ -8,8 +8,9 @@ import type { role } from './staff';
 //
 // Public visitors use the `anon` role. Signed-in users use `authenticated`
 // and get the same public access, plus whatever their staff_roles grant.
-// Role checks go through public.has_role() (drizzle/0001_rls_functions.sql),
-// a SECURITY DEFINER function, so policies never query staff_roles directly.
+// Role checks go through public.has_role() (drizzle/0011, built on
+// held_roles()), a SECURITY DEFINER function, so policies never query
+// staff_roles directly.
 
 export type StaffRole = (typeof role.enumValues)[number];
 

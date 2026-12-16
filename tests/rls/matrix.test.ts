@@ -37,7 +37,8 @@ interface TableRules {
   setActive?: (tx: Tx, isActive: boolean) => Promise<{ count: number }>;
   // Deactivates every row, run as the superuser. Defaults to the whole
   // table; the staff tables keep Admin's own rows, without which Admin
-  // would hold no Role.
+  // would hold no Role, and roles keeps the admin Role, which cannot be
+  // deactivated.
   deactivateAll?: (tx: Tx) => Promise<unknown>;
 }
 
@@ -206,6 +207,7 @@ const RULES: Record<string, TableRules> = {
     doUpdate: (tx) => tx`update roles set description = description where key = 'accounting'`,
     doDelete: (tx) => tx`delete from roles where key = 'accounting'`,
     setActive: (tx, isActive) => tx`update roles set is_active = ${isActive} where key = 'accounting'`,
+    deactivateAll: (tx) => tx`update roles set is_active = false where key <> 'admin'`,
   },
   events_log: {
     select: { ...everyone('none'), admin: 'all' },

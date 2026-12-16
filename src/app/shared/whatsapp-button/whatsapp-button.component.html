@@ -1,3 +1,5 @@
-<a [href]="href" class="whatsapp-button" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp">
-  WhatsApp
-</a>
+@if (href(); as href) {
+  <a [href]="href" class="whatsapp-button" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp">
+    WhatsApp
+  </a>
+}

@@ -1,1 +1,69 @@
 @import '../admin-shared.css';
+
+.show-inactive {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin-bottom: var(--space-16);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  color: var(--ink-muted);
+}
+
+.admin-note {
+  color: var(--ink-muted);
+}
+
+.admin-note[role='alert'],
+.row-error {
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-md);
+  background: var(--surface-pink-tint);
+  color: var(--brand-pink-deep);
+  font-weight: 600;
+}
+
+.admin-note[role='alert'] button {
+  margin-top: var(--space-8);
+  font-family: var(--font-body);
+  font-weight: 600;
+  padding: var(--space-4) var(--space-12);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--brand-pink-deep);
+  background: var(--surface-200);
+  color: var(--brand-pink-deep);
+  cursor: pointer;
+}
+
+.row-error {
+  margin-top: var(--space-8);
+  padding: var(--space-4) var(--space-8);
+  font-size: var(--type-caption-size);
+}
+
+.admin-table select {
+  font-family: var(--font-body);
+  font-size: var(--type-caption-size);
+  padding: var(--space-4) var(--space-8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-200);
+  color: var(--ink);
+}
+
+.admin-table select + .admin-status {
+  margin-left: var(--space-8);
+}
+
+tr.inactive td {
+  color: var(--ink-muted);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

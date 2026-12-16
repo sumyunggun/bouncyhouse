@@ -1,21 +1,38 @@
-/* Global styles. Design tokens below — see the design system link in
-   docs/spec.md §6 for full rationale/usage rules and component previews.
-   This phase: tokens only, not a component library. */
+/* Global styles: design tokens, then the storefront's shared visual
+   language (section shell, eyebrow, headline, pills). docs/spec.md §6
+   describes the direction these implement. */
 
 :root {
   /* Colors */
   --surface-100: #fbf8f5;
   --surface-200: #ffffff;
   --surface-pink-tint: #fbe7ee;
+  /* Soft lavender block colour (features panel, Reviews block). */
+  --surface-lavender: #e6dcf3;
   --ink: #3a2e28;
   --ink-muted: #8c8178;
+  /* Near-black for storefront text, 1px rules, hard shadows, the marquee
+     and the footer. */
+  --ink-black: #141016;
+  /* --brand-pink is for fills and large display text only: white on it is
+     3.25:1. --brand-pink-deep is the brand pink at 45% lightness (same hue
+     and saturation) and carries every pink button fill and pink text; the
+     pairs it must meet are checked by scripts/contrast.test.ts. */
   --brand-pink: #df678c;
-  --brand-pink-deep: #c14d72;
+  --brand-pink-deep: #be2856;
+  /* Light pink for accent text on deep purple and near-black. */
+  --brand-pink-soft: #f7b5ca;
   --brand-purple: #3d155f;
   --border: #ece4dd;
 
-  /* Fonts */
-  --font-display: 'Poppins', sans-serif;
+  /* Fonts: Bricolage Grotesque for headings, at its condensed width
+     (--font-display-stretch) for storefront headlines; its optical-size
+     axis follows the font size, so the ink traps show at display sizes.
+     An italic serif for one or two contrast words per
+     headline, Work Sans for body copy. */
+  --font-display: 'Bricolage Grotesque', 'Arial Narrow', sans-serif;
+  --font-display-stretch: 75%;
+  --font-serif: 'DM Serif Display', Georgia, serif;
   --font-body: 'Work Sans', sans-serif;
 
   /* Type scale: size / line-height / weight */
@@ -56,12 +73,40 @@
   --space-32: 32px;
   --space-48: 48px;
   --space-64: 64px;
+  --space-96: 96px;
 
-  /* Radius — every button/CTA/chip uses --radius-pill, no exceptions */
+  /* Storefront layout: content width, side gutter, nav bar height (the
+     full-screen hero subtracts it). */
+  --content-width: 1104px;
+  --gutter: clamp(16px, 6.5vw, 88px);
+  --nav-height: 72px;
+
+  /* Lines and hard offset shadows (no blur). */
+  --rule: 1px solid var(--ink-black);
+  --shadow-hard: 8px 8px 0 var(--ink-black);
+  --shadow-hard-sm: 4px 4px 0 var(--ink-black);
+
+  /* Radius: every button/CTA/chip uses --radius-pill. Storefront blocks
+     and cards are square-cornered. */
   --radius-sm: 6px;
   --radius-md: 12px;
   --radius-lg: 24px;
   --radius-pill: 9999px;
+}
+
+/* Narrow phones: a fixed 16px gutter so a 320px card fits from 352px. */
+@media (max-width: 400px) {
+  :root {
+    --gutter: 16px;
+  }
+}
+
+/* Below this width the nav wraps to two rows (brand + Menu, then Request a
+   Booking); see site-nav.component.css. */
+@media (max-width: 720px) {
+  :root {
+    --nav-height: 117px;
+  }
 }
 
 html,
@@ -81,4 +126,287 @@ h2,
 h3 {
   font-family: var(--font-display);
   margin: 0;
+}
+
+/* ---- Storefront visual language ---- */
+
+/* A full-width band with a 1px rule on top and the content centred. */
+.section {
+  border-top: var(--rule);
+  padding: var(--space-96) var(--gutter);
+  background: var(--surface-100);
+  color: var(--ink-black);
+}
+
+.section-inner {
+  max-width: var(--content-width);
+  margin: 0 auto;
+}
+
+/* Small uppercase label numbered per section: "WHAT WE OFFER / 01". */
+.eyebrow {
+  margin: 0 0 var(--space-16);
+  font-family: var(--font-body);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Big tight condensed headline; <em> words switch to the italic serif. */
+.headline {
+  margin: 0 0 var(--space-32);
+  font-family: var(--font-display);
+  font-stretch: var(--font-display-stretch);
+  font-weight: 800;
+  font-size: clamp(44px, 6.4vw, 84px);
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.headline em {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.headline-centered {
+  text-align: center;
+}
+
+.lede {
+  margin: 0 0 var(--space-32);
+  max-width: 42ch;
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
+}
+
+/* Pills. The primary pill carries a round arrow badge on its right and a
+   hard offset shadow. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-12);
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 0 var(--space-24);
+  border: var(--rule);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-body);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  font-weight: var(--type-label-weight);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pill:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--ink-black));
+  outline-offset: 3px;
+}
+
+.pill-primary {
+  padding-right: var(--space-8);
+  background: var(--brand-pink-deep);
+  color: var(--surface-200);
+  box-shadow: var(--shadow-hard-sm);
+}
+
+.pill-primary:hover {
+  background: var(--brand-purple);
+  color: var(--surface-200);
+}
+
+/* The arrow badge is generated content with empty alt text, so labels
+   read and test as plain text. */
+.pill-primary::after {
+  content: '→' / '';
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-200);
+  color: var(--ink-black);
+  font-size: 16px;
+}
+
+.pill-secondary {
+  background: transparent;
+  color: inherit;
+  border-color: currentColor;
+}
+
+.pill-secondary:hover {
+  background: var(--surface-200);
+  color: var(--ink-black);
+}
+
+.pill-soft {
+  background: var(--brand-pink);
+  color: var(--ink-black);
+}
+
+.pill-soft:hover {
+  background: var(--brand-pink-soft);
+  color: var(--ink-black);
+}
+
+/* Grid of fixed-size catalog cards: 3 across on desktop, 2 on tablet, 1
+   on mobile; the card sets its own size. The breakpoints leave room for
+   the gutters and a classic 15px scrollbar. */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: center;
+  gap: var(--space-24);
+}
+
+@media (max-width: 1179px) {
+  .card-grid {
+    grid-template-columns: repeat(2, auto);
+  }
+}
+
+@media (max-width: 783px) {
+  .card-grid {
+    grid-template-columns: auto;
+  }
+}
+
+/* Rotated starburst sticker with a hard shadow (drop-shadow follows the
+   clipped shape). Position it per use. */
+.sticker {
+  position: absolute;
+  z-index: 1;
+  width: 136px;
+  height: 136px;
+  transform: rotate(-12deg);
+  filter: drop-shadow(4px 4px 0 var(--ink-black));
+}
+
+.sticker span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  clip-path: polygon(50% 0%, 61% 13%, 78% 8%, 81% 24%, 97% 30%, 89% 45%, 100% 59%, 85% 67%, 86% 84%, 69% 84%, 59% 100%, 47% 89%, 32% 98%, 27% 81%, 10% 80%, 14% 64%, 0% 54%, 12% 42%, 5% 27%, 21% 22%, 24% 5%, 39% 12%);
+  background: var(--brand-pink);
+  color: var(--ink-black);
+  font-family: var(--font-display);
+  font-stretch: var(--font-display-stretch);
+  font-weight: 800;
+  font-size: 17px;
+  line-height: 1;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* Form pages (Book, Inquire): intro on the left, a bordered form card
+   with a hard shadow on the right. */
+.form-page {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 480px);
+  align-items: start;
+  gap: var(--space-64);
+}
+
+.form-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  padding: var(--space-32);
+  border: var(--rule);
+  background: var(--surface-200);
+  color: var(--ink-black);
+  box-shadow: var(--shadow-hard);
+}
+
+.form-card label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+}
+
+.form-card input,
+.form-card select,
+.form-card textarea {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: var(--space-8) var(--space-12);
+  border: var(--rule);
+  border-radius: 0;
+  background: var(--surface-100);
+  color: var(--ink-black);
+  font-family: var(--font-body);
+  font-size: var(--type-body-size);
+}
+
+.form-card input:focus-visible,
+.form-card select:focus-visible,
+.form-card textarea:focus-visible {
+  outline: 2px solid var(--brand-pink-deep);
+  outline-offset: 1px;
+}
+
+.form-card .pill {
+  align-self: flex-start;
+  margin-top: var(--space-8);
+}
+
+.field-error {
+  margin: 0;
+  color: var(--brand-pink-deep);
+  font-size: var(--type-caption-size);
+}
+
+/* A bordered note block on the pink tint. */
+.note {
+  margin: 0;
+  padding: var(--space-16) var(--space-24);
+  border: var(--rule);
+  background: var(--surface-pink-tint);
+  color: var(--ink-black);
+}
+
+@media (max-width: 860px) {
+  .form-page {
+    grid-template-columns: 1fr;
+    gap: var(--space-32);
+  }
+}
+
+/* Deep purple block: white text, soft pink italic words, white focus
+   ring. */
+.block-dark {
+  --focus-ring: var(--surface-200);
+  background: var(--brand-purple);
+  color: var(--surface-200);
+}
+
+.block-dark .headline em {
+  color: var(--brand-pink-soft);
+}
+
+/* A block that an image fills edge to edge, cropped to fit. */
+.fill-photo {
+  position: relative;
+}
+
+.fill-photo img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }

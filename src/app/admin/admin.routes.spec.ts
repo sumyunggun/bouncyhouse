@@ -29,8 +29,34 @@ describe('lazy-loaded admin routes', () => {
     expect(await navigateAs(['admin'], '/admin/staff')).toBe('/admin/staff');
   });
 
+  it('opens Bookings for Accounting, which reads them', async () => {
+    expect(await navigateAs(['accounting'], '/admin/bookings')).toBe('/admin/bookings');
+  });
+
+  it('keeps Accounting out of Inquiries', async () => {
+    expect(await navigateAs(['accounting'], '/admin/inquiries')).toBe('/admin');
+  });
+
   it('redirects an out-of-role section URL to the admin Home', async () => {
     expect(await navigateAs(['content_writer'], '/admin/staff')).toBe('/admin');
+  });
+
+  it('opens the Events Log for an Admin', async () => {
+    expect(await navigateAs(['admin'], '/admin/events-log')).toBe('/admin/events-log');
+  });
+
+  for (const roles of [['content_writer'], ['accounting'], ['content_writer', 'accounting']] as Role[][]) {
+    it(`redirects ${roles.join(' + ')} from the Events Log to the admin Home`, async () => {
+      expect(await navigateAs(roles, '/admin/events-log')).toBe('/admin');
+    });
+  }
+
+  it('keeps Content Writers out of Quotes', async () => {
+    expect(await navigateAs(['content_writer'], '/admin/quotes')).toBe('/admin');
+  });
+
+  it('lets Accounting into Quotes', async () => {
+    expect(await navigateAs(['accounting'], '/admin/quotes')).toBe('/admin/quotes');
   });
 
   for (const url of ['/admin', '/admin/bookings']) {

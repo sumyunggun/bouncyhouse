@@ -1,1 +1,5 @@
 @import '../admin-shared.css';
+
+.units-panel {
+  margin-top: 2rem;
+}

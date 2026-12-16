@@ -30,7 +30,7 @@
   font-family: var(--font-display);
   font-size: var(--type-label-size);
   font-weight: var(--type-label-weight);
-  color: var(--ink-muted);
+  color: var(--ink);
   text-transform: uppercase;
   background: var(--surface-100);
 }
@@ -63,8 +63,8 @@
 }
 
 .admin-actions button.primary {
-  background: var(--brand-pink);
-  border-color: var(--brand-pink);
+  background: var(--brand-pink-deep);
+  border-color: var(--brand-pink-deep);
   color: var(--surface-200);
 }
 
@@ -93,7 +93,7 @@
   padding: var(--space-8) var(--space-24);
   border-radius: var(--radius-pill);
   border: none;
-  background: var(--brand-pink);
+  background: var(--brand-pink-deep);
   color: var(--surface-200);
   cursor: pointer;
 }

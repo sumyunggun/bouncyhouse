@@ -12,7 +12,7 @@ describe('SiteNavComponent', () => {
   let el: HTMLElement;
 
   const link = (path: string) =>
-    el.querySelector(`ul a[href="${path}"]`) as HTMLAnchorElement | null;
+    el.querySelector(`nav a:not(.brand)[href="${path}"]`) as HTMLAnchorElement | null;
   const toggle = () => el.querySelector('button.menu-toggle') as HTMLButtonElement;
   const navigate = async (url: string) => {
     await router.navigateByUrl(url);
@@ -49,6 +49,24 @@ describe('SiteNavComponent', () => {
 
   it('styles the Booking link as the primary pill action', () => {
     expect(link('/book')?.classList).toContain('cta-primary');
+  });
+
+  it('keeps the Booking link outside the collapsible menu', () => {
+    const menu = el.querySelector(`#${toggle().getAttribute('aria-controls')}`);
+    expect(menu).toBeTruthy();
+    expect(link('/book')).toBeTruthy();
+    expect(menu!.contains(link('/book'))).toBeFalse();
+  });
+
+  it('shows the Booking link while the menu is closed', () => {
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(getComputedStyle(link('/book')!).display).not.toBe('none');
+  });
+
+  it('is exactly --nav-height tall with the menu closed, so the hero fills the rest of the screen', () => {
+    const navHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-height'));
+    expect(navHeight).toBeGreaterThan(0);
+    expect(el.querySelector('header')!.getBoundingClientRect().height).toBe(navHeight);
   });
 
   it('has no staff sign-in link', () => {

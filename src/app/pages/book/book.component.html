@@ -1,67 +1,76 @@
-<section class="book">
-  <h1>Book your event</h1>
-
-  @if (submitted) {
-    <p class="success">
-      Thanks! We've received your booking request and will be in touch to
-      confirm details and the deposit amount.
-    </p>
-  } @else {
-    <p class="deposit-note">
-      A deposit will be required to confirm your Booking — the exact amount
-      is still to be confirmed (payment provider pending), we'll let you
-      know when we reach out.
-    </p>
-
-    <form (ngSubmit)="onSubmit()" novalidate>
-      <label>
-        Your name
-        <input name="customerName" [(ngModel)]="form.customerName" type="text" />
-      </label>
-      @if (errors['customerName']) {
-        <p class="field-error">{{ errors['customerName'] }}</p>
+<section class="section book" aria-labelledby="book-heading">
+  <div class="section-inner form-page">
+    <div class="intro">
+      <p class="eyebrow">Request a Booking</p>
+      <h1 id="book-heading" class="headline">Book your <em>event.</em></h1>
+      <p class="lede">
+        Tell us when and where. We'll confirm the details with you, including
+        availability and delivery, before anything is final.
+      </p>
+      @if (!submitted) {
+        <p class="note">
+          Payment terms are still being decided. We'll explain them when we
+          contact you.
+        </p>
       }
+    </div>
 
-      <label>
-        Phone or email
-        <input name="customerContact" [(ngModel)]="form.customerContact" type="text" />
-      </label>
-      @if (errors['customerContact']) {
-        <p class="field-error">{{ errors['customerContact'] }}</p>
-      }
-
-      <label>
-        Event date
-        <input name="eventDate" [(ngModel)]="form.eventDate" type="date" />
-      </label>
-      @if (errors['eventDate']) {
-        <p class="field-error">{{ errors['eventDate'] }}</p>
-      }
-
-      @if (zonesLoadError) {
-        <p class="field-error">{{ zonesLoadError }}</p>
-      } @else {
+    @if (submitted) {
+      <p class="note success">
+        Thanks! We've received your booking request and will be in touch to
+        confirm the details with you.
+      </p>
+    } @else {
+      <form class="form-card" (ngSubmit)="onSubmit()" novalidate>
         <label>
-          Delivery zone
-          <select name="deliveryZoneId" [(ngModel)]="form.deliveryZoneId">
-            <option value="" disabled>Choose a zone</option>
-            @for (zone of deliveryZones; track zone.id) {
-              <option [value]="zone.id">
-                {{ zone.name }}{{ zone.fee === null ? ' (price on application)' : ' (R' + zone.fee + ')' }}
-              </option>
-            }
-          </select>
+          Your name
+          <input name="customerName" [(ngModel)]="form.customerName" type="text" />
         </label>
-      }
-      @if (errors['deliveryZoneId']) {
-        <p class="field-error">{{ errors['deliveryZoneId'] }}</p>
-      }
+        @if (errors['customerName']) {
+          <p class="field-error">{{ errors['customerName'] }}</p>
+        }
 
-      @if (submitError) {
-        <p class="field-error">{{ submitError }}</p>
-      }
+        <label>
+          Phone or email
+          <input name="customerContact" [(ngModel)]="form.customerContact" type="text" />
+        </label>
+        @if (errors['customerContact']) {
+          <p class="field-error">{{ errors['customerContact'] }}</p>
+        }
 
-      <button type="submit" class="cta cta-primary">Submit Booking</button>
-    </form>
-  }
+        <label>
+          Event date
+          <input name="eventDate" [(ngModel)]="form.eventDate" type="date" />
+        </label>
+        @if (errors['eventDate']) {
+          <p class="field-error">{{ errors['eventDate'] }}</p>
+        }
+
+        @if (zonesLoadError) {
+          <p class="field-error">{{ zonesLoadError }}</p>
+        } @else {
+          <label>
+            Delivery zone
+            <select name="deliveryZoneId" [(ngModel)]="form.deliveryZoneId">
+              <option value="" disabled>Choose a zone</option>
+              @for (zone of deliveryZones; track zone.id) {
+                <option [value]="zone.id">
+                  {{ zone.name }}{{ zone.fee === null ? ' (price on application)' : ' (R' + zone.fee + ')' }}
+                </option>
+              }
+            </select>
+          </label>
+        }
+        @if (errors['deliveryZoneId']) {
+          <p class="field-error">{{ errors['deliveryZoneId'] }}</p>
+        }
+
+        @if (submitError) {
+          <p class="field-error">{{ submitError }}</p>
+        }
+
+        <button type="submit" class="pill pill-primary">Submit Booking</button>
+      </form>
+    }
+  </div>
 </section>

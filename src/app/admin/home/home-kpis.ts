@@ -1,12 +1,16 @@
-import { BookingRow } from '../bookings/bookings.data';
-import { InquiryRow } from '../inquiries/inquiries.data';
 import { InvoiceRow } from '../invoices/invoices.data';
-import { QuoteRow } from '../quotes/quotes.data';
+import { Quote } from '../quotes/quote';
 import { ReviewRow } from '../reviews/reviews.data';
 
 export interface RowsAndTotal<T> {
   rows: T[];
   total: number;
+}
+
+// What the home needs of a Booking: when it is and whether it still stands.
+interface DatedBooking {
+  eventDate: string;
+  status: string;
 }
 
 const OPEN_QUOTE_STATUSES: readonly string[] = ['draft', 'sent'];
@@ -19,16 +23,12 @@ export function unpaidInvoices<T extends InvoiceRow>(invoices: readonly T[]): Ro
   return withTotal(invoices.filter((invoice) => invoice.status === 'unpaid'));
 }
 
-export function openQuotes<T extends QuoteRow>(quotes: readonly T[]): RowsAndTotal<T> {
+export function openQuotes<T extends Pick<Quote, 'amount' | 'status'>>(quotes: readonly T[]): RowsAndTotal<T> {
   return withTotal(quotes.filter((quote) => OPEN_QUOTE_STATUSES.includes(quote.status)));
 }
 
 export function pendingReviews<T extends ReviewRow>(reviews: readonly T[]): T[] {
   return reviews.filter((review) => review.status === 'pending');
-}
-
-export function openInquiries(inquiries: readonly InquiryRow[]): number {
-  return inquiries.filter((inquiry) => inquiry.status === 'new').length;
 }
 
 function toIsoDate(date: Date): string {
@@ -37,26 +37,28 @@ function toIsoDate(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-// Bookings whose event date falls on `today` (local calendar day) or any
-// of the following `days - 1` days.
+// Bookings that still stand (not cancelled) whose event date falls on
+// `today` (local calendar day) or any of the following `days - 1` days.
 export function bookingsWithinDays(
-  bookings: readonly BookingRow[],
+  bookings: readonly DatedBooking[],
   today: Date,
   days: number,
 ): number {
   const start = toIsoDate(today);
   const end = toIsoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + days));
-  return bookings.filter((booking) => booking.eventDate >= start && booking.eventDate < end).length;
+  return bookings.filter(
+    (booking) => booking.status !== 'cancelled' && booking.eventDate >= start && booking.eventDate < end,
+  ).length;
 }
 
-export function upcomingBookings<T extends BookingRow>(
+export function upcomingBookings<T extends DatedBooking>(
   bookings: readonly T[],
   today: Date,
   limit: number,
 ): T[] {
   const start = toIsoDate(today);
   return bookings
-    .filter((booking) => booking.eventDate >= start)
+    .filter((booking) => booking.status !== 'cancelled' && booking.eventDate >= start)
     .sort((a, b) => a.eventDate.localeCompare(b.eventDate))
     .slice(0, limit);
 }

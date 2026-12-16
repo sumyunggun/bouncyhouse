@@ -21,6 +21,14 @@ When two pieces of work touch disjoint files, run them in parallel, then land th
 4. Push `more_cowbell` and open a single PR into `master`. Do not open a separate PR for the side branch; delete it once merged. Once a PR is open, its content is fixed: anything finished afterwards goes into a new PR. Keep it committed locally on `more_cowbell` and push it only after the open PR is merged, then open the next PR.
 5. The human merges the PR into `master`.
 
+Pick each worker's model for the job instead of inheriting the conductor's:
+
+- **Opus**: database, row-level security, auth and other security-sensitive or cross-cutting design work.
+- **Sonnet**: feature work that follows an established pattern (admin sections, storefront pages, CSS).
+- **Haiku**: mechanical steps (screenshots, running checks, small doc or comment edits).
+
+Check workers' branches while they run, and move a struggling worker up a model rather than letting it work around a problem.
+
 ## How we work
 
 - **Tickets drive the work.** Build work lives in GitHub issues labelled `ready-for-agent`, with acceptance criteria and native blocking links. Start each task from a ticket whose blockers are all closed, and close it from the PR (`Closes #N`). `docs/spec.md` states what the system is; update it in the same PR when a ticket changes a decision recorded there. Wayfinder issues (`wayfinder:*`) are decisions, not build work.
@@ -34,4 +42,9 @@ When two pieces of work touch disjoint files, run them in parallel, then land th
 - Apply migrations with `bun run db:migrate` only after the migration set includes row-level security and grants for every table it creates. A table must never be reachable through the public API without its policies.
 - This project does **not** grant table privileges to `anon`/`authenticated` by default. Every new table needs explicit grants in its migration, and the RLS test bootstrap mirrors these defaults so a missing grant fails the tests.
 - Never edit an applied migration; add a new one.
+
+## Tests against Supabase
+
+- Specs never mock the Supabase client or app services by hand. Use the single fake in `src/app/core/testing/fake-supabase.ts`; it mirrors row-level security per table as `tests/rls/matrix.test.ts` asserts.
+- A feature that needs a new table in the fake adds that table to the existing store and access model. Never start a second fake or a per-feature fake file.
 - Every table except `events_log` must have the audit columns, `is_active`, and the audit and events-log triggers; a test enforces it.

@@ -1,20 +1,23 @@
-<section class="products">
-  <h1>Products</h1>
-  <p class="intro">
-    Browse everything we offer. Ready to book? Head to the
-    <a routerLink="/book">booking form</a> — item selection as part of the
-    booking flow is coming in a later phase.
-  </p>
+<section class="section products" aria-labelledby="products-heading">
+  <div class="section-inner">
+    <p class="eyebrow headline-centered">The catalog</p>
+    <h1 id="products-heading" class="headline headline-centered">See what we <em>hire.</em></h1>
+    <p class="lede">
+      Everything we hire out. Ready to book? Send us your date and delivery zone
+      on the <a routerLink="/book">booking form</a>, and we'll confirm the
+      details with you.
+    </p>
 
-  @if (loadError) {
-    <p class="error">{{ loadError }}</p>
-  } @else if (items.length === 0) {
-    <p>Loading our catalog…</p>
-  } @else {
-    <div class="grid">
-      @for (item of items; track item.id) {
-        <app-catalog-item-card [item]="item" ctaLabel="Request" />
-      }
-    </div>
-  }
+    @if (loadError) {
+      <p class="error">{{ loadError }}</p>
+    } @else if (items.length === 0) {
+      <p>Loading our catalog…</p>
+    } @else {
+      <div class="card-grid">
+        @for (item of items; track item.id) {
+          <app-catalog-item-card [item]="item" />
+        }
+      </div>
+    }
+  </div>
 </section>
