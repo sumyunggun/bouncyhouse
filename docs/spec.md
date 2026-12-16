@@ -27,15 +27,14 @@ Entity definitions: see [GLOSSARY.md](../GLOSSARY.md). Below is the relational s
 - **Quote** — `id, booking_id?, customer_name, amount, status`. Accounting-managed, can precede a firm Booking.
 - **Invoice** — `id, booking_id, amount, kind ('deposit'|'balance'|'full'), status (TBD — depends on §6/payment decision, at minimum: `unpaid`, `paid`, and a manual-refund-happened state), provider_ref`.
 - **Receipt** — `id, invoice_id, paid_at, amount`.
-
 - **Events Log** — `id, occurred_at, actor_id?, actor_roles, table_name, row_id, action ('insert'|'update'|'deactivate'|'reactivate'), changes`. Append-only record of every data change ([#29](https://github.com/sumyunggun/bouncyhouse/issues/29)).
 
-### 2.1 Audit columns and soft deletes
+### 2.1 Audit columns and deactivation
 
 Every table except `events_log` carries:
 
 - `date_created`, `created_by`, `date_modified`, `modified_by`. The database sets these from the signed-in user and the current time and ignores values sent by a client. Public submissions record `created_by` as null, meaning a public visitor.
-- `is_active` (default true). Nothing is hard-deleted by the public or staff: deleting means deactivating. Inactive rows are hidden from the public and from normal staff views; only Admin sees and reactivates them. A deactivated Staff Role no longer grants access.
+- `is_active` (default true). Nothing is hard-deleted by the public or staff: deleting means deactivating. Inactive rows are hidden from the public and from normal staff views; only Admin sees, deactivates and reactivates them. A deactivated Role on a Staff Account, or a deactivated Staff Account, grants nothing.
 
 Every insert, update, deactivation and reactivation is written to `events_log` by the database itself, including changes made directly through the API: who (user id and Roles at the time, null for public), what (table, row, action, changed fields with old and new values) and when. Only Admin can read it; nobody can edit or delete it. CI fails if a table lacks the audit columns, `is_active`, or the logging trigger.
 

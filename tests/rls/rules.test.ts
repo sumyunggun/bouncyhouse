@@ -23,7 +23,7 @@ describe('row-level security is on', () => {
       select c.relname, c.relrowsecurity
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where n.nspname = 'public' and c.relkind = 'r'`;
-    expect(rows.length).toBe(14);
+    expect(rows.length).toBe(15);
     expect(rows.filter((r) => !r['relrowsecurity']).map((r) => r['relname'])).toEqual([]);
   });
 
@@ -71,15 +71,24 @@ describe('table grants', () => {
     expect(row['n']).toBe(0);
   });
 
-  test('authenticated holds exactly SELECT, INSERT, UPDATE, DELETE on every table', async () => {
-    const expected = Object.fromEntries(TABLES.map((t) => [t, ['DELETE', 'INSERT', 'SELECT', 'UPDATE']]));
-    expect(await privileges('authenticated')).toEqual(expected);
+  test('authenticated holds exactly SELECT, INSERT, UPDATE on every table and SELECT on events_log', async () => {
+    const expected = Object.fromEntries(TABLES.map((t) => [t, ['INSERT', 'SELECT', 'UPDATE']]));
+    expect(await privileges('authenticated')).toEqual({ ...expected, events_log: ['SELECT'] });
   });
 
-  test('service_role holds every privilege on every table', async () => {
+  test('service_role holds every privilege on every table and only SELECT on events_log', async () => {
     const all = ['DELETE', 'INSERT', 'MAINTAIN', 'REFERENCES', 'SELECT', 'TRIGGER', 'TRUNCATE', 'UPDATE'];
     const expected = Object.fromEntries(TABLES.map((t) => [t, all]));
-    expect(await privileges('service_role')).toEqual(expected);
+    expect(await privileges('service_role')).toEqual({ ...expected, events_log: ['SELECT'] });
+  });
+
+  test('no API role holds any privilege on the events_log id sequence', async () => {
+    const [row] = await db.sql`
+      select count(*)::int as n
+      from unnest(${['anon', 'authenticated', 'service_role']}::text[]) as r(name)
+      cross join unnest(${['USAGE', 'SELECT', 'UPDATE']}::text[]) as p(priv)
+      where has_sequence_privilege(r.name, 'public.events_log_id_seq', p.priv)`;
+    expect(row['n']).toBe(0);
   });
 });
 
@@ -164,8 +173,8 @@ describe('content writer on reviews', () => {
   });
 
   test('cannot delete a review', async () => {
-    const result = await as(db.sql, 'writer', (tx) => tx`delete from reviews where id = ${ID.reviewPending}`);
-    expect(result.count).toBe(0);
+    const err = await errorOf(as(db.sql, 'writer', (tx) => tx`delete from reviews where id = ${ID.reviewPending}`));
+    expect(err.message).toContain('permission denied for table reviews');
   });
 
   test('admin can change review text', async () => {
@@ -285,7 +294,8 @@ describe('staff identity', () => {
   test('admin grants and revokes a role', async () => {
     await as(db.sql, 'admin', async (tx) => {
       await tx`insert into staff_roles (staff_account_id, role) values (${ID.staffLeaf}, 'accounting')`;
-      const result = await tx`delete from staff_roles where staff_account_id = ${ID.staffLeaf} and role = 'accounting'`;
+      const result = await tx`update staff_roles set is_active = false
+                              where staff_account_id = ${ID.staffLeaf} and role = 'accounting'`;
       expect(result.count).toBe(1);
     });
   });

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { pgTable, text, date, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { pgTable, text, date, uuid } from 'drizzle-orm/pg-core';
+import { audited } from './audit';
 import { publicInsert, roleAll, roleSelect } from './rls';
 import { deliveryZones } from './delivery-zones';
 import { units } from './catalog';
@@ -20,7 +21,7 @@ export const bookings = pgTable(
     // enumerate its states (unlike reviews.status/invoices.status, which
     // the spec does commit to) — avoiding inventing values it hasn't given.
     status: text('status').notNull().default('pending'),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
+    ...audited(),
   },
   // Public submissions always start as pending; only Admin sets other states.
   (table) => [
@@ -46,6 +47,7 @@ export const bookingItems = pgTable(
       .references(() => bookings.id),
     unitId: uuid('unit_id').references(() => units.id),
     barServiceSessionId: uuid('bar_service_session_id'),
+    ...audited(),
   },
   () => [
     publicInsert('booking_items'),

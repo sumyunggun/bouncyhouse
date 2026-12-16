@@ -1,4 +1,5 @@
 import { pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { audited } from './audit';
 import { publicSelect, roleAll } from './rls';
 
 // Content — landing-page text and images managed by a Content Writer,
@@ -12,6 +13,7 @@ export const content = pgTable(
     sectionKey: text('section_key').notNull(),
     value: text('value').notNull(),
     locale: text('locale').notNull().default('en'),
+    ...audited(),
   },
   () => [
     publicSelect('content'),

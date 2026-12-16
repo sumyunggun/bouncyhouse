@@ -7,3 +7,4 @@ export * from './staff';
 export * from './content';
 export * from './settings';
 export * from './money';
+export * from './events-log';
