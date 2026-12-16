@@ -85,3 +85,17 @@ _Avoid_: Bill, Payment Request.
 **Receipt**:
 Proof of payment issued once money is received against an **Invoice**.
 _Avoid_: Payment Confirmation.
+
+### Record keeping
+
+**Deactivate**:
+To retire a record so it stops counting and disappears from the public and from every **Role** but **Admin**, while keeping it and its history; **Admin** can reactivate it. A record that has been deactivated is **Inactive**. Deactivating a **Role** held by a **Staff Account**, or the **Staff Account** itself, withdraws the access it gave.
+_Avoid_: Delete, Remove, Archive, Soft delete.
+
+**Inactive**:
+The state of a record that has been **Deactivate**d.
+_Avoid_: Deleted, Archived, Disabled.
+
+**Events Log**:
+The permanent, append-only record of every change to bouncyhouse's data: who made it (and which **Role**s they held at the time), what changed from what to what, and when. Changes made by the public are recorded with no actor. Only **Admin** can read it, and nobody can alter it.
+_Avoid_: Audit Trail, History, Activity Log.
