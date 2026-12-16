@@ -55,34 +55,10 @@
   object-fit: cover;
 }
 
-/* Rotated starburst over the seam, with a hard shadow (drop-shadow keeps
-   the clipped shape). */
 .sticker {
-  position: absolute;
   left: 50%;
   top: 62%;
-  width: 136px;
-  height: 136px;
   transform: translate(-50%, -50%) rotate(-12deg);
-  filter: drop-shadow(4px 4px 0 var(--ink-black));
-}
-
-.sticker span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  clip-path: polygon(50% 0%, 61% 13%, 78% 8%, 81% 24%, 97% 30%, 89% 45%, 100% 59%, 85% 67%, 86% 84%, 69% 84%, 59% 100%, 47% 89%, 32% 98%, 27% 81%, 10% 80%, 14% 64%, 0% 54%, 12% 42%, 5% 27%, 21% 22%, 24% 5%, 39% 12%);
-  background: var(--brand-pink);
-  color: var(--ink-black);
-  font-family: var(--font-display);
-  font-stretch: var(--font-display-stretch);
-  font-weight: 800;
-  font-size: 17px;
-  line-height: 1;
-  text-align: center;
-  text-transform: uppercase;
 }
 
 .ticker {
@@ -155,12 +131,6 @@
     left: var(--space-16);
     top: auto;
     bottom: 64px;
-    width: 104px;
-    height: 104px;
-    transform: rotate(-12deg);
-  }
-
-  .sticker span {
-    font-size: 13px;
+    transform: rotate(-12deg) scale(0.8);
   }
 }

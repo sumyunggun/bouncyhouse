@@ -22,3 +22,14 @@
     </div>
   </div>
 </section>
+
+<!-- The sections below the catalog load as their own chunk once the
+     browser is idle, keeping them out of the initial bundle. -->
+@defer (on idle) {
+  <app-why-us />
+  <app-moods />
+  <app-bar-service />
+  <app-reviews />
+  <app-how-it-works />
+  <app-promo />
+}

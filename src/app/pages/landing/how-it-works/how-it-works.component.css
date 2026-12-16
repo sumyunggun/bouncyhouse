@@ -1,0 +1,84 @@
+.steps {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--space-24);
+  margin: var(--space-48) 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+
+/* The connecting line runs through the icon centres. */
+.steps::before {
+  content: '';
+  position: absolute;
+  top: 56px;
+  left: 10%;
+  right: 10%;
+  border-top: var(--rule);
+}
+
+.steps li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.number {
+  height: 24px;
+  margin-left: 56px;
+  font-family: var(--font-display);
+  font-stretch: var(--font-display-stretch);
+  font-weight: 700;
+  font-size: 20px;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border: var(--rule);
+  border-radius: var(--radius-pill);
+  background: var(--brand-pink);
+  box-shadow: var(--shadow-hard-sm);
+}
+
+.steps h3 {
+  margin: var(--space-16) 0 var(--space-4);
+  font-family: var(--font-body);
+  font-stretch: normal;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.steps p {
+  margin: 0;
+  max-width: 24ch;
+  font-size: var(--type-label-size);
+  line-height: 18px;
+}
+
+@media (max-width: 763px) {
+  .steps {
+    grid-template-columns: 1fr;
+    gap: var(--space-32);
+  }
+
+  .steps::before {
+    top: 24px;
+    bottom: 24px;
+    left: 50%;
+    right: auto;
+    border-top: none;
+    border-left: var(--rule);
+  }
+
+  .steps li {
+    background: var(--surface-100);
+  }
+}
