@@ -1,0 +1,599 @@
+# Feature map. Format and rules: docs/feature-map.md. Checked by
+# `bun scripts/feature-map.ts check` (part of `bun run test:scripts`).
+
+# Files under src/, db/, drizzle/, tests/ or scripts/ that no single feature
+# owns. Changes to these need the conductor to coordinate.
+shared:
+  - src/index.html
+  - src/main.ts
+  - src/styles.css
+  - src/app/app.*
+  - package.json
+  - bun.lock
+  - angular.json
+  - tsconfig*.json
+  - eslint.config.js
+  - drizzle.config.ts
+  - netlify.toml
+  - .github/workflows/ci.yml
+
+features:
+  - id: storefront-landing
+    name: Landing page
+    routes: ['/']
+    roles: [public]
+    owns:
+      - src/app/pages/landing/**
+    tables:
+      read: [catalog_items]
+      written: []
+    behaviour:
+      - Shows a hero with a "Request a Booking" link to /book and a "Just ask a question" link to /inquire.
+      - Shows a Delivery Zone blurb saying Local delivery is free and further areas are Price On Application.
+      - Shows the first four active Catalog Items, sorted by name, as cards with a "See details" label, and a link to /products.
+      - Shows a loading line until the Catalog loads, and an error line if the read fails.
+      - All hero and blurb text is fixed in the template; it does not read the content table yet.
+    notes: Being redesigned on branch more_cowbell-redesign. The behaviour above is the current code.
+    tests:
+      - src/app/pages/landing/landing.component.spec.ts
+    screenshots:
+      - docs/screenshots/brand-contrast/after-home-desktop-1280.png
+      - docs/screenshots/brand-contrast/after-home-mobile-390-closed.png
+    tickets: [39]
+    status: in-progress
+
+  - id: storefront-products
+    name: Products page
+    routes: ['/products']
+    roles: [public]
+    owns:
+      - src/app/pages/products/**
+    tables:
+      read: [catalog_items]
+      written: []
+    behaviour:
+      - Lists every active Catalog Item, sorted by name, as a card with a "Request" label.
+      - Shows a loading line until the Catalog loads, and an error line if the read fails.
+      - Links to /book; items cannot be added to a Booking from this page yet.
+    notes: Being redesigned on branch more_cowbell-redesign. The behaviour above is the current code.
+    tests:
+      - src/app/pages/products/products.component.spec.ts
+    screenshots:
+      - docs/screenshots/brand-contrast/after-products-desktop-1280.png
+    tickets: [35, 36]
+    status: in-progress
+
+  - id: storefront-booking
+    name: Booking form
+    routes: ['/book']
+    roles: [public]
+    owns:
+      - src/app/pages/book/**
+      - src/app/core/booking.service.ts
+      - src/app/core/booking-form-validation.ts
+      - src/app/core/booking-form-validation.spec.ts
+      - src/app/core/delivery-zone.model.ts
+      - src/app/core/delivery-zone.service.ts
+    tables:
+      read: [delivery_zones]
+      written: [bookings]
+    behaviour:
+      - A single-step form asks for name, phone or email, event date and Delivery Zone.
+      - Requires a name, a contact, an event date that is not in the past, and a chosen zone; shows a message under each failing field and sends nothing.
+      - Lists Delivery Zones with their flat fee, or "price on application" when the fee is empty.
+      - Submitting inserts one Booking with status pending, then replaces the form with a thank-you message.
+      - Says the deposit amount is still to be confirmed; there is no payment, no item selection and no availability check.
+      - Shows an error line when zones cannot load or the submit fails.
+      - The validation module also holds the Inquiry rules used by storefront-inquiry.
+    notes: Being redesigned on branch more_cowbell-redesign. The behaviour above is the current code.
+    tests:
+      - src/app/pages/book/book.component.spec.ts
+      - src/app/core/booking-form-validation.spec.ts
+    screenshots:
+      - docs/screenshots/lint-a11y/book-after.png
+    tickets: [35, 36, 37, 43, 44]
+    status: in-progress
+
+  - id: storefront-inquiry
+    name: Inquiry form
+    routes: ['/inquire']
+    roles: [public]
+    owns:
+      - src/app/pages/inquire/**
+      - src/app/core/inquiry.service.ts
+    tables:
+      read: []
+      written: [inquiries]
+    behaviour:
+      - A form asks for name, phone or email, event date, an optional guest count and an optional note.
+      - Requires a name, a contact and an event date that is not in the past; a guest count, when given, must be positive.
+      - Submitting inserts one Inquiry, then replaces the form with a thank-you message.
+      - Shows an error line when the submit fails.
+      - No Catalog Item is selected; an Inquiry has no status the Customer can see.
+    notes: Being redesigned on branch more_cowbell-redesign. The behaviour above is the current code.
+    tests:
+      - src/app/pages/inquire/inquire.component.spec.ts
+    screenshots:
+      - docs/screenshots/phase-2/inquire.png
+    tickets: [38, 51]
+    status: in-progress
+
+  - id: storefront-catalog
+    name: Catalog Item reading and card
+    routes: []
+    roles: [public]
+    owns:
+      - src/app/core/catalog.service.ts
+      - src/app/core/catalog.service.spec.ts
+      - src/app/core/catalog-item.model.ts
+      - src/app/shared/catalog-item-card/**
+    tables:
+      read: [catalog_items]
+      written: []
+    behaviour:
+      - CatalogService returns active Catalog Items only, sorted by name, with price as a number.
+      - It rejects with a readable error when Supabase returns one.
+      - The card shows a Catalog Item's name, description and price in rand, and a button labelled by the page that uses it (default "Add").
+      - The card emits the item when its button is clicked.
+    notes: The card is being redesigned on branch more_cowbell-redesign. The behaviour above is the current code.
+    tests:
+      - src/app/core/catalog.service.spec.ts
+      - src/app/shared/catalog-item-card/catalog-item-card.component.spec.ts
+    screenshots: []
+    tickets: [35]
+    status: in-progress
+
+  - id: site-nav
+    name: Storefront navigation
+    routes: []
+    roles: [public]
+    owns:
+      - src/app/shared/site-nav/**
+    tables:
+      read: []
+      written: []
+    behaviour:
+      - Shown on every public page and hidden under /admin (the app shell decides).
+      - Links the brand name, Home, Products, "Ask a question" and "Request a Booking"; there is no staff sign-in link.
+      - Marks the current page with aria-current; Home counts as current only on the exact root path.
+      - Below the mobile breakpoint the links collapse behind a menu button; the menu closes on navigation and on Escape, and Escape returns focus to the button.
+      - The "Request a Booking" link stays outside the collapsible list so it is always visible.
+    notes: Being redesigned on branch more_cowbell-redesign. The behaviour above is the current code.
+    tests:
+      - src/app/shared/site-nav/site-nav.component.spec.ts
+    screenshots:
+      - docs/screenshots/navbar/after-landing-desktop.png
+      - docs/screenshots/navbar/after-landing-mobile-open.png
+    tickets: []
+    status: in-progress
+
+  - id: whatsapp-button
+    name: WhatsApp button and number
+    routes: []
+    roles: [public, admin]
+    owns:
+      - src/app/shared/whatsapp-button/**
+      - src/app/core/whatsapp-number.ts
+      - src/app/core/whatsapp-number.spec.ts
+      - src/app/core/whatsapp-number.service.ts
+    tables:
+      read: [settings]
+      written: [settings]
+    behaviour:
+      - Shown on every public page, hidden under /admin (the app shell decides).
+      - Opens a wa.me chat with the WhatsApp number Setting, pre-filled with a generic opener; there is no Business API.
+      - Hidden while the number loads, when no number is set, when the setting is inactive, and when the read fails; it never delays rendering.
+      - The number is read once per session.
+      - The service also saves the number for admin-settings; it normalises South African and international formats to digits and clears the number by deactivating the setting.
+    notes: The button is being redesigned on branch more_cowbell-redesign. The behaviour above is the current code.
+    tests:
+      - src/app/shared/whatsapp-button/whatsapp-button.component.spec.ts
+      - src/app/core/whatsapp-number.spec.ts
+    screenshots:
+      - docs/screenshots/t32/after-storefront-set.png
+      - docs/screenshots/t32/after-storefront-unset.png
+    tickets: [32]
+    status: in-progress
+
+  - id: auth-sign-in
+    name: Staff sign-in and Role guards
+    routes: ['/admin/sign-in', '/admin/no-access']
+    roles: [public]
+    owns:
+      - src/app/admin/sign-in/**
+      - src/app/admin/no-access/**
+      - src/app/core/auth.service.ts
+      - src/app/core/auth.service.spec.ts
+      - src/app/core/role.guard.ts
+      - src/app/core/role.guard.spec.ts
+      - src/app/core/staff-paths.ts
+      - src/app/core/staff-paths.spec.ts
+    tables:
+      read: [staff_roles]
+      written: []
+    behaviour:
+      - Sign-in takes an email and password through Supabase Auth and asks for both before contacting it.
+      - A wrong password and an unknown email give the same plain error; an unreachable Supabase says sign-in is unavailable.
+      - On success it returns to the admin URL the visitor asked for, ignoring any return URL that leaves the admin area.
+      - AuthService holds the signed-in Staff Account's Roles, read from its own staff_roles rows, and follows sign-in or sign-out in other tabs.
+      - roleGuard sends a signed-out visitor to sign-in and a signed-in user with no staff Role to no-access; this is UX only, row-level security is the boundary.
+      - The no-access page tells the user they have no access and offers sign-out.
+    tests:
+      - src/app/admin/sign-in/sign-in.component.spec.ts
+      - src/app/admin/no-access/no-access.component.spec.ts
+      - src/app/core/auth.service.spec.ts
+      - src/app/core/role.guard.spec.ts
+      - src/app/core/staff-paths.spec.ts
+    screenshots:
+      - docs/screenshots/staff-signin/sign-in.png
+      - docs/screenshots/staff-signin/no-access.png
+    tickets: [31]
+    status: live
+
+  - id: supabase-client
+    name: Supabase client and build environment
+    routes: []
+    roles: [public]
+    owns:
+      - src/app/core/supabase.service.ts
+      - scripts/supabase-env.ts
+      - scripts/supabase-env.test.ts
+      - scripts/write-env.ts
+    tables:
+      read: []
+      written: []
+    behaviour:
+      - SupabaseService builds one browser client from the anon key and URL in the generated environment files.
+      - With either value empty it warns and every use of the client throws a clear "not configured" error.
+      - scripts/write-env.ts writes the environment files from SUPABASE_URL and SUPABASE_ANON_KEY before start, build, test and typecheck.
+      - The build guard in scripts/supabase-env.ts rejects values that must never ship to the browser.
+    tests:
+      - scripts/supabase-env.test.ts
+    screenshots: []
+    tickets: []
+    status: live
+
+  - id: test-fake
+    name: Supabase test fake
+    routes: []
+    roles: []
+    owns:
+      - src/app/core/testing/**
+    tables:
+      read: [bookings, inquiries, delivery_zones, quotes, events_log, staff_accounts, settings, catalog_items, units, staff_roles]
+      written: [bookings, inquiries, delivery_zones, quotes, events_log, staff_accounts, settings, catalog_items, units]
+    behaviour:
+      - The single in-memory Supabase stand-in for Angular specs; specs never mock the client or services by hand.
+      - Covers Auth (session, password sign-in, sign-out, auth events) and one query builder over its listed tables plus staff_roles.
+      - Answers each request after a short delay and applies the row-level security of tests/rls/matrix.test.ts for the signed-in Staff Account's Roles.
+      - Follows supabase-js response shapes, and fails wrong credentials the way Supabase Auth does.
+      - A feature that needs a new table adds it to this store and access model; there is never a second fake.
+    tests: []
+    screenshots: []
+    tickets: []
+    status: live
+
+  - id: admin-shell
+    name: Admin shell, sections list and routing
+    routes: []
+    roles: [admin, content_writer, accounting]
+    owns:
+      - src/app/admin/admin.routes.ts
+      - src/app/admin/admin.routes.spec.ts
+      - src/app/admin/admin-sections.ts
+      - src/app/admin/section-role.guard.ts
+      - src/app/admin/section-role.guard.spec.ts
+      - src/app/admin/admin-shell/**
+      - src/app/admin/admin-shared.css
+      - src/app/admin/staff-page.css
+    tables:
+      read: []
+      written: []
+    behaviour:
+      - /admin is lazy-loaded as its own chunk; sign-in and no-access sit outside the shell, everything else inside it behind roleGuard.
+      - admin-sections.ts is the one list of section paths, nav labels and allowed Roles; both the nav and each section's route guard read it.
+      - The nav shows only the sections the signed-in Roles allow; others are omitted from the page, not disabled.
+      - An out-of-role section URL redirects to the admin Home.
+      - Sign-out, or the session ending in another tab, returns to the sign-in page.
+      - Adding a section means a path in admin-sections.ts and a component entry in admin.routes.ts, then a feature entry here for its route.
+    tests:
+      - src/app/admin/admin.routes.spec.ts
+      - src/app/admin/section-role.guard.spec.ts
+      - src/app/admin/admin-shell/admin-shell.component.spec.ts
+    screenshots:
+      - docs/screenshots/t45/shell-admin-after.png
+      - docs/screenshots/t45/shell-accounting.png
+    tickets: []
+    status: live
+
+  - id: admin-home
+    name: Admin home
+    routes: ['/admin']
+    roles: [admin, content_writer, accounting]
+    owns:
+      - src/app/admin/home/**
+    tables:
+      read: [bookings, inquiries, quotes]
+      written: []
+    behaviour:
+      - Shows one panel per Role the Staff Account holds, always in the order Admin, Accounting, Content Writer; no Role shows no panels.
+      - The Admin panel counts real Bookings in the next 7 days, lists the next upcoming Bookings, and counts active Inquiries.
+      - The Accounting panel shows open Quote count and total from real Quotes (read only for Accounting); unpaid Invoice figures still come from sample data.
+      - The Content Writer panel shows pending Reviews from sample data.
+      - Each panel links through to its sections; a failed load says so and reloads on retry.
+    tests:
+      - src/app/admin/home/admin-home.component.spec.ts
+      - src/app/admin/home/home-kpis.spec.ts
+      - src/app/admin/home/home-panels.spec.ts
+    screenshots:
+      - docs/screenshots/t40/after-home.png
+      - docs/screenshots/t33/home-admin-after.png
+    tickets: [33, 40]
+    status: live
+
+  - id: admin-bookings
+    name: Bookings section
+    routes: ['/admin/bookings']
+    roles: [admin, accounting]
+    owns:
+      - src/app/admin/bookings/**
+    tables:
+      read: [bookings, delivery_zones]
+      written: [bookings]
+    behaviour:
+      - Lists active Bookings from the database, soonest event first, with Delivery Zone name.
+      - Admin changes a Booking's status from a fixed list, and deactivates or reactivates it; a failed save reports and keeps the saved status.
+      - Inactive Bookings are hidden unless asked for.
+      - Accounting reads active Bookings only, with no controls; row-level security stops any write.
+      - Shows loading, empty and error states, and loads again on "Try again".
+    tests:
+      - src/app/admin/bookings/bookings.component.spec.ts
+    screenshots:
+      - docs/screenshots/t33/bookings-admin-after.png
+      - docs/screenshots/t33/bookings-accounting-after.png
+    tickets: [33, 36, 37, 38]
+    status: live
+
+  - id: admin-inquiries
+    name: Inquiries section
+    routes: ['/admin/inquiries']
+    roles: [admin]
+    owns:
+      - src/app/admin/inquiries/**
+    tables:
+      read: [inquiries]
+      written: [inquiries]
+    behaviour:
+      - Lists active Inquiries from the database, newest first.
+      - Admin deactivates an Inquiry, which leaves the normal view, and reactivates it from the inactive view.
+      - A deactivation that fails to save is reported and the Inquiry stays listed.
+      - Shows loading, empty and error states, and loads again on "Try again".
+      - There is no Inquiry status yet.
+    tests:
+      - src/app/admin/inquiries/inquiries.component.spec.ts
+    screenshots:
+      - docs/screenshots/t33/inquiries-admin-after.png
+    tickets: [33, 38, 51]
+    status: live
+
+  - id: admin-inventory
+    name: Inventory section
+    routes: ['/admin/inventory']
+    roles: [admin]
+    owns:
+      - src/app/admin/inventory/**
+    tables:
+      read: [catalog_items, units]
+      written: [catalog_items, units]
+    behaviour:
+      - Lists active Catalog Items by name with their active Unit counts, read from the database.
+      - Adds and edits a Catalog Item; a name, a kind and a price of 0 or more are required.
+      - Deactivates a Catalog Item, hiding it, and reactivates it from "Show inactive".
+      - Shows each item's Units.
+      - Reports why a save or deactivation failed and keeps the item listed; a withdrawn Admin Role mid-session is reported, not saved.
+    tests:
+      - src/app/admin/inventory/inventory.component.spec.ts
+    screenshots:
+      - docs/screenshots/t34/after-list.png
+      - docs/screenshots/t34/after-form.png
+      - docs/screenshots/t34/after-units.png
+    tickets: [34, 36]
+    status: live
+
+  - id: admin-staff
+    name: Staff section
+    routes: ['/admin/staff']
+    roles: [admin]
+    owns:
+      - src/app/admin/staff/**
+    tables:
+      read: []
+      written: []
+    behaviour:
+      - Lists three hard-coded sample Staff Accounts with their Roles.
+      - Reads and writes no database table; there is no create, edit or deactivate.
+    tests:
+      - src/app/admin/staff/staff.component.spec.ts
+    screenshots: []
+    tickets: [31]
+    status: planned
+
+  - id: admin-settings
+    name: Settings section
+    routes: ['/admin/settings']
+    roles: [admin]
+    owns:
+      - src/app/admin/settings/**
+    tables:
+      read: [settings]
+      written: [settings]
+    behaviour:
+      - Shows one Setting, the WhatsApp number, with its current value.
+      - Admin saves a South African or international number, stored as digits for wa.me; the storefront button uses it.
+      - A number that is not a valid phone number is refused and nothing is stored.
+      - An empty save clears the number by deactivating the setting, which hides the storefront button.
+      - Anyone else who reaches the form sees it read-only; a failed save says so.
+    tests:
+      - src/app/admin/settings/settings.component.spec.ts
+    screenshots:
+      - docs/screenshots/t32/after-settings-admin-set.png
+    tickets: [32]
+    status: live
+
+  - id: admin-events-log
+    name: Events Log section
+    routes: ['/admin/events-log']
+    roles: [admin]
+    owns:
+      - src/app/admin/activity/**
+    tables:
+      read: [events_log, staff_accounts]
+      written: []
+    behaviour:
+      - Lists events newest first with actor, action, table, row and Johannesburg time.
+      - A change made with no signed-in user shows as made by a public visitor.
+      - Expanding an event shows the old and new value of each changed column.
+      - Shows 25 events at a time and loads older ones on request.
+      - Filters by person, table and a date range of whole Johannesburg days; filters stay when loading older events.
+      - Read only; the Events Log cannot be altered.
+    tests:
+      - src/app/admin/activity/events-log.component.spec.ts
+    screenshots:
+      - docs/screenshots/t45/events-list.png
+      - docs/screenshots/t45/events-filtered.png
+      - docs/screenshots/t45/events-expanded.png
+    tickets: [45]
+    status: live
+
+  - id: admin-content
+    name: Content section
+    routes: ['/admin/content']
+    roles: [admin, content_writer]
+    owns:
+      - src/app/admin/content/**
+    tables:
+      read: []
+      written: []
+    behaviour:
+      - Lists three hard-coded sample Content blocks with section key and last-edited date.
+      - Reads and writes no database table; the landing page does not use it yet.
+    tests:
+      - src/app/admin/content/content.component.spec.ts
+    screenshots: []
+    tickets: [39]
+    status: planned
+
+  - id: admin-reviews
+    name: Reviews section
+    routes: ['/admin/reviews']
+    roles: [admin, content_writer]
+    owns:
+      - src/app/admin/reviews/**
+    tables:
+      read: []
+      written: []
+    behaviour:
+      - Lists sample Reviews held in the component.
+      - Approve and Reject change a pending sample Review on screen only; nothing is saved.
+      - The sample list is shared with the admin home pending-Reviews panel and is not altered by approving here.
+    tests:
+      - src/app/admin/reviews/reviews.component.spec.ts
+    screenshots: []
+    tickets: [42]
+    status: planned
+
+  - id: admin-quotes
+    name: Quotes section
+    routes: ['/admin/quotes']
+    roles: [admin, accounting]
+    owns:
+      - src/app/admin/quotes/**
+    tables:
+      read: [quotes, bookings]
+      written: [quotes]
+    behaviour:
+      - Lists Quotes stored in the database, with loading, empty and error states.
+      - Creates and edits a Quote that stands alone or is linked to an active Booking (only active Bookings are offered).
+      - Requires a customer name, an amount above zero with at most two decimals, and a status; shows what is wrong and saves nothing.
+      - Deactivates a Quote, hiding it, and reactivates it from "Show inactive quotes".
+      - Keeps the form open and reports a failed save.
+    tests:
+      - src/app/admin/quotes/quotes.component.spec.ts
+      - src/app/admin/quotes/quote-form.spec.ts
+    screenshots:
+      - docs/screenshots/t40/after-list.png
+      - docs/screenshots/t40/after-form.png
+    tickets: [40]
+    status: live
+
+  - id: admin-invoices
+    name: Invoices section
+    routes: ['/admin/invoices']
+    roles: [admin, accounting]
+    owns:
+      - src/app/admin/invoices/**
+    tables:
+      read: []
+      written: []
+    behaviour:
+      - Lists sample Invoices (customer, amount, status) from a hard-coded module.
+      - Reads and writes no database table; Receipts are not shown.
+      - The same sample data feeds the unpaid-Invoice figures on the admin home.
+    tests:
+      - src/app/admin/invoices/invoices.component.spec.ts
+    screenshots: []
+    tickets: [41]
+    status: planned
+
+  - id: database-rls
+    name: Database schema, migrations and row-level security
+    routes: []
+    roles: []
+    owns:
+      - db/**
+      - drizzle/**
+      - tests/rls/**
+    tables:
+      read: [bookings, booking_items, catalog_items, units, content, delivery_zones, events_log, inquiries, quotes, invoices, receipts, reviews, settings, roles, staff_accounts, staff_roles]
+      written: [bookings, booking_items, catalog_items, units, content, delivery_zones, events_log, inquiries, quotes, invoices, receipts, reviews, settings, roles, staff_accounts, staff_roles]
+    behaviour:
+      - db/schema/ is the source of truth; drizzle/ holds the generated migrations, and CI fails when they drift.
+      - Every table has explicit grants and row-level security policies; none are granted to anon or authenticated by default.
+      - Every table except events_log has audit columns, is_active, and audit and events-log triggers.
+      - Public visitors may only insert Bookings (starting pending) and Inquiries; staff access follows Role.
+      - Roles are a table with names and descriptions; deactivating one revokes it from every Staff Account holding it, and Admin cannot be deactivated.
+      - tests/rls runs against a throwaway postgres:17 and asserts the access matrix that core/testing/fake-supabase.ts mirrors.
+      - db/seed/ holds the Delivery Zone and Catalog Item seed scripts.
+    tests:
+      - tests/rls/matrix.test.ts
+      - tests/rls/audit.test.ts
+      - tests/rls/roles.test.ts
+      - tests/rls/rules.test.ts
+    screenshots: []
+    tickets: [44, 51]
+    status: live
+
+  - id: scripts-ci
+    name: Scripts and CI tooling
+    routes: []
+    roles: []
+    owns:
+      - scripts/**
+      - '!scripts/supabase-env*'
+      - '!scripts/write-env.ts'
+    tables:
+      read: []
+      written: []
+    behaviour:
+      - scripts/check-commit-messages.sh fails a range of commits that carries attribution trailers or generated-by markers.
+      - scripts/contrast.ts checks storefront colour tokens against WCAG AA contrast.
+      - scripts/feature-map.ts checks docs/feature-map.yaml against the route config, tracked files and the table in docs/feature-map.md.
+      - scripts/claims.ts checks a worker's claim for overlap with other claims and a branch diff against its claim.
+      - bun run test:scripts runs every test under scripts/, and CI runs it.
+    tests:
+      - scripts/contrast.test.ts
+      - scripts/feature-map.test.ts
+      - scripts/claims.test.ts
+    screenshots: []
+    tickets: []
+    status: live

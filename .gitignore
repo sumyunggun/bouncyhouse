@@ -54,3 +54,6 @@ Thumbs.db
 
 # jscpd report
 /.jscpd-report
+
+# Work claims written by the conductor: planning state, not committed.
+/.orchestra/
