@@ -41,7 +41,7 @@
   border: none;
   border-radius: var(--radius-pill);
   padding: var(--space-8) var(--space-24);
-  background: var(--brand-pink);
+  background: var(--brand-pink-deep);
   color: var(--surface-200);
   font-family: var(--font-body);
   font-size: var(--type-label-size);
@@ -50,5 +50,5 @@
 }
 
 .cta:hover {
-  background: var(--brand-pink-deep);
+  background: var(--brand-purple);
 }

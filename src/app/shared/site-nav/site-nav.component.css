@@ -7,12 +7,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-12) var(--space-24);
+  gap: var(--space-12) var(--space-8);
   padding: var(--space-12) var(--space-32);
 }
 
 .brand {
+  margin-right: auto;
   font-family: var(--font-display);
   font-size: var(--type-display-md-size);
   line-height: var(--type-display-md-line);
@@ -32,6 +32,7 @@
 
 /* Every clickable action is a pill (docs/spec.md §6), nav links included. */
 .links a,
+.cta-primary,
 .menu-toggle {
   display: inline-flex;
   align-items: center;
@@ -55,20 +56,21 @@
   color: var(--brand-purple);
 }
 
-.links a.cta-primary {
+.cta-primary {
+  justify-content: center;
   padding: 0 var(--space-24);
-  background: var(--brand-pink);
-  color: var(--surface-200);
-}
-
-.links a.cta-primary:hover,
-.links a.cta-primary.active {
   background: var(--brand-pink-deep);
   color: var(--surface-200);
 }
 
+.cta-primary:hover,
+.cta-primary.active {
+  background: var(--brand-purple);
+}
+
 .links a:focus-visible,
 .brand:focus-visible,
+.cta-primary:focus-visible,
 .menu-toggle:focus-visible {
   outline: 2px solid var(--brand-purple);
   outline-offset: 2px;
@@ -82,18 +84,36 @@
   cursor: pointer;
 }
 
+/* Mobile: brand on the first row; Menu and Request a Booking share the
+   second; the opened link list spans the full width below them. */
 @media (max-width: 720px) {
   .site-nav {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-12);
     padding: var(--space-12) var(--space-16);
+  }
+
+  .brand {
+    grid-column: 1 / -1;
+    justify-self: start;
   }
 
   .menu-toggle {
     display: inline-flex;
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  .cta-primary {
+    grid-row: 2;
+    grid-column: 2;
   }
 
   .links {
     display: none;
-    flex-basis: 100%;
+    grid-row: 3;
+    grid-column: 1 / -1;
     flex-direction: column;
     align-items: stretch;
     padding-bottom: var(--space-8);
@@ -106,10 +126,5 @@
   .links a {
     display: flex;
     width: 100%;
-  }
-
-  .links a.cta-primary {
-    justify-content: center;
-    margin-top: var(--space-8);
   }
 }

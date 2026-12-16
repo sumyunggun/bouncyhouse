@@ -9,8 +9,12 @@
   --surface-pink-tint: #fbe7ee;
   --ink: #3a2e28;
   --ink-muted: #8c8178;
+  /* --brand-pink is for fills and large display text only: white on it is
+     3.25:1. --brand-pink-deep is the brand pink at 45% lightness (same hue
+     and saturation) and carries every pink button fill and pink text; the
+     pairs it must meet are checked by scripts/contrast.test.ts. */
   --brand-pink: #df678c;
-  --brand-pink-deep: #c14d72;
+  --brand-pink-deep: #be2856;
   --brand-purple: #3d155f;
   --border: #ece4dd;
 
