@@ -20,3 +20,18 @@ When two pieces of work touch disjoint files, run them in parallel, then land th
 3. Re-run `bun run typecheck`, the full test suite, and `bun run build` on the combined branch. Green on each branch alone does not prove green together.
 4. Push `more_cowbell` and open (or update) a single PR into `master`. Do not open a separate PR for the side branch; delete it once merged.
 5. The human merges the PR into `master`.
+
+## How we work
+
+- **Tickets drive the work.** Build work lives in GitHub issues labelled `ready-for-agent`, with acceptance criteria and native blocking links. Start each task from a ticket whose blockers are all closed, and close it from the PR (`Closes #N`). `docs/spec.md` states what the system is; update it in the same PR when a ticket changes a decision recorded there. Wayfinder issues (`wayfinder:*`) are decisions, not build work.
+- **Checks before pushing**: `bun run lint`, `bun run typecheck`, `bun run test -- --watch=false --browsers=ChromeHeadless`, `bun run test:scripts`, `bun run test:rls` (needs `RLS_DATABASE_URL` pointing at a throwaway `postgres:17` container), `bun run build`, and no drift from `bunx drizzle-kit generate`. CI runs the same.
+- **History is never rewritten.** No amend, rebase, `reset --hard` or force-push; fix mistakes with a new commit. Commit messages carry no attribution trailers or tool mentions.
+- **Commit identity**: commit as `sumyunggun <126447063+sumyunggun@users.noreply.github.com>` (pass `-c user.name=... -c user.email=...` if the machine's git config differs).
+
+## Database
+
+- The live Supabase project's connection string is in `.env` (gitignored) in the main checkout as `SUPABASE_DB_URL`, using the session pooler on port 5432 (the 6543 transaction pooler breaks prepared statements). Never print it, and never put it in Netlify: Netlify only gets `SUPABASE_URL` and `SUPABASE_ANON_KEY`, which the build guard checks.
+- Apply migrations with `bun run db:migrate` only after the migration set includes row-level security and grants for every table it creates. A table must never be reachable through the public API without its policies.
+- This project does **not** grant table privileges to `anon`/`authenticated` by default. Every new table needs explicit grants in its migration, and the RLS test bootstrap mirrors these defaults so a missing grant fails the tests.
+- Never edit an applied migration; add a new one.
+- Every table except `events_log` must have the audit columns, `is_active`, and the audit and events-log triggers; a test enforces it.
