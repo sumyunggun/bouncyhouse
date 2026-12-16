@@ -1,5 +1,5 @@
 // Quote — db/schema/money.ts. status is plain text per that schema's note
-// (spec §2 doesn't enumerate Quote states). Shared by the Quotes section
+// (Quote states are not decided). Shared by the Quotes section
 // and the admin home KPIs.
 export interface QuoteRow {
   customerName: string;

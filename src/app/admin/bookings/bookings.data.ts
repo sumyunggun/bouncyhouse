@@ -1,5 +1,5 @@
 // Booking — GLOSSARY.md "Booking". Placeholder rows only (Phase 2b is UI
-// shape + role-gating, not a real Supabase query — see docs/spec.md §2).
+// shape + role-gating, not a real Supabase query).
 // Shared by the Bookings section and the admin home summary.
 export interface BookingRow {
   customerName: string;
