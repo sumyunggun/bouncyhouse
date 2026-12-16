@@ -25,11 +25,12 @@
   --brand-purple: #3d155f;
   --border: #ece4dd;
 
-  /* Fonts: a condensed grotesk for headlines (Archivo at 62% width), an
-     italic serif for one or two contrast words per headline, Work Sans for
-     body copy. */
-  --font-display: 'Archivo', 'Arial Narrow', sans-serif;
-  --font-display-stretch: 62%;
+  /* Fonts: Bricolage Grotesque at its condensed width for headlines (its
+     optical-size axis follows the font size, so the ink traps show at
+     display sizes), an italic serif for one or two contrast words per
+     headline, Work Sans for body copy. */
+  --font-display: 'Bricolage Grotesque', 'Arial Narrow', sans-serif;
+  --font-display-stretch: 75%;
   --font-serif: 'DM Serif Display', Georgia, serif;
   --font-body: 'Work Sans', sans-serif;
 
@@ -96,7 +97,7 @@
    Booking); see site-nav.component.css. */
 @media (max-width: 720px) {
   :root {
-    --nav-height: 116px;
+    --nav-height: 117px;
   }
 }
 
@@ -151,7 +152,7 @@ h3 {
   margin: 0 0 var(--space-32);
   font-family: var(--font-display);
   font-stretch: var(--font-display-stretch);
-  font-weight: 700;
+  font-weight: 800;
   font-size: clamp(44px, 6.4vw, 84px);
   line-height: 0.95;
   letter-spacing: -0.01em;
@@ -213,7 +214,10 @@ h3 {
   color: var(--surface-200);
 }
 
-.pill-icon {
+/* The arrow badge is generated content with empty alt text, so labels
+   read and test as plain text. */
+.pill-primary::after {
+  content: '→' / '';
   display: inline-flex;
   align-items: center;
   justify-content: center;
