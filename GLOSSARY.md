@@ -89,7 +89,7 @@ _Avoid_: Payment Confirmation.
 ### Record keeping
 
 **Deactivate**:
-To retire a record so it stops counting and disappears from the public and from every **Role** but **Admin**, while keeping it; **Admin** can reactivate it. A record that has been deactivated is **Inactive**. Deactivating a **Role** held by a **Staff Account**, or the **Staff Account** itself, withdraws the access it gave.
+To retire a record so it stops counting and disappears from the public and from every **Role** except **Admin** and the **Role** that manages its table, while keeping it; those **Roles** can reactivate it. A record that has been deactivated is **Inactive**. Deactivating a **Role** held by a **Staff Account**, or the **Staff Account** itself, withdraws the access it gave.
 _Avoid_: Delete, Remove, Archive, Soft delete.
 
 **Inactive**:

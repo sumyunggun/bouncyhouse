@@ -6,11 +6,17 @@ import { ACTORS, ID, as, asSuperuser, createTestDb, errorOf, type Actor, type Te
 //   select  all = every row, filtered = some rows, none = 0 rows
 //   insert  allowed = succeeds, denied = raises an RLS violation
 //   update  allowed = 1 row affected, denied = 0 rows affected
+//   manage  the actors who see inactive rows and may deactivate and
+//     reactivate them: Admin everywhere, and the Role that manages the
+//     table (Content Writer on content, Accounting on quotes, invoices,
+//     receipts)
 //   deactivate  allowed = 1 row set inactive; denied = 0 rows affected, or
 //     an RLS violation for a Role that may update active rows but not
 //     make them inactive
+//   reactivate  the row is deactivated first; allowed = 1 row set active,
+//     denied = 0 rows affected (the actor cannot see the inactive row)
 //   inactive rows  every row deactivated first (but Admin's own staff
-//     rows): Admin still sees all of them, everyone else sees none
+//     rows): managers still see all of them, everyone else sees none
 //   delete  no API role holds DELETE: rows are deactivated instead
 //   denied by grant = the role lacks the table privilege, so the
 //   statement raises "permission denied" before RLS runs
@@ -24,8 +30,11 @@ interface TableRules {
   doInsert: (tx: Tx) => Promise<unknown>;
   doUpdate: (tx: Tx) => Promise<{ count: number }>;
   doDelete: (tx: Tx) => Promise<{ count: number }>;
-  // Absent for events_log, the one table without is_active.
-  doDeactivate?: (tx: Tx) => Promise<{ count: number }>;
+  // Defaults to Admin alone.
+  manage?: Actor[];
+  // Sets is_active on one row. Absent for events_log, the one table
+  // without is_active.
+  setActive?: (tx: Tx, isActive: boolean) => Promise<{ count: number }>;
   // Deactivates every row, run as the superuser. Defaults to the whole
   // table; the staff tables keep Admin's own rows, without which Admin
   // would hold no Role.
@@ -54,7 +63,7 @@ const RULES: Record<string, TableRules> = {
     doInsert: (tx) => tx`insert into catalog_items (name, price, kind) values ('Tent', 1, 'equipment')`,
     doUpdate: (tx) => tx`update catalog_items set name = name where id = ${ID.catalogItemLeaf}`,
     doDelete: (tx) => tx`delete from catalog_items where id = ${ID.catalogItemLeaf}`,
-    doDeactivate: (tx) => tx`update catalog_items set is_active = false where id = ${ID.catalogItemLeaf}`,
+    setActive: (tx, isActive) => tx`update catalog_items set is_active = ${isActive} where id = ${ID.catalogItemLeaf}`,
   },
   units: {
     select: everyone('all'),
@@ -63,7 +72,7 @@ const RULES: Record<string, TableRules> = {
     doInsert: (tx) => tx`insert into units (catalog_item_id, label) values (${ID.catalogItem}, 'Castle 3')`,
     doUpdate: (tx) => tx`update units set label = label where id = ${ID.unitLeaf}`,
     doDelete: (tx) => tx`delete from units where id = ${ID.unitLeaf}`,
-    doDeactivate: (tx) => tx`update units set is_active = false where id = ${ID.unitLeaf}`,
+    setActive: (tx, isActive) => tx`update units set is_active = ${isActive} where id = ${ID.unitLeaf}`,
   },
   delivery_zones: {
     select: everyone('all'),
@@ -72,16 +81,17 @@ const RULES: Record<string, TableRules> = {
     doInsert: (tx) => tx`insert into delivery_zones (name) values ('Far')`,
     doUpdate: (tx) => tx`update delivery_zones set name = name where id = ${ID.zoneLeaf}`,
     doDelete: (tx) => tx`delete from delivery_zones where id = ${ID.zoneLeaf}`,
-    doDeactivate: (tx) => tx`update delivery_zones set is_active = false where id = ${ID.zoneLeaf}`,
+    setActive: (tx, isActive) => tx`update delivery_zones set is_active = ${isActive} where id = ${ID.zoneLeaf}`,
   },
   content: {
+    manage: CONTENT_STAFF,
     select: everyone('all'),
     insert: CONTENT_STAFF,
     update: CONTENT_STAFF,
     doInsert: (tx) => tx`insert into content (section_key, value) values ('faq', 'text')`,
     doUpdate: (tx) => tx`update content set value = value where id = ${ID.content}`,
     doDelete: (tx) => tx`delete from content where id = ${ID.content}`,
-    doDeactivate: (tx) => tx`update content set is_active = false where id = ${ID.content}`,
+    setActive: (tx, isActive) => tx`update content set is_active = ${isActive} where id = ${ID.content}`,
   },
   settings: {
     select: { ...everyone('filtered'), admin: 'all' },
@@ -90,7 +100,7 @@ const RULES: Record<string, TableRules> = {
     doInsert: (tx) => tx`insert into settings (key, value) values ('new_key', 'v')`,
     doUpdate: (tx) => tx`update settings set value = value where id = ${ID.settingWhatsapp}`,
     doDelete: (tx) => tx`delete from settings where id = ${ID.settingWhatsapp}`,
-    doDeactivate: (tx) => tx`update settings set is_active = false where id = ${ID.settingWhatsapp}`,
+    setActive: (tx, isActive) => tx`update settings set is_active = ${isActive} where id = ${ID.settingWhatsapp}`,
   },
   reviews: {
     select: { ...everyone('filtered'), admin: 'all', writer: 'all', multi: 'all' },
@@ -99,7 +109,7 @@ const RULES: Record<string, TableRules> = {
     doInsert: (tx) => tx`insert into reviews (booking_id, text) values (${ID.booking}, 'Nice')`,
     doUpdate: (tx) => tx`update reviews set status = 'approved' where id = ${ID.reviewPending}`,
     doDelete: (tx) => tx`delete from reviews where id = ${ID.reviewRejected}`,
-    doDeactivate: (tx) => tx`update reviews set is_active = false where id = ${ID.reviewRejected}`,
+    setActive: (tx, isActive) => tx`update reviews set is_active = ${isActive} where id = ${ID.reviewRejected}`,
   },
   bookings: {
     select: { ...everyone('none'), admin: 'all', accounting: 'all', multi: 'all' },
@@ -109,7 +119,7 @@ const RULES: Record<string, TableRules> = {
       tx`insert into bookings (customer_name, customer_contact, event_date) values ('New', '+27000', '2027-05-05')`,
     doUpdate: (tx) => tx`update bookings set status = status where id = ${ID.bookingLeaf}`,
     doDelete: (tx) => tx`delete from bookings where id = ${ID.bookingLeaf}`,
-    doDeactivate: (tx) => tx`update bookings set is_active = false where id = ${ID.bookingLeaf}`,
+    setActive: (tx, isActive) => tx`update bookings set is_active = ${isActive} where id = ${ID.bookingLeaf}`,
   },
   booking_items: {
     select: { ...everyone('none'), admin: 'all', accounting: 'all', multi: 'all' },
@@ -118,7 +128,7 @@ const RULES: Record<string, TableRules> = {
     doInsert: (tx) => tx`insert into booking_items (booking_id, unit_id) values (${ID.booking}, ${ID.unitLeaf})`,
     doUpdate: (tx) => tx`update booking_items set unit_id = unit_id where id = ${ID.bookingItem}`,
     doDelete: (tx) => tx`delete from booking_items where id = ${ID.bookingItem}`,
-    doDeactivate: (tx) => tx`update booking_items set is_active = false where id = ${ID.bookingItem}`,
+    setActive: (tx, isActive) => tx`update booking_items set is_active = ${isActive} where id = ${ID.bookingItem}`,
   },
   inquiries: {
     select: { ...everyone('none'), admin: 'all' },
@@ -128,34 +138,37 @@ const RULES: Record<string, TableRules> = {
       tx`insert into inquiries (customer_name, customer_contact, event_date) values ('New', '+27000', '2027-05-05')`,
     doUpdate: (tx) => tx`update inquiries set note = note where id = ${ID.inquiry}`,
     doDelete: (tx) => tx`delete from inquiries where id = ${ID.inquiry}`,
-    doDeactivate: (tx) => tx`update inquiries set is_active = false where id = ${ID.inquiry}`,
+    setActive: (tx, isActive) => tx`update inquiries set is_active = ${isActive} where id = ${ID.inquiry}`,
   },
   quotes: {
+    manage: MONEY_STAFF,
     select: { ...everyone('none'), admin: 'all', accounting: 'all', multi: 'all' },
     insert: MONEY_STAFF,
     update: MONEY_STAFF,
     doInsert: (tx) => tx`insert into quotes (customer_name, amount) values ('New', 100)`,
     doUpdate: (tx) => tx`update quotes set status = status where id = ${ID.quote}`,
     doDelete: (tx) => tx`delete from quotes where id = ${ID.quote}`,
-    doDeactivate: (tx) => tx`update quotes set is_active = false where id = ${ID.quote}`,
+    setActive: (tx, isActive) => tx`update quotes set is_active = ${isActive} where id = ${ID.quote}`,
   },
   invoices: {
+    manage: MONEY_STAFF,
     select: { ...everyone('none'), admin: 'all', accounting: 'all', multi: 'all' },
     insert: MONEY_STAFF,
     update: MONEY_STAFF,
     doInsert: (tx) => tx`insert into invoices (booking_id, amount, kind) values (${ID.booking}, 10, 'full')`,
     doUpdate: (tx) => tx`update invoices set status = 'paid' where id = ${ID.invoiceLeaf}`,
     doDelete: (tx) => tx`delete from invoices where id = ${ID.invoiceLeaf}`,
-    doDeactivate: (tx) => tx`update invoices set is_active = false where id = ${ID.invoiceLeaf}`,
+    setActive: (tx, isActive) => tx`update invoices set is_active = ${isActive} where id = ${ID.invoiceLeaf}`,
   },
   receipts: {
+    manage: MONEY_STAFF,
     select: { ...everyone('none'), admin: 'all', accounting: 'all', multi: 'all' },
     insert: MONEY_STAFF,
     update: MONEY_STAFF,
     doInsert: (tx) => tx`insert into receipts (invoice_id, paid_at, amount) values (${ID.invoice}, now(), 1)`,
     doUpdate: (tx) => tx`update receipts set amount = amount where id = ${ID.receipt}`,
     doDelete: (tx) => tx`delete from receipts where id = ${ID.receipt}`,
-    doDeactivate: (tx) => tx`update receipts set is_active = false where id = ${ID.receipt}`,
+    setActive: (tx, isActive) => tx`update receipts set is_active = ${isActive} where id = ${ID.receipt}`,
   },
   staff_accounts: {
     select: { anon: 'none', nonstaff: 'none', admin: 'all', writer: 'filtered', accounting: 'filtered', multi: 'filtered' },
@@ -164,7 +177,7 @@ const RULES: Record<string, TableRules> = {
     doInsert: (tx) => tx`insert into staff_accounts (id, email) values (gen_random_uuid(), 'new@example.test')`,
     doUpdate: (tx) => tx`update staff_accounts set email = email where id = ${ID.staffLeaf}`,
     doDelete: (tx) => tx`delete from staff_accounts where id = ${ID.staffLeaf}`,
-    doDeactivate: (tx) => tx`update staff_accounts set is_active = false where id = ${ID.staffLeaf}`,
+    setActive: (tx, isActive) => tx`update staff_accounts set is_active = ${isActive} where id = ${ID.staffLeaf}`,
     deactivateAll: (tx) => tx`update staff_accounts set is_active = false where id <> ${ID.admin}`,
   },
   staff_roles: {
@@ -175,7 +188,7 @@ const RULES: Record<string, TableRules> = {
     doUpdate: (tx) =>
       tx`update staff_roles set role = role where staff_account_id = ${ID.multi} and role = 'accounting'`,
     doDelete: (tx) => tx`delete from staff_roles where staff_account_id = ${ID.multi} and role = 'accounting'`,
-    doDeactivate: (tx) => tx`update staff_roles set is_active = false where staff_account_id = ${ID.multi} and role = 'accounting'`,
+    setActive: (tx, isActive) => tx`update staff_roles set is_active = ${isActive} where staff_account_id = ${ID.multi} and role = 'accounting'`,
     deactivateAll: (tx) => tx`update staff_roles set is_active = false where staff_account_id <> ${ID.admin}`,
   },
   events_log: {
@@ -302,33 +315,49 @@ for (const [table, rules] of Object.entries(RULES)) {
         expect(err.message).toContain(NO_GRANT);
       });
 
-      const deactivate = rules.doDeactivate;
-      if (deactivate) {
+      const setActive = rules.setActive;
+      if (setActive) {
+        const manages = (rules.manage ?? ADMIN).includes(actor);
+        const deactivate = (tx: Tx) => setActive(tx, false);
+        const reactivate = (tx: Tx) => setActive(tx, true);
         if (lacksGrant(actor, table, 'update')) {
           test(`${actor} deactivate: denied by grant`, async () => {
             const err = await errorOf(as(db.sql, actor, deactivate));
             expect(err.message).toContain(NO_GRANT);
           });
-        } else if (actor === 'admin') {
-          test(`${actor} deactivate: allowed`, async () => {
-            const result = await as(db.sql, actor, deactivate);
-            expect(result.count).toBe(1);
-          });
-        } else if (rules.update.includes(actor)) {
-          test(`${actor} deactivate: denied by policy`, async () => {
-            const err = await errorOf(as(db.sql, actor, deactivate));
-            expect(err.message).toContain(NO_POLICY);
+          test(`${actor} reactivate: denied by grant`, async () => {
+            const err = await errorOf(as(db.sql, actor, reactivate));
+            expect(err.message).toContain(NO_GRANT);
           });
         } else {
-          test(`${actor} deactivate: denied`, async () => {
-            const result = await as(db.sql, actor, deactivate);
-            expect(result.count).toBe(0);
+          if (manages) {
+            test(`${actor} deactivate: allowed`, async () => {
+              const result = await as(db.sql, actor, deactivate);
+              expect(result.count).toBe(1);
+            });
+          } else if (rules.update.includes(actor)) {
+            test(`${actor} deactivate: denied by policy`, async () => {
+              const err = await errorOf(as(db.sql, actor, deactivate));
+              expect(err.message).toContain(NO_POLICY);
+            });
+          } else {
+            test(`${actor} deactivate: denied`, async () => {
+              const result = await as(db.sql, actor, deactivate);
+              expect(result.count).toBe(0);
+            });
+          }
+          test(`${actor} reactivate: ${manages ? 'allowed' : 'denied'}`, async () => {
+            const result = await as(db.sql, actor, async (tx) => {
+              await asSuperuser(tx, () => deactivate(tx));
+              return reactivate(tx);
+            });
+            expect(result.count).toBe(manages ? 1 : 0);
           });
         }
 
         if (!lacksGrant(actor, table, 'select')) {
           const deactivateAll = rules.deactivateAll ?? ((tx: Tx) => tx`update ${tx(table)} set is_active = false`);
-          const expected = actor === 'admin' ? 'all' : 'none';
+          const expected = manages ? 'all' : 'none';
           test(`${actor} select with every row inactive: ${expected}`, async () => {
             const visible = await as(db.sql, actor, async (tx) => {
               await asSuperuser(tx, () => deactivateAll(tx));
