@@ -1,23 +1,156 @@
 <section class="admin-section">
   <h1>Inventory</h1>
-  <table class="admin-table">
-    <thead>
-      <tr>
-        <th>Catalog Item</th>
-        <th>Kind</th>
-        <th>Price (ZAR)</th>
-        <th>Units</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (item of catalogItems; track item.name) {
-        <tr>
-          <td>{{ item.name }}</td>
-          <td>{{ item.kind }}</td>
-          <td>R{{ item.price }}</td>
-          <td>{{ item.unitCount }}</td>
-        </tr>
+
+  <div class="inventory-toolbar">
+    <label class="inventory-toggle">
+      <input
+        type="checkbox"
+        class="show-inactive"
+        [checked]="showInactive()"
+        (change)="showInactive.set(!showInactive())"
+      />
+      Show inactive
+    </label>
+    <div class="admin-actions">
+      <button type="button" class="primary" (click)="openAddForm()">Add Catalog Item</button>
+    </div>
+  </div>
+
+  @if (formOpen()) {
+    <form class="admin-form inventory-form item-form" (ngSubmit)="saveItem()" novalidate>
+      <h2>{{ editingId() ? 'Edit Catalog Item' : 'New Catalog Item' }}</h2>
+      <label>
+        Name
+        <input name="name" type="text" [(ngModel)]="draft.name" />
+      </label>
+      @if (formErrors().name) {
+        <p class="field-error">{{ formErrors().name }}</p>
       }
-    </tbody>
-  </table>
+      <label>
+        Description
+        <textarea name="description" rows="3" [(ngModel)]="draft.description"></textarea>
+      </label>
+      <label>
+        Price (ZAR)
+        <input name="price" type="number" min="0" step="0.01" [(ngModel)]="draft.price" />
+      </label>
+      @if (formErrors().price) {
+        <p class="field-error">{{ formErrors().price }}</p>
+      }
+      <label>
+        Kind
+        <select name="kind" [(ngModel)]="draft.kind">
+          <option value="" disabled>Choose a kind</option>
+          @for (kind of kinds; track kind) {
+            <option [value]="kind">{{ kindLabels[kind] }}</option>
+          }
+        </select>
+      </label>
+      @if (formErrors().kind) {
+        <p class="field-error">{{ formErrors().kind }}</p>
+      }
+      @if (saveError()) {
+        <p class="inventory-error" role="alert">{{ saveError() }}</p>
+      }
+      <div class="inventory-form-actions">
+        <button type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save' }}</button>
+        <button type="button" class="secondary" (click)="closeForm()">Cancel</button>
+      </div>
+    </form>
+  }
+
+  @if (actionError()) {
+    <p class="inventory-error" role="alert">{{ actionError() }}</p>
+  }
+
+  @if (loading() && items().length === 0) {
+    <p class="inventory-status">Loading inventory…</p>
+  } @else if (loadError()) {
+    <div class="inventory-error">
+      <p role="alert">{{ loadError() }}</p>
+      <div class="admin-actions"><button type="button" (click)="load()">Retry</button></div>
+    </div>
+  } @else if (items().length === 0) {
+    <p class="inventory-status">No Catalog Items yet. Add the first one.</p>
+  } @else if (visibleItems().length === 0) {
+    <p class="inventory-status">
+      No active Catalog Items. Tick Show inactive to see {{ hiddenInactiveCount() }} inactive.
+    </p>
+  } @else {
+    <table class="admin-table inventory-items">
+      <thead>
+        <tr>
+          <th>Catalog Item</th>
+          <th>Kind</th>
+          <th>Price</th>
+          <th>Units</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of visibleItems(); track item.id) {
+          <tr>
+            <td>{{ item.name }}</td>
+            <td>{{ kindLabels[item.kind] }}</td>
+            <td>{{ item.price | currency: 'ZAR' : 'symbol-narrow' : '1.2-2' }}</td>
+            <td>{{ activeUnitCount(item) }}</td>
+            <td><span class="admin-status" [class.inactive]="!item.isActive">{{ item.isActive ? 'Active' : 'Inactive' }}</span></td>
+            <td class="admin-actions">
+              <button type="button" (click)="openEditForm(item)">Edit</button>
+              <button type="button" (click)="openUnits(item)">Units</button>
+              @if (item.isActive) {
+                <button type="button" class="secondary" (click)="setItemActive(item, false)">Deactivate</button>
+              } @else {
+                <button type="button" (click)="setItemActive(item, true)">Reactivate</button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+
+  @if (unitsItem(); as unitsItem) {
+    <section class="units-panel">
+      <h2>Units of {{ unitsItem.name }}</h2>
+      <form class="admin-form inventory-form unit-form" (ngSubmit)="addUnit()" novalidate>
+        <label>
+          Label
+          <input name="label" type="text" [(ngModel)]="unitLabel" />
+        </label>
+        @if (unitLabelError()) {
+          <p class="field-error">{{ unitLabelError() }}</p>
+        }
+        <div class="inventory-form-actions">
+          <button type="submit">Add Unit</button>
+        </div>
+      </form>
+      @if (visibleUnits().length === 0) {
+        <p class="inventory-status">No Units yet.</p>
+      } @else {
+        <table class="admin-table">
+          <thead>
+            <tr><th>Unit</th><th>Status</th><th>Actions</th></tr>
+          </thead>
+          <tbody>
+            @for (unit of visibleUnits(); track unit.id) {
+              <tr>
+                <td>{{ unit.label }}</td>
+                <td><span class="admin-status" [class.inactive]="!unit.isActive">{{ unit.isActive ? 'Active' : 'Inactive' }}</span></td>
+                <td class="admin-actions">
+                  @if (unit.isActive) {
+                    <button type="button" class="secondary" (click)="setUnitActive(unit, false)">Deactivate</button>
+                  } @else {
+                    <button type="button" (click)="setUnitActive(unit, true)">Reactivate</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+      <div class="admin-actions"><button type="button" class="secondary" (click)="closeUnits()">Close</button></div>
+    </section>
+  }
 </section>
