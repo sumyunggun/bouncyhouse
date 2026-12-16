@@ -18,6 +18,7 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { path: 'inquiries', label: 'Inquiries', roles: ['admin'] },
   { path: 'staff', label: 'Staff', roles: ['admin'] },
   { path: 'settings', label: 'Settings', roles: ['admin'] },
+  { path: 'events-log', label: 'Events Log', roles: ['admin'] },
   { path: 'content', label: 'Content', roles: ['admin', 'content_writer'] },
   { path: 'reviews', label: 'Reviews', roles: ['admin', 'content_writer'] },
   { path: 'quotes', label: 'Quotes', roles: ['admin', 'accounting'] },
