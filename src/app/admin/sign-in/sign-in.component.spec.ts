@@ -38,8 +38,12 @@ describe('SignInComponent', () => {
     passwordInput.value = password;
     passwordInput.dispatchEvent(new Event('input'));
     root.querySelector('form')?.dispatchEvent(new Event('submit'));
-    await harness.fixture.whenStable();
     harness.detectChanges();
+    for (let tick = 0; tick < 50 && root.querySelector('button[disabled]'); tick++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      harness.detectChanges();
+    }
+    await harness.fixture.whenStable();
   }
 
   function alertText(root: HTMLElement): string {

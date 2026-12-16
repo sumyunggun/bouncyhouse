@@ -1,14 +1,18 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
+import { ActivatedRouteSnapshot, CanActivateFn, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
 
-import { roleGuard } from './role.guard';
+import { noStaffAccessGuard, roleGuard } from './role.guard';
 import { FakeSupabase } from './testing/fake-supabase';
 
 describe('roleGuard', () => {
-  async function decide(supabase: FakeSupabase, url: string): Promise<string | true> {
+  async function decide(
+    supabase: FakeSupabase,
+    url: string,
+    guard: CanActivateFn = roleGuard,
+  ): Promise<string | true> {
     TestBed.configureTestingModule({ providers: [supabase.provider()] });
     const result = await TestBed.runInInjectionContext(() =>
-      roleGuard({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot),
+      guard({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot),
     );
     return result instanceof UrlTree ? TestBed.inject(Router).serializeUrl(result) : (result as true);
   }
@@ -25,5 +29,25 @@ describe('roleGuard', () => {
 
   it('lets a Staff Account with a Role in, once its session has loaded', async () => {
     expect(await decide(FakeSupabase.signedInWith(['accounting']), '/admin')).toBe(true);
+  });
+
+  describe('on the no-access page', () => {
+    it('shows it to a signed-in user with no staff Role', async () => {
+      expect(await decide(FakeSupabase.signedInWith([]), '/admin/no-access', noStaffAccessGuard)).toBe(
+        true,
+      );
+    });
+
+    it('sends a signed-out visitor to sign-in instead', async () => {
+      expect(await decide(new FakeSupabase(), '/admin/no-access', noStaffAccessGuard)).toBe(
+        '/admin/sign-in',
+      );
+    });
+
+    it('sends a Staff Account with a Role to the admin Home instead', async () => {
+      expect(
+        await decide(FakeSupabase.signedInWith(['admin']), '/admin/no-access', noStaffAccessGuard),
+      ).toBe('/admin');
+    });
   });
 });

@@ -29,6 +29,9 @@ describe('safeAdminReturnUrl', () => {
     '/admin/sign-in',
     '/admin/sign-in?returnUrl=%2Fadmin',
     '/admin/no-access',
+    '/admin/sign-in/',
+    '/admin/sign-in;x=1',
+    '/admin/no-access/',
   ];
   for (const input of rejected) {
     it(`falls back to the admin Home for ${JSON.stringify(input)}`, () => {

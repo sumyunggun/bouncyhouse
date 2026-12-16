@@ -16,11 +16,12 @@ export type SignInResult = 'ok' | 'invalid-credentials' | 'unavailable';
 type AuthState =
   | { status: 'loading' }
   | { status: 'signed-out' }
-  | { status: 'signed-in'; roles: readonly Role[] };
+  | { status: 'signed-in'; userId: string; roles: readonly Role[] };
 
 // The signed-in Staff Account and its Roles, read from Supabase Auth and
-// the `staff_roles` table (rows as RLS returns them: only the user's own).
-// This is the one place the current Roles live; guards, the admin nav and
+// the user's own rows of the `staff_roles` table (filtered by their user
+// id; RLS lets an Admin read other Staff Accounts' rows too). Roles are
+// taken exactly as returned. This is the one place the current Roles live; guards, the admin nav and
 // the admin home all read them from here.
 @Injectable({
   providedIn: 'root',
@@ -29,6 +30,7 @@ export class AuthService {
   private readonly supabase = inject(SupabaseService);
   private readonly state = signal<AuthState>({ status: 'loading' });
   private restored: Promise<void> | null = null;
+  private loadingRolesFor: string | null = null;
 
   readonly signedIn = computed(() => this.state().status === 'signed-in');
   readonly roles = computed<readonly Role[]>(() => {
@@ -59,7 +61,7 @@ export class AuthService {
       return 'unavailable';
     }
     try {
-      this.state.set({ status: 'signed-in', roles: await this.loadRoles(userId) });
+      await this.adopt(userId);
       return 'ok';
     } catch {
       await this.signOut();
@@ -70,7 +72,7 @@ export class AuthService {
   async signOut(): Promise<void> {
     await this.whenReady();
     try {
-      await this.supabase.client.auth.signOut();
+      await this.supabase.client.auth.signOut({ scope: 'local' });
     } finally {
       this.state.set({ status: 'signed-out' });
     }
@@ -83,20 +85,45 @@ export class AuthService {
   private async restoreSession(): Promise<void> {
     try {
       const client = this.supabase.client;
-      client.auth.onAuthStateChange((event) => {
+      client.auth.onAuthStateChange((event, session) => {
         if (event === 'SIGNED_OUT') {
           this.state.set({ status: 'signed-out' });
+        } else if (event === 'SIGNED_IN' && session) {
+          // Supabase calls listeners while it holds its auth lock, so the
+          // Roles query must run after this callback returns.
+          setTimeout(() => void this.adoptIfNew(session.user.id));
         }
       });
       const { data } = await client.auth.getSession();
-      const session = data.session;
-      this.state.set(
-        session
-          ? { status: 'signed-in', roles: await this.loadRoles(session.user.id) }
-          : { status: 'signed-out' },
-      );
+      if (data.session) {
+        await this.adopt(data.session.user.id);
+      } else {
+        this.state.set({ status: 'signed-out' });
+      }
     } catch {
       this.state.set({ status: 'signed-out' });
+    }
+  }
+
+  // A sign-in in another tab switches this tab to that account and its Roles.
+  private async adoptIfNew(userId: string): Promise<void> {
+    const state = this.state();
+    if (this.loadingRolesFor === userId || (state.status === 'signed-in' && state.userId === userId)) {
+      return;
+    }
+    try {
+      await this.adopt(userId);
+    } catch {
+      this.state.set({ status: 'signed-out' });
+    }
+  }
+
+  private async adopt(userId: string): Promise<void> {
+    this.loadingRolesFor = userId;
+    try {
+      this.state.set({ status: 'signed-in', userId, roles: await this.loadRoles(userId) });
+    } finally {
+      this.loadingRolesFor = null;
     }
   }
 

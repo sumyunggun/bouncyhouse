@@ -7,6 +7,20 @@ export const NO_STAFF_ACCESS_PATH = '/admin/no-access';
 
 const PLACEHOLDER_ORIGIN = 'https://origin.invalid';
 
+// First two path segments as the router matches them (matrix parameters
+// and empty segments dropped), e.g. '/admin/sign-in;x=1/' -> admin, sign-in.
+function routeSegments(pathname: string): string[] {
+  return pathname
+    .split('/')
+    .map((segment) => segment.split(';')[0])
+    .filter(Boolean)
+    .slice(0, 2);
+}
+
+const OUTSIDE_SHELL = [STAFF_SIGN_IN_PATH, NO_STAFF_ACCESS_PATH].map((path) =>
+  routeSegments(path).join('/'),
+);
+
 // The `returnUrl` a signed-out visitor carries to the sign-in page, checked
 // before it is followed: only a same-origin path inside the admin area is
 // kept (never another site, a storefront page, or the sign-in and
@@ -16,9 +30,9 @@ export function safeAdminReturnUrl(value: string | null | undefined): string {
     return ADMIN_HOME_PATH;
   }
   const url = new URL(value, PLACEHOLDER_ORIGIN);
-  const inAdmin = url.pathname === ADMIN_HOME_PATH || url.pathname.startsWith(`${ADMIN_HOME_PATH}/`);
-  const outsideShell = url.pathname === STAFF_SIGN_IN_PATH || url.pathname === NO_STAFF_ACCESS_PATH;
-  if (url.origin !== PLACEHOLDER_ORIGIN || !inAdmin || outsideShell) {
+  const segments = routeSegments(url.pathname);
+  const inAdmin = segments[0] === routeSegments(ADMIN_HOME_PATH)[0];
+  if (url.origin !== PLACEHOLDER_ORIGIN || !inAdmin || OUTSIDE_SHELL.includes(segments.join('/'))) {
     return ADMIN_HOME_PATH;
   }
   return url.pathname + url.search + url.hash;

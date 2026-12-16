@@ -75,9 +75,20 @@ describe('AdminShellComponent', () => {
 
     button?.click();
     await fixture.whenStable();
+    fixture.detectChanges();
 
     expect(supabase.session).toBeNull();
     expect(TestBed.inject(AuthService).roles()).toEqual([]);
+    expect(navigate).toHaveBeenCalledWith('/admin/sign-in');
+  });
+
+  it('returns to the sign-in page when the session ends while the shell is open', async () => {
+    await configure(['admin']);
+    const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+
+    supabase.expireSession();
+    fixture.detectChanges();
+
     expect(navigate).toHaveBeenCalledWith('/admin/sign-in');
   });
 });

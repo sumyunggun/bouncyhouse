@@ -16,7 +16,10 @@ export class NoAccessComponent {
   private readonly router = inject(Router);
 
   async signOut(): Promise<void> {
-    await this.authService.signOut();
-    await this.router.navigateByUrl(STAFF_SIGN_IN_PATH);
+    try {
+      await this.authService.signOut();
+    } finally {
+      await this.router.navigateByUrl(STAFF_SIGN_IN_PATH);
+    }
   }
 }

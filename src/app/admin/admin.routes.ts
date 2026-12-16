@@ -15,7 +15,7 @@ import { ADMIN_SECTIONS } from './admin-sections';
 import { sectionRoleGuard } from './section-role.guard';
 import { SignInComponent } from './sign-in/sign-in.component';
 import { NoAccessComponent } from './no-access/no-access.component';
-import { roleGuard } from '../core/role.guard';
+import { noStaffAccessGuard, roleGuard } from '../core/role.guard';
 
 // Each admin section's component, keyed by its ADMIN_SECTIONS path — the
 // only place that path has to line up with a component, since the Role
@@ -42,7 +42,7 @@ const ADMIN_SECTION_COMPONENTS: Record<(typeof ADMIN_SECTIONS)[number]['path'], 
 // sectionRoleGuard(section.roles).
 export const ADMIN_ROUTES: Routes = [
   { path: 'sign-in', component: SignInComponent },
-  { path: 'no-access', component: NoAccessComponent },
+  { path: 'no-access', component: NoAccessComponent, canActivate: [noStaffAccessGuard] },
   {
     path: '',
     component: AdminShellComponent,

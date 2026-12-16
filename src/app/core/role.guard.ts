@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from './auth.service';
-import { NO_STAFF_ACCESS_PATH, STAFF_SIGN_IN_PATH } from './staff-paths';
+import { ADMIN_HOME_PATH, NO_STAFF_ACCESS_PATH, STAFF_SIGN_IN_PATH } from './staff-paths';
 
 // Route guard for the admin shell (docs/spec.md §4). Waits for the session
 // and Roles to load, then sends a signed-out visitor to sign-in (carrying
@@ -22,4 +22,18 @@ export const roleGuard: CanActivateFn = async (_route, state) => {
     return router.createUrlTree([NO_STAFF_ACCESS_PATH]);
   }
   return true;
+};
+
+// Guard for the no-access page itself: it is only true for a signed-in
+// user with no staff Role, so anyone else is sent where they belong.
+export const noStaffAccessGuard: CanActivateFn = async () => {
+  const authService = inject(AuthService);
+  const router = inject(Router);
+
+  await authService.whenReady();
+
+  if (!authService.signedIn()) {
+    return router.createUrlTree([STAFF_SIGN_IN_PATH]);
+  }
+  return authService.roles().length === 0 ? true : router.createUrlTree([ADMIN_HOME_PATH]);
 };

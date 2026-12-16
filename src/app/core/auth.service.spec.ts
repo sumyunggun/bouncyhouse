@@ -2,10 +2,10 @@ import { TestBed } from '@angular/core/testing';
 
 import { AuthService } from './auth.service';
 import { SupabaseService } from './supabase.service';
-import { FakeSupabase } from './testing/fake-supabase';
+import { FakeStaffAccount, FakeSupabase } from './testing/fake-supabase';
 
 describe('AuthService', () => {
-  const staff = [
+  const staff: FakeStaffAccount[] = [
     { id: 'u-admin', email: 'admin@example.com', password: 'right-pass', roles: ['admin'] },
     {
       id: 'u-multi',
@@ -115,6 +115,34 @@ describe('AuthService', () => {
     await auth.whenReady();
     expect(auth.signedIn()).toBe(false);
     expect(await auth.signIn('admin@example.com', 'right-pass')).toBe('unavailable');
+  });
+
+  it('removes the stored session on sign-out even when the revoke request fails', async () => {
+    const supabase = new FakeSupabase(staff).signInAs('admin@example.com');
+    supabase.signOutRequestFails = true;
+    const auth = create(supabase);
+    await auth.whenReady();
+    await auth.signOut();
+    expect(auth.signedIn()).toBe(false);
+    expect(supabase.session).toBeNull();
+  });
+
+  it('queries the Roles once per sign-in, not again for its own SIGNED_IN event', async () => {
+    const supabase = new FakeSupabase(staff);
+    const auth = create(supabase);
+    await auth.whenReady();
+    await auth.signIn('admin@example.com', 'right-pass');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(supabase.rolesQueryCount).toBe(1);
+  });
+
+  it('switches to the other account’s Roles when another tab signs in as someone else', async () => {
+    const supabase = new FakeSupabase(staff).signInAs('admin@example.com');
+    const auth = create(supabase);
+    await auth.whenReady();
+    supabase.signInElsewhere('multi@example.com');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect([...auth.roles()]).toEqual(['content_writer', 'accounting']);
   });
 
   it('clears the Roles when Supabase reports the session ended after a fresh sign-in', async () => {

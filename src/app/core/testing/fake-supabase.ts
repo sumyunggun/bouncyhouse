@@ -1,4 +1,5 @@
 import { AuthApiError, SupabaseClient } from '@supabase/supabase-js';
+import { Role } from '../auth.service';
 import { SupabaseService } from '../supabase.service';
 
 // In-memory stand-in for the parts of the Supabase client that AuthService
@@ -6,12 +7,13 @@ import { SupabaseService } from '../supabase.service';
 // `staff_roles` table. Responses follow supabase-js's documented shapes
 // ({ data, error }), and wrong credentials fail the way Supabase Auth does
 // (AuthApiError, status 400, code 'invalid_credentials'). Role rows are
-// returned only for the signed-in user, as the staff_roles RLS policy does.
-export interface FakeStaffUser {
+// returned only for the signed-in user, after a network-like delay. A failed sign-out request clears
+// the stored session only with scope 'local', as auth-js does.
+export interface FakeStaffAccount {
   id: string;
   email: string;
   password: string;
-  roles: string[];
+  roles: Role[];
 }
 
 interface FakeSession {
@@ -24,14 +26,15 @@ export class FakeSupabase {
   session: FakeSession | null = null;
   signInFailure: 'network' | 'rate-limit' | null = null;
   rolesQueryFails = false;
-  rolesQueries = 0;
+  signOutRequestFails = false;
+  rolesQueryCount = 0;
   private readonly listeners: AuthListener[] = [];
 
-  constructor(private readonly users: FakeStaffUser[] = []) {}
+  constructor(private readonly users: FakeStaffAccount[] = []) {}
 
   // A session already open (as on page load) for a Staff Account holding
   // exactly these `staff_roles` rows.
-  static signedInWith(roles: string[]): FakeSupabase {
+  static signedInWith(roles: Role[]): FakeSupabase {
     return new FakeSupabase([
       { id: 'u-staff', email: 'staff@example.com', password: 'right-pass', roles },
     ]).signInAs('staff@example.com');
@@ -49,6 +52,12 @@ export class FakeSupabase {
   expireSession(): void {
     this.session = null;
     this.emit('SIGNED_OUT');
+  }
+
+  // Another browser tab signing in: auth-js broadcasts its SIGNED_IN here.
+  signInElsewhere(email: string): void {
+    this.signInAs(email);
+    this.emit('SIGNED_IN');
   }
 
   readonly client = {
@@ -77,10 +86,17 @@ export class FakeSupabase {
         this.emit('SIGNED_IN');
         return { data: { user: this.session.user, session: this.session }, error: null };
       },
-      signOut: async () => {
+      signOut: async ({ scope = 'global' }: { scope?: 'global' | 'local' | 'others' } = {}) => {
+        if (this.signOutRequestFails && scope !== 'local') {
+          return { error: new AuthApiError('Internal server error', 500, 'unexpected_failure') };
+        }
         this.session = null;
         this.emit('SIGNED_OUT');
-        return { error: null };
+        return {
+          error: this.signOutRequestFails
+            ? new AuthApiError('Internal server error', 500, 'unexpected_failure')
+            : null,
+        };
       },
       onAuthStateChange: (listener: AuthListener) => {
         this.listeners.push(listener);
@@ -96,7 +112,8 @@ export class FakeSupabase {
     from: (table: string) => ({
       select: () => ({
         eq: async (column: string, value: string) => {
-          this.rolesQueries++;
+          this.rolesQueryCount++;
+          await new Promise((resolve) => setTimeout(resolve, 5));
           if (table !== 'staff_roles' || column !== 'staff_account_id') {
             throw new Error(`FakeSupabase does not model ${table}.${column}`);
           }
