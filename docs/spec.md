@@ -2,55 +2,41 @@
 
 Status: **in build**. Compiled from the resolved tickets on the [wayfinder map](https://github.com/sumyunggun/bouncyhouse/issues/2), then amended by owner decisions made during the build. Two decisions are still open and marked **TBD** below: [Decide payment provider for deposits](https://github.com/sumyunggun/bouncyhouse/issues/4) and [Define delivery zone boundaries and POA cutoff](https://github.com/sumyunggun/bouncyhouse/issues/6).
 
-Build work is tracked as GitHub issues labelled `ready-for-agent` (#29 onward), each with acceptance criteria and native blocking links. This spec states what the system is; the tickets state what is left to build. When a ticket changes a decision recorded here, update this file in the same PR.
+This file records what the product is, the decisions made and why, and what is still open. Every other fact lives in one place, and this file points there instead of repeating it:
 
-Terminology throughout follows [GLOSSARY.md](../GLOSSARY.md) — read that first.
+1. **Behaviour**: the tests. The exact, enforced access rules are in [`tests/rls/`](../tests/rls/).
+2. **Data model and columns**: the Drizzle schema in [`db/schema/`](../db/schema/).
+3. **Remaining work**: GitHub issues labelled `ready-for-agent` (#29 onward), each with acceptance criteria and native blocking links.
+4. **Terms**: [GLOSSARY.md](../GLOSSARY.md). Read that first.
+
+When a ticket changes a decision recorded here, update this file in the same PR.
 
 ## 1. Overview
 
 A single-location events-rental business (North West, South Africa; ZAR; English) renting physical equipment (Jumping Castle, Mobile Fridge, Cabana Tent, Generator, Stretch Tent, Tables & Chairs, Themed Decorations) and a staffed Bar Service. Customers book as guests (no login). Staff use role-gated admin screens. Built as an Angular SPA + Supabase backend (Postgres/Auth/Storage), migrations managed by Drizzle, package manager Bun, hosted on Netlify.
 
-## 2. Data model
+Expected scale is about 5 to 50 bookings a month and 1 to 5 staff signed in at once.
 
-Entity definitions: see [GLOSSARY.md](../GLOSSARY.md). Below is the relational shape, not final column-level DDL.
+Ruled out when the [map](https://github.com/sumyunggun/bouncyhouse/issues/2) was charted:
 
-- **Customer** — not a stored account; captured inline on Booking/Inquiry (name, contact).
-- **Catalog Item** — `id, name, description, price, kind ('equipment' | 'bar_service')`. 8 rows (Jumping Castle, Mobile Fridge, Cabana Tent, Generator, Stretch Tent, Tables & Chairs, Themed Decorations, Bar Service), hardcoded English (no locale column — see i18n decision below).
-- **Unit** — `id, catalog_item_id, label` (e.g. "Jumping Castle #2"). One or more per Catalog Item.
-- **Booking** — `id, customer_name, customer_contact, customer_email?, event_date, delivery_zone_id (TBD), status`. `status` starts as `pending`; the public can only create pending Bookings. `customer_email` is optional and is only used for the confirmation email and review link ([#37](https://github.com/sumyunggun/bouncyhouse/issues/37), [#42](https://github.com/sumyunggun/bouncyhouse/issues/42)). Links to one or more Units/Bar Service sessions via a join table `booking_items (booking_id, unit_id, bar_service_session_id)`.
-- **Inquiry** — `id, customer_name, customer_contact, event_date, guest_count, note`. No items.
-- **Delivery Zone** — `id, name, fee (nullable = POA)`. **Rows TBD — see §7.**
-- **Review** — `id, booking_id, text, rating?, status ('pending'|'approved'|'rejected')`. Submitted without login (e.g. via a tokenized link sent post-event), approved by Content Writer.
-- **Staff Account** — Supabase Auth user + `staff_roles (staff_account_id, role)` join table. A Staff Account can hold more than one Role.
-- **Content** — `id, section_key, value, locale` (default `'en'`). Content Writer-managed, Admin can also edit.
-- **Setting** — `id, key, value` (e.g. `whatsapp_number`). Admin-managed; the public can read `whatsapp_number` only.
-- **Quote** — `id, booking_id?, customer_name, amount, status`. Accounting-managed, can precede a firm Booking.
-- **Invoice** — `id, booking_id, amount, kind ('deposit'|'balance'|'full'), status (TBD — depends on §6/payment decision, at minimum: `unpaid`, `paid`, and a manual-refund-happened state), provider_ref`.
-- **Receipt** — `id, invoice_id, paid_at, amount`.
-- **Events Log** — `id, occurred_at, actor_id?, actor_roles, table_name, row_id, action ('insert'|'update'|'deactivate'|'reactivate'), changes`. Append-only record of every data change ([#29](https://github.com/sumyunggun/bouncyhouse/issues/29)).
+- **Customer accounts or login.** The storefront is guest-style; a Customer is identified by the contact details on each Booking or Inquiry and is not stored as an account.
+- **Multiple locations.** One location only, with no branch switching.
+- **Job assignment or staff rostering.** The admin area tracks what is booked, not who works which job.
+- **SMS.** Email covers customer confirmations and WhatsApp covers quick chat.
+- **Multiple currencies or languages.** ZAR and English only.
 
-### 2.1 Audit columns and deactivation
+## 2. Data and access
 
-Every table except `events_log` carries:
+The data model is the schema in [`db/schema/`](../db/schema/); the exact access rules, every table against every kind of user, are the tests in [`tests/rls/`](../tests/rls/) (`matrix.test.ts` holds the full matrix). The principles behind them:
 
-- `date_created`, `created_by`, `date_modified`, `modified_by`. The database sets these from the signed-in user and the current time and ignores values sent by a client. Public submissions record `created_by` as null, meaning a public visitor.
-- `is_active` (default true). Nothing is hard-deleted by the public or staff: deleting means deactivating. Inactive rows are hidden from the public and from normal staff views; only Admin, and the Role that manages the table (Content Writer on Content; Accounting on Quotes, Invoices and Receipts), sees, deactivates and reactivates them. A deactivated Role on a Staff Account, or a deactivated Staff Account, grants nothing.
-
-Every insert, update, deactivation and reactivation is written to `events_log` by the database itself, including changes made directly through the API: who (user id and Roles at the time, null for public), what (table, row, action, changed fields with old and new values) and when. Only Admin can read it; nobody can edit or delete it. CI fails if a table lacks the audit columns, `is_active`, or the logging trigger.
-
-### 2.2 Access rules (row-level security)
-
-Enforced in Postgres with row-level security plus explicit table grants. Route guards in the app are UX only; the database is the security boundary. This Supabase project does **not** grant table privileges to `anon`/`authenticated` automatically, so every new table needs explicit grants in its migration.
-
-| Who | Access |
-|---|---|
-| Admin | Everything |
-| Content Writer | `content`: full. `reviews`: read all, change `status` only (approve/reject). |
-| Accounting | `quotes`, `invoices`, `receipts`: full. `bookings`, `booking_items`: read only. |
-| Public (anon) and signed-in users with no staff Role | Insert only on `bookings` (status must be `pending`), `booking_items`, `inquiries`. Read `catalog_items`, `units`, `content`, `delivery_zones`, approved `reviews`, and the `whatsapp_number` setting. No access to anything else. No review inserts until the tokenized link exists ([#42](https://github.com/sumyunggun/bouncyhouse/issues/42)). |
-| Any signed-in user | Read their own `staff_accounts` row and their own active `staff_roles`. |
-
-A Staff Account holding several Roles gets the union of their access.
+- **The database is the security boundary.** Every table has row-level security and explicit table grants. Route guards in the app are UX only, because anyone can call the Supabase API directly with the public key the site ships.
+- **No table is reachable without its policies.** This Supabase project grants `anon` and `authenticated` nothing by default, so every new table needs explicit grants in its migration, and the RLS tests mirror those defaults so a missing grant fails them.
+- **The public can create but never read customer data.** With no customer login, the database cannot tell one visitor from another, so visitors may submit Bookings and Inquiries but cannot read any back, their own included. Public Bookings always start as `pending`; only Admin sets another status.
+- **The public reads only what the storefront shows**: the catalog, units, delivery zones, landing content, approved Reviews and the WhatsApp number setting.
+- **Each Role gets only what its job needs** ([#28](https://github.com/sumyunggun/bouncyhouse/issues/28)). Admin has everything. Content Writer manages landing content and moderates Reviews by changing their status only. Accounting manages Quotes, Invoices and Receipts and reads Bookings. A Staff Account holding several Roles gets the union.
+- **Every change is attributable and reversible** ([#29](https://github.com/sumyunggun/bouncyhouse/issues/29)). Nothing is hard-deleted through the API: rows are deactivated. The database itself fills the audit columns and writes every insert, update, deactivation and reactivation to an append-only events log, so changes made directly through the API are recorded too. Only Admin reads the log, and nobody can change it.
+- **A Role retires its own records.** Inactive rows are hidden from the public and from every Role except Admin and the Role that manages the table, which can see, deactivate and reactivate them, so each Role retires its own records without Admin ([#39](https://github.com/sumyunggun/bouncyhouse/issues/39), [#40](https://github.com/sumyunggun/bouncyhouse/issues/40), [#41](https://github.com/sumyunggun/bouncyhouse/issues/41)). The app hides inactive rows in normal views. Content Writer cannot deactivate Reviews, and Accounting's view of Bookings stays read-only and active-only.
+- **Access ends with the Role.** A deactivated Role, or a deactivated Staff Account, grants nothing.
 
 ## 3. Storefront screens/flows
 
@@ -79,9 +65,9 @@ Prototype (throwaway, not merged): `prototype/admin-dashboard` branch, https://c
 - **Backend**: Supabase (Postgres + Auth + Storage), RLS per Role. Migrations via **Drizzle** (Drizzle Kit) — not Supabase's own branching/GitHub integration (metered, not fully free).
 - **Hosting**: **Netlify** for the built Angular SPA (static, CDN, SPA redirect rule). Revisit **Render** only if a custom backend service beyond Supabase shows up later ([#12](https://github.com/sumyunggun/bouncyhouse/issues/12)).
 - **Package manager**: **Bun**.
-- **Email**: **Supabase's own SMTP** for now; migrates to **Afrihost** once the custom domain is live — a deployment-config change, not a contract change ([#14](https://github.com/sumyunggun/bouncyhouse/issues/14)). Used for: customer booking-confirmation email, and a per-Staff-Account-toggleable new-Booking/Inquiry notification (default on for Admin) ([#8](https://github.com/sumyunggun/bouncyhouse/issues/8)).
+- **Email**: **Supabase's own SMTP** for now; migrates to **Afrihost** once the custom domain is live — a deployment-config change, not a contract change ([#14](https://github.com/sumyunggun/bouncyhouse/issues/14)). Used for: customer booking-confirmation email, and a per-Staff-Account-toggleable new-Booking/Inquiry notification (default on for Admin) ([#8](https://github.com/sumyunggun/bouncyhouse/issues/8)). A Customer's email address is optional and used only for the confirmation email and the review link ([#37](https://github.com/sumyunggun/bouncyhouse/issues/37), [#42](https://github.com/sumyunggun/bouncyhouse/issues/42)).
 - **i18n**: UI stays hardcoded English — no Angular i18n infrastructure. `Content` rows carry a `locale` column (default `'en'`) for cheap future-proofing; `Catalog Item` names stay plain English ([#7](https://github.com/sumyunggun/bouncyhouse/issues/7)).
-- **WhatsApp**: `wa.me` click-to-chat link only (no Business API) — see §3.
+- **WhatsApp**: `wa.me` click-to-chat link only (no Business API) — see §3. The number is a Setting only Admin changes ([#5](https://github.com/sumyunggun/bouncyhouse/issues/5)).
 
 ## 6. Visual design direction
 
