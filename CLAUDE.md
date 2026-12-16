@@ -36,6 +36,15 @@ Check workers' branches while they run, and move a struggling worker up a model 
 - **History is never rewritten.** No amend, rebase, `reset --hard` or force-push; fix mistakes with a new commit. Commit messages carry no attribution trailers or tool mentions.
 - **Commit identity**: commit as `sumyunggun <126447063+sumyunggun@users.noreply.github.com>` (pass `-c user.name=... -c user.email=...` if the machine's git config differs).
 
+## Architecture checks
+
+CI runs both after install; run them locally before pushing.
+
+- `bun run check:deps` (dependency-cruiser, rules in `.dependency-cruiser.cjs`) enforces: no circular imports; admin sections never import each other (shared admin code goes in top-level `src/app/admin/*.ts`, `src/app/core` or `src/app/shared`); pages never import other pages or admin; `core`/`shared` never import `pages`/`admin`; `admin` and `pages` never import each other; test helpers (`fake-*.ts`, `testing/`) live only in `src/app/core/testing/`; production code never imports `core/testing/`; no orphan modules in `src/app`; `@supabase/supabase-js` is imported only by `src/app/core/supabase.service.ts` (type-only imports are allowed elsewhere; re-export from that file when you need a value).
+- Reading a failure: each line is `error <rule>: <from> -> <to>`. Find the rule by name in `.dependency-cruiser.cjs`; its `comment` says how to fix it. Fix the code (move the file or extract the shared part); do not add ignores.
+- `bun run check:dupes` (jscpd, `.jscpd.json`) scans `src/` and `scripts/` TypeScript and HTML for copy-pasted blocks of 60+ tokens and fails when total duplication exceeds the `threshold` percentage. Failures list both file ranges of each clone; extract the shared code. The JSON report is written to `.jscpd-report/` (gitignored). Lower the threshold when duplication drops; never raise it.
+- `bun run graph:deps` regenerates `docs/architecture/dependency-graph.md` (Mermaid, collapsed to `core` and `<area>/<section>`). Rerun it when the module layout changes. `bun test scripts/depcruise-rules.test.ts` proves each rule fires on a fixture.
+
 ## Database
 
 - The live Supabase project's connection string is in `.env` (gitignored) in the main checkout as `SUPABASE_DB_URL`, using the session pooler on port 5432 (the 6543 transaction pooler breaks prepared statements). Never print it, and never put it in Netlify: Netlify only gets `SUPABASE_URL` and `SUPABASE_ANON_KEY`, which the build guard checks.
