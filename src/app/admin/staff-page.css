@@ -2,6 +2,7 @@
    no-access): one centred card. Design tokens from src/styles.css only. */
 
 .staff-page {
+  box-sizing: border-box;
   min-height: 100vh;
   display: flex;
   align-items: center;
@@ -28,9 +29,12 @@
   margin: 0;
 }
 
+.staff-card p {
+  margin: 0;
+}
+
 .staff-intro {
   color: var(--ink-muted);
-  margin: 0;
 }
 
 .staff-card form {
@@ -56,7 +60,6 @@
 }
 
 .staff-error {
-  margin: 0;
   padding: var(--space-12) var(--space-16);
   border-radius: var(--radius-md);
   background: var(--surface-pink-tint);
