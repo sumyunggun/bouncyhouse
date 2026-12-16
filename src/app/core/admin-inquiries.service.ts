@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { SupabaseService } from '../../core/supabase.service';
+import { SupabaseService } from './supabase.service';
 
 // An Inquiry as Admin sees it (GLOSSARY.md "Inquiry"). guestCount and note
 // are optional on the storefront form, so either may be null.

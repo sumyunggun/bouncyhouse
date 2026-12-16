@@ -2,6 +2,8 @@ import { Injectable } from '@angular/core';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { environment } from '../../environments/environment';
 
+export { isAuthApiError } from '@supabase/supabase-js';
+
 // Browser-side Supabase client (anon key + RLS) — separate from the
 // Drizzle setup in db/, which is migrations-only and server-side.
 // environment.supabaseUrl/supabaseAnonKey are placeholders until

@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { SupabaseService } from '../../core/supabase.service';
+import { SupabaseService } from './supabase.service';
 import { LinkableBooking, Quote, QuoteInput } from './quote';
 
 interface QuoteRecord {

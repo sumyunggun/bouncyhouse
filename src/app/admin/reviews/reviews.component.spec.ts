@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ReviewsComponent } from './reviews.component';
-import { SAMPLE_REVIEWS } from './reviews.data';
+import { SAMPLE_REVIEWS } from '../../core/reviews.data';
 
 describe('ReviewsComponent', () => {
   let fixture: ComponentFixture<ReviewsComponent>;

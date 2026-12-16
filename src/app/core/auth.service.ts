@@ -1,6 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { isAuthApiError } from '@supabase/supabase-js';
-import { SupabaseService } from './supabase.service';
+import { SupabaseService, isAuthApiError } from './supabase.service';
 
 // Role — one of the three permission sets a Staff Account can hold
 // (see GLOSSARY.md "Role"). Mirrors db/schema/staff.ts's `role` pgEnum.

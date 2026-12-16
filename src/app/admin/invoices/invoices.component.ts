@@ -1,5 +1,5 @@
 import { Component } from '@angular/core';
-import { SAMPLE_INVOICES } from './invoices.data';
+import { SAMPLE_INVOICES } from '../../core/invoices.data';
 
 @Component({
   selector: 'app-admin-invoices',
