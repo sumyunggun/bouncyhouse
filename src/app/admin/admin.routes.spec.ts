@@ -29,6 +29,14 @@ describe('lazy-loaded admin routes', () => {
     expect(await navigateAs(['admin'], '/admin/staff')).toBe('/admin/staff');
   });
 
+  it('opens Bookings for Accounting, which reads them', async () => {
+    expect(await navigateAs(['accounting'], '/admin/bookings')).toBe('/admin/bookings');
+  });
+
+  it('keeps Accounting out of Inquiries', async () => {
+    expect(await navigateAs(['accounting'], '/admin/inquiries')).toBe('/admin');
+  });
+
   it('redirects an out-of-role section URL to the admin Home', async () => {
     expect(await navigateAs(['content_writer'], '/admin/staff')).toBe('/admin');
   });

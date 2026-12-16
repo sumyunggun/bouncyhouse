@@ -53,6 +53,8 @@ describe('AdminShellComponent', () => {
     expect(labels).not.toContain('Content');
     expect(labels).toContain('Quotes');
     expect(labels).toContain('Invoices');
+    expect(labels).toContain('Bookings');
+    expect(labels).not.toContain('Inquiries');
   });
 
   it('shows the Events Log only to an Admin', async () => {
