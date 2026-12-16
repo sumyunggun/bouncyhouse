@@ -23,7 +23,7 @@ describe('row-level security is on', () => {
       select c.relname, c.relrowsecurity
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where n.nspname = 'public' and c.relkind = 'r'`;
-    expect(rows.length).toBe(15);
+    expect(rows.length).toBe(16);
     expect(rows.filter((r) => !r['relrowsecurity']).map((r) => r['relname'])).toEqual([]);
   });
 
@@ -32,7 +32,7 @@ describe('row-level security is on', () => {
 describe('table grants', () => {
   const TABLES = [
     'booking_items', 'bookings', 'catalog_items', 'content', 'delivery_zones', 'inquiries', 'invoices',
-    'quotes', 'receipts', 'reviews', 'settings', 'staff_accounts', 'staff_roles', 'units',
+    'quotes', 'receipts', 'reviews', 'roles', 'settings', 'staff_accounts', 'staff_roles', 'units',
   ];
 
   // Every privilege a role holds on each public table, from the table ACLs.
@@ -62,10 +62,10 @@ describe('table grants', () => {
     });
   });
 
-  test('anon holds no privilege at all on quotes, invoices, receipts, staff_accounts, staff_roles', async () => {
+  test('anon holds no privilege at all on quotes, invoices, receipts, staff_accounts, staff_roles, roles', async () => {
     const [row] = await db.sql`
       select count(*)::int as n
-      from unnest(${['quotes', 'invoices', 'receipts', 'staff_accounts', 'staff_roles']}::text[]) as t(name)
+      from unnest(${['quotes', 'invoices', 'receipts', 'staff_accounts', 'staff_roles', 'roles']}::text[]) as t(name)
       cross join unnest(${['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN']}::text[]) as p(priv)
       where has_table_privilege('anon', 'public.' || t.name, p.priv)`;
     expect(row['n']).toBe(0);
