@@ -158,6 +158,68 @@ describe('QuotesComponent', () => {
     expect(rowTexts()[0]).toContain('Sipho Zulu, 2027-01-09');
   });
 
+  describe('choosing a Booking', () => {
+    let first: string;
+    let second: string;
+
+    function seedBookings(): void {
+      signInAs(['accounting']);
+      first = supabase.seed('bookings', { customer_name: 'Sipho Zulu', event_date: '2027-01-09' })['id'] as string;
+      second = supabase.seed('bookings', { customer_name: 'Anna Botha', event_date: '2027-02-13' })['id'] as string;
+    }
+
+    async function openNewQuote(): Promise<void> {
+      await render();
+      button('New quote').click();
+      await settle();
+    }
+
+    const name = () => field<HTMLInputElement>('Customer name').value;
+
+    it('keeps a customer name the user typed', async () => {
+      seedBookings();
+      await openNewQuote();
+
+      fill('Customer name', 'Lerato Dlamini');
+      fill('Booking', first);
+
+      expect(name()).toBe('Lerato Dlamini');
+    });
+
+    it('follows the Booking while the name was only filled in from one', async () => {
+      seedBookings();
+      await openNewQuote();
+
+      fill('Booking', first);
+      fill('Booking', second);
+
+      expect(name()).toBe('Anna Botha');
+    });
+
+    it('keeps a filled-in name once the user has edited it', async () => {
+      seedBookings();
+      await openNewQuote();
+
+      fill('Booking', first);
+      fill('Customer name', 'Sipho Zulu Jnr');
+      fill('Booking', second);
+
+      expect(name()).toBe('Sipho Zulu Jnr');
+    });
+
+    it('keeps the stored name of a Quote being edited', async () => {
+      seedBookings();
+      supabase.seed('quotes', { customer_name: 'Lerato Dlamini', amount: 100, status: 'draft' });
+      await render();
+      button('Edit').click();
+      await settle();
+
+      fill('Booking', first);
+
+      expect(name()).toBe('Lerato Dlamini');
+    });
+  });
+
   it('shows what is wrong with the form and saves nothing', async () => {
     signInAs(['accounting']);
     await render();
