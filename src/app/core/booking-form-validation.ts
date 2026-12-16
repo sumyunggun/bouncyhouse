@@ -1,7 +1,7 @@
 // Pure, framework-free validation for the Book and Inquire forms — matches
-// Booking/Inquiry's data model (docs/spec.md §2, GLOSSARY.md). Kept out of
-// Angular's reactive-forms Validators so the rules themselves are testable
-// without TestBed/component setup.
+// Booking/Inquiry's data model (db/schema/bookings.ts, db/schema/inquiries.ts,
+// GLOSSARY.md). Kept out of Angular's reactive-forms Validators so the rules
+// themselves are testable without TestBed/component setup.
 
 export type FormErrors = Record<string, string>;
 

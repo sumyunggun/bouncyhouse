@@ -1,0 +1,31 @@
+<header class="site-header">
+  <nav class="site-nav" aria-label="Main">
+    <a routerLink="/" class="brand">bouncyhouse</a>
+
+    <button
+      #toggleButton
+      type="button"
+      class="menu-toggle"
+      aria-controls="site-nav-links"
+      [attr.aria-expanded]="menuOpen()"
+      (click)="toggleMenu()"
+    >
+      Menu
+    </button>
+
+    <ul id="site-nav-links" class="links" [class.open]="menuOpen()">
+      <li>
+        <a routerLink="/" routerLinkActive="active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: true }">Home</a>
+      </li>
+      <li>
+        <a routerLink="/products" routerLinkActive="active" ariaCurrentWhenActive="page">Products</a>
+      </li>
+      <li>
+        <a routerLink="/inquire" routerLinkActive="active" ariaCurrentWhenActive="page">Ask a question</a>
+      </li>
+      <li>
+        <a routerLink="/book" routerLinkActive="active" ariaCurrentWhenActive="page" class="cta-primary">Request a Booking</a>
+      </li>
+    </ul>
+  </nav>
+</header>

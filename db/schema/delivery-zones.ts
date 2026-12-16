@@ -8,7 +8,7 @@ import { publicSelect, roleAll } from './rls';
 //
 // Row-level values are still TBD — see wayfinder issue #6
 // (https://github.com/sumyunggun/bouncyhouse/issues/6). Only "Local" is
-// resolved (free, per docs/spec.md §6/§7); "Regional" boundaries and flat fee,
+// resolved (free, per docs/spec.md §7); "Regional" boundaries and flat fee,
 // and the exact POA cutoff rule, are pending the owner's pricing decision.
 // The seed below reflects that: one real "Local" row, one explicit TBD
 // placeholder row so the gap is visible in the data rather than invented.

@@ -17,9 +17,8 @@ export const bookings = pgTable(
     eventDate: date('event_date').notNull(),
     // Nullable: POA bookings (outside any Delivery Zone) have no zone row.
     deliveryZoneId: uuid('delivery_zone_id').references(() => deliveryZones.id),
-    // Plain text, not an enum: spec §2 names this column but doesn't
-    // enumerate its states (unlike reviews.status/invoices.status, which
-    // the spec does commit to) — avoiding inventing values it hasn't given.
+    // Plain text, not an enum: the only decided state is 'pending', which
+    // every public Booking starts in (docs/spec.md §2). No others are fixed.
     status: text('status').notNull().default('pending'),
     ...audited(),
   },
@@ -32,12 +31,10 @@ export const bookings = pgTable(
 ).enableRLS();
 
 // booking_items — join table linking a Booking to the Units and/or Bar
-// Service sessions it reserves (docs/spec.md §2).
+// Service sessions it reserves (GLOSSARY.md "Booking").
 //
-// bar_service_session_id has no FK target yet: §2 lists it as a column on
-// this join table, but no bar_service_sessions entity is defined in the
-// spec's data model. Left as a plain nullable uuid until that's resolved —
-// not inventing a sessions table beyond what's specified.
+// bar_service_session_id has no FK target: no bar_service_sessions table
+// exists, so it is a plain nullable uuid.
 export const bookingItems = pgTable(
   'booking_items',
   {

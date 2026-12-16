@@ -18,7 +18,7 @@ When two pieces of work touch disjoint files, run them in parallel, then land th
 1. Give each worker its own git worktree and branch, both cut from the current `more_cowbell` tip (e.g. `more_cowbell` itself for one, `more_cowbell-<slug>` for the other). State in each brief which files the other worker owns.
 2. When both finish, merge the side branch into `more_cowbell` with `git merge --no-ff`. Resolve any conflicts there.
 3. Re-run `bun run typecheck`, the full test suite, and `bun run build` on the combined branch. Green on each branch alone does not prove green together.
-4. Push `more_cowbell` and open (or update) a single PR into `master`. Do not open a separate PR for the side branch; delete it once merged.
+4. Push `more_cowbell` and open a single PR into `master`. Do not open a separate PR for the side branch; delete it once merged. Once a PR is open, its content is fixed: anything finished afterwards goes into a new PR. Keep it committed locally on `more_cowbell` and push it only after the open PR is merged, then open the next PR.
 5. The human merges the PR into `master`.
 
 ## How we work

@@ -1,4 +1,7 @@
+@if (onStorefront()) {
+  <app-site-nav />
+}
 <router-outlet></router-outlet>
-@if (showWhatsappButton()) {
+@if (onStorefront()) {
   <app-whatsapp-button />
 }
