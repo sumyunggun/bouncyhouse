@@ -337,6 +337,7 @@ features:
     roles: [admin, accounting]
     owns:
       - src/app/admin/bookings/**
+      - src/app/admin/data/admin-bookings.service.ts
     tables:
       read: [bookings, delivery_zones]
       written: [bookings]
@@ -360,6 +361,7 @@ features:
     roles: [admin]
     owns:
       - src/app/admin/inquiries/**
+      - src/app/admin/data/admin-inquiries.service.ts
     tables:
       read: [inquiries]
       written: [inquiries]
@@ -489,6 +491,7 @@ features:
     roles: [admin, content_writer]
     owns:
       - src/app/admin/reviews/**
+      - src/app/admin/data/reviews.data.ts
     tables:
       read: []
       written: []
@@ -508,6 +511,8 @@ features:
     roles: [admin, accounting]
     owns:
       - src/app/admin/quotes/**
+      - src/app/admin/data/quote.ts
+      - src/app/admin/data/quotes.service.ts
     tables:
       read: [quotes, bookings]
       written: [quotes]
@@ -532,6 +537,7 @@ features:
     roles: [admin, accounting]
     owns:
       - src/app/admin/invoices/**
+      - src/app/admin/data/invoices.data.ts
     tables:
       read: []
       written: []
