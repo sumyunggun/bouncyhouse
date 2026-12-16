@@ -447,11 +447,11 @@ describe('rows are deactivated, not deleted', () => {
     }
   });
 
-  test('accounting cannot reactivate a quote it cannot see', async () => {
+  test('a content writer cannot reactivate a review it cannot see', async () => {
     const result = await after(
-      (tx) => tx`update quotes set is_active = false where id = ${ID.quote}`,
-      'accounting',
-      (tx) => tx`update quotes set is_active = true where id = ${ID.quote}`,
+      (tx) => tx`update reviews set is_active = false where id = ${ID.reviewPending}`,
+      'writer',
+      (tx) => tx`update reviews set is_active = true where id = ${ID.reviewPending}`,
     );
     expect(result.count).toBe(0);
   });
@@ -467,5 +467,113 @@ describe('rows are deactivated, not deleted', () => {
       },
     );
     expect(active).toBe(true);
+  });
+});
+
+// Each Role deactivates and reactivates rows only in the tables it manages
+// (issues #39, #40, #41): Content Writer on content, Accounting on quotes,
+// invoices and receipts. Everyone else still sees only active rows.
+describe('the managing Role deactivates and reactivates its own records', () => {
+  // Deactivates the row as actor, then reads it back as actor and as each
+  // observer, then reactivates it as actor.
+  async function cycle(actor: Actor, table: string, id: string, observers: Actor[]) {
+    return as(db.sql, actor, async (tx) => {
+      const deactivated = (await tx`update ${tx(table)} set is_active = false where id = ${id}`).count;
+      const actorSees = (await tx`select id from ${tx(table)} where id = ${id}`).length;
+      const seen: Record<string, number> = {};
+      for (const observer of observers) {
+        await switchActor(tx, observer);
+        seen[observer] = (await tx`select id from ${tx(table)} where id = ${id}`).length;
+      }
+      await switchActor(tx, actor);
+      const reactivated = (await tx`update ${tx(table)} set is_active = true where id = ${id}`).count;
+      return { deactivated, actorSees, seen, reactivated };
+    });
+  }
+
+  test('a content writer deactivates and reactivates content, hidden from the public meanwhile', async () => {
+    expect(await cycle('writer', 'content', ID.content, ['anon', 'nonstaff', 'accounting'])).toEqual({
+      deactivated: 1,
+      actorSees: 1,
+      seen: { anon: 0, nonstaff: 0, accounting: 0 },
+      reactivated: 1,
+    });
+  });
+
+  for (const [table, id] of [
+    ['quotes', ID.quote],
+    ['invoices', ID.invoiceLeaf],
+    ['receipts', ID.receipt],
+  ] as const) {
+    test(`accounting deactivates and reactivates a row in ${table}, hidden from the content writer meanwhile`, async () => {
+      expect(await cycle('accounting', table, id, ['writer', 'nonstaff'])).toEqual({
+        deactivated: 1,
+        actorSees: 1,
+        seen: { writer: 0, nonstaff: 0 },
+        reactivated: 1,
+      });
+    });
+  }
+
+  test('a content writer still cannot deactivate a review', async () => {
+    const err = await errorOf(
+      as(db.sql, 'writer', (tx) => tx`update reviews set is_active = false where id = ${ID.reviewPending}`),
+    );
+    expect(err.message).toContain('violates row-level security policy');
+  });
+
+  test('a content writer cannot deactivate or reactivate a quote', async () => {
+    const counts = await after(
+      (tx) => tx`update invoices set is_active = false where id = ${ID.invoiceLeaf}`,
+      'writer',
+      async (tx) => [
+        (await tx`update quotes set is_active = false where id = ${ID.quote}`).count,
+        (await tx`update invoices set is_active = true where id = ${ID.invoiceLeaf}`).count,
+      ],
+    );
+    expect(counts).toEqual([0, 0]);
+  });
+
+  test('accounting still cannot see or reactivate inactive bookings and booking items', async () => {
+    const result = await after(
+      async (tx) => {
+        await tx`update bookings set is_active = false where id = ${ID.bookingLeaf}`;
+        await tx`update booking_items set is_active = false where id = ${ID.bookingItem}`;
+      },
+      'accounting',
+      async (tx) => ({
+        bookings: (await tx`select id from bookings where not is_active`).length,
+        bookingItems: (await tx`select id from booking_items where not is_active`).length,
+        reactivated: (await tx`update bookings set is_active = true where id = ${ID.bookingLeaf}`).count,
+      }),
+    );
+    expect(result).toEqual({ bookings: 0, bookingItems: 0, reactivated: 0 });
+  });
+
+  test('accounting cannot deactivate a booking', async () => {
+    const result = await as(db.sql, 'accounting', (tx) => tx`update bookings set is_active = false where id = ${ID.booking}`);
+    expect(result.count).toBe(0);
+  });
+
+  test('the events log records the content writer deactivating and reactivating content', async () => {
+    const events = await logged('writer', async (tx) => {
+      await tx`update content set is_active = false where id = ${ID.content}`;
+      await tx`update content set is_active = true where id = ${ID.content}`;
+    });
+    expect(events.map((e) => [e['actor_id'], e['actor_roles'], e['table_name'], e['row_id'], e['action'], e['changes']])).toEqual([
+      [ID.writer, ['content_writer'], 'content', { id: ID.content }, 'deactivate', { is_active: { old: true, new: false } }],
+      [ID.writer, ['content_writer'], 'content', { id: ID.content }, 'reactivate', { is_active: { old: false, new: true } }],
+    ]);
+  });
+
+  test('the events log records accounting deactivating and reactivating an invoice', async () => {
+    const events = await logged('accounting', async (tx) => {
+      await tx`update invoices set is_active = false where id = ${ID.invoiceLeaf}`;
+      await tx`update invoices set is_active = true where id = ${ID.invoiceLeaf}`;
+    });
+    expect(events.map((e) => [e['actor_id'], e['actor_roles'], e['table_name'], e['row_id'], e['action']])).toEqual([
+      [ID.accounting, ['accounting'], 'invoices', { id: ID.invoiceLeaf }, 'deactivate'],
+      [ID.accounting, ['accounting'], 'invoices', { id: ID.invoiceLeaf }, 'reactivate'],
+    ]);
   });
 });

@@ -19,8 +19,8 @@ export function hasRole(r: StaffRole): SQL {
   return sql.raw(`(select public.has_role('${r}'))`);
 }
 
-// Rows that have not been deactivated. Everyone but Admin works only with
-// these: a deactivated row is hidden from the public and from other Roles.
+// Rows that have not been deactivated. A deactivated row is hidden from the
+// public and from every Role except those that manage its table.
 export function active(table: string): SQL {
   return sql.raw(`"${table}"."is_active"`);
 }
@@ -30,16 +30,17 @@ export function hasRoleOnActive(table: string, r: StaffRole): SQL {
   return sql`${hasRole(r)} and ${active(table)}`;
 }
 
-// Full read/write on the table for holders of Role r. Admin sees every row
-// and may deactivate and reactivate; any other Role sees and writes only
-// active rows.
+// Full read/write on the table for holders of Role r, the Role that manages
+// it: they see every row, inactive ones included, and may deactivate and
+// reactivate. Admin manages every table; Content Writer manages content;
+// Accounting manages quotes, invoices and receipts. Other Roles get
+// roleSelect or a table-specific policy, limited to active rows.
 export function roleAll(table: string, r: StaffRole): PgPolicy {
-  const check = r === 'admin' ? hasRole(r) : hasRoleOnActive(table, r);
   return pgPolicy(`${table}_${r}_all`, {
     for: 'all',
     to: authenticatedRole,
-    using: check,
-    withCheck: check,
+    using: hasRole(r),
+    withCheck: hasRole(r),
   });
 }
 

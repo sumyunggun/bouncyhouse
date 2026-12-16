@@ -34,7 +34,7 @@ Entity definitions: see [GLOSSARY.md](../GLOSSARY.md). Below is the relational s
 Every table except `events_log` carries:
 
 - `date_created`, `created_by`, `date_modified`, `modified_by`. The database sets these from the signed-in user and the current time and ignores values sent by a client. Public submissions record `created_by` as null, meaning a public visitor.
-- `is_active` (default true). Nothing is hard-deleted by the public or staff: deleting means deactivating. Inactive rows are hidden from the public and from normal staff views; only Admin sees, deactivates and reactivates them. A deactivated Role on a Staff Account, or a deactivated Staff Account, grants nothing.
+- `is_active` (default true). Nothing is hard-deleted by the public or staff: deleting means deactivating. Inactive rows are hidden from the public and from normal staff views; only Admin, and the Role that manages the table (Content Writer on Content; Accounting on Quotes, Invoices and Receipts), sees, deactivates and reactivates them. A deactivated Role on a Staff Account, or a deactivated Staff Account, grants nothing.
 
 Every insert, update, deactivation and reactivation is written to `events_log` by the database itself, including changes made directly through the API: who (user id and Roles at the time, null for public), what (table, row, action, changed fields with old and new values) and when. Only Admin can read it; nobody can edit or delete it. CI fails if a table lacks the audit columns, `is_active`, or the logging trigger.
 
