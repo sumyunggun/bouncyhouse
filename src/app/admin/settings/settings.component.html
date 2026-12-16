@@ -1,16 +1,24 @@
 <section class="admin-section">
   <h1>Settings</h1>
+  @if (!canEdit()) {
+    <p class="settings-note">Only Admin can change Settings.</p>
+  }
   <form class="admin-form" (ngSubmit)="save()">
     <label for="whatsapp-number">WhatsApp number</label>
+    <p id="whatsapp-number-hint" class="settings-note">
+      The storefront's WhatsApp button opens a chat with this number. Leave it empty to hide the button.
+    </p>
     <input
       id="whatsapp-number"
       type="text"
+      inputmode="tel"
+      autocomplete="off"
       name="whatsappNumber"
+      aria-describedby="whatsapp-number-hint"
       [(ngModel)]="whatsappNumber"
+      [disabled]="!canEdit()"
     />
-    <button type="submit">Save</button>
+    <button type="submit" [disabled]="!canEdit() || saving()">Save</button>
   </form>
-  @if (savedMessage) {
-    <p>{{ savedMessage }}</p>
-  }
+  <p role="status">{{ message() }}</p>
 </section>

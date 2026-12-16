@@ -1,14 +1,11 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
+import { WhatsappNumberService } from '../../core/whatsapp-number.service';
 
-// Persistent wa.me click-to-chat button, shown on every page alongside the
-// forms, not replacing them (docs/spec.md §3, §5). No Business API — a
-// plain wa.me link, pre-filled with a generic opener.
-//
-// TODO: the phone number is a placeholder. It is a Setting only Admin
-// changes (docs/spec.md §5; key whatsapp_number in db/schema/settings.ts) —
-// once Settings has an admin UI and a public read endpoint (out of scope
-// this phase), fetch it from there instead of hardcoding it here.
-const PLACEHOLDER_WHATSAPP_NUMBER = '27000000000';
+// Persistent wa.me click-to-chat button, shown on every storefront page
+// alongside the forms, not replacing them (docs/spec.md §3, §5). No
+// Business API: a plain wa.me link to the WhatsApp number Admin sets in
+// Settings, pre-filled with a generic opener. Hidden while the number
+// loads, and when none is set.
 const GENERIC_OPENER = "Hi! I'd like to ask about bouncyhouse rentals.";
 
 @Component({
@@ -19,5 +16,14 @@ const GENERIC_OPENER = "Hi! I'd like to ask about bouncyhouse rentals.";
   styleUrl: './whatsapp-button.component.css',
 })
 export class WhatsappButtonComponent {
-  readonly href = `https://wa.me/${PLACEHOLDER_WHATSAPP_NUMBER}?text=${encodeURIComponent(GENERIC_OPENER)}`;
+  private readonly whatsappNumber = inject(WhatsappNumberService);
+
+  readonly href = computed(() => {
+    const number = this.whatsappNumber.number();
+    return number ? `https://wa.me/${number}?text=${encodeURIComponent(GENERIC_OPENER)}` : null;
+  });
+
+  constructor() {
+    void this.whatsappNumber.load();
+  }
 }
