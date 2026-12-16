@@ -249,3 +249,24 @@ h3 {
   background: var(--brand-pink-soft);
   color: var(--ink-black);
 }
+
+/* Grid of fixed-size catalog cards: 3 across on desktop, 2 on tablet, 1
+   on mobile; the card sets its own size. */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: center;
+  gap: var(--space-24);
+}
+
+@media (max-width: 1159px) {
+  .card-grid {
+    grid-template-columns: repeat(2, auto);
+  }
+}
+
+@media (max-width: 763px) {
+  .card-grid {
+    grid-template-columns: auto;
+  }
+}

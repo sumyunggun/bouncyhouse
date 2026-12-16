@@ -5,7 +5,7 @@ import { CatalogItemCardComponent } from '../../shared/catalog-item-card/catalog
 import { CatalogService } from '../../core/catalog.service';
 import { CatalogItem } from '../../core/catalog-item.model';
 
-const FEATURED_COUNT = 4;
+const FEATURED_COUNT = 6;
 
 @Component({
   selector: 'app-landing',

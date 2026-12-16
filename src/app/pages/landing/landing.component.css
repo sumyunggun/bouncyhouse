@@ -1,55 +1,10 @@
-.delivery-blurb {
-  padding: var(--space-24) var(--space-32) 0;
-  color: var(--ink-muted);
-}
-
-.hero-ctas {
+.more {
   display: flex;
-  gap: var(--space-16);
-}
-
-.cta {
-  display: inline-block;
-  border-radius: var(--radius-pill);
-  padding: var(--space-12) var(--space-24);
-  font-family: var(--font-body);
-  font-size: var(--type-label-size);
-  font-weight: var(--type-label-weight);
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.cta-primary {
-  background: var(--brand-pink-deep);
-  color: var(--surface-200);
-  border: none;
-}
-
-.cta-secondary {
-  background: transparent;
-  color: var(--surface-200);
-  border: 1px solid var(--surface-200);
-}
-
-.showcase {
-  padding: var(--space-32);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-24);
-}
-
-.showcase-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--space-24);
-}
-
-.showcase .cta-secondary {
-  align-self: flex-start;
-  border-color: var(--brand-purple);
-  color: var(--brand-purple);
+  justify-content: center;
+  margin-top: var(--space-48);
 }
 
 .error {
   color: var(--brand-pink-deep);
+  text-align: center;
 }

@@ -1,7 +1,12 @@
-<article class="card">
-  <div class="image-placeholder" aria-hidden="true"></div>
-  <h3>{{ item.name }}</h3>
-  <p class="price">{{ item.price | currency: 'ZAR ' : 'symbol' : '1.0-0' }}</p>
-  <p class="description">{{ item.description }}</p>
-  <button type="button" class="cta" (click)="ctaClick.emit(item)">{{ ctaLabel }}</button>
+<article class="card" [class.featured]="featured">
+  <div class="media">
+    <img [src]="image" alt="" width="400" height="400" loading="lazy" />
+    <span class="tag">{{ kindLabel }}</span>
+    <a routerLink="/book" class="action" [attr.aria-label]="'Request a Booking for ' + item.name">→</a>
+  </div>
+  <div class="info">
+    <h3 class="name" [title]="item.name">{{ item.name }}</h3>
+    <p class="price">{{ item.price | currency: 'ZAR ' : 'symbol' : '1.0-0' }}</p>
+    <p class="description">{{ item.description }}</p>
+  </div>
 </article>

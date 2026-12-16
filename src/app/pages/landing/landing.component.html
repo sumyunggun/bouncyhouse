@@ -1,27 +1,24 @@
 <app-hero />
 
-<section class="delivery-blurb">
-  <p>
-    We deliver across North West — <strong>Local</strong> delivery is free.
-    Further out, we'll quote delivery on application once we know your
-    location.
-  </p>
-</section>
+<section class="section showcase" aria-labelledby="offer-heading">
+  <div class="section-inner">
+    <p class="eyebrow headline-centered">What we offer / 01</p>
+    <h2 id="offer-heading" class="headline headline-centered">Everything for the <em>party.</em></h2>
 
-<section class="showcase">
-  <h2>What we offer</h2>
+    @if (loadError) {
+      <p class="error">{{ loadError }}</p>
+    } @else if (featuredItems.length === 0) {
+      <p class="headline-centered">Loading our catalog…</p>
+    } @else {
+      <div class="card-grid">
+        @for (item of featuredItems; track item.id) {
+          <app-catalog-item-card [item]="item" [featured]="item.kind === 'bar_service'" />
+        }
+      </div>
+    }
 
-  @if (loadError) {
-    <p class="error">{{ loadError }}</p>
-  } @else if (featuredItems.length === 0) {
-    <p>Loading our catalog…</p>
-  } @else {
-    <div class="showcase-grid">
-      @for (item of featuredItems; track item.id) {
-        <app-catalog-item-card [item]="item" ctaLabel="See details" />
-      }
+    <div class="more">
+      <a routerLink="/products" class="pill pill-soft">See the full catalog ↗</a>
     </div>
-  }
-
-  <a routerLink="/products" class="cta cta-secondary">See the full catalog</a>
+  </div>
 </section>

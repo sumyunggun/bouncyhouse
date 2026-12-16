@@ -1,30 +1,88 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-
+import { provideRouter } from '@angular/router';
+import { CatalogItem } from '../../core/catalog-item.model';
 import { CatalogItemCardComponent } from './catalog-item-card.component';
 
+const SHORT: CatalogItem = { id: '1', name: 'Generator', description: 'Power.', price: 500, kind: 'equipment' };
+const LONG: CatalogItem = {
+  id: '2',
+  name: 'A very long Catalog Item name that would wrap over several lines in a flexible card',
+  description:
+    'A long description that runs on and on, well past the two lines the card has room for, so it must be clamped rather than make this card taller than the others in its row.',
+  price: 12500,
+  kind: 'bar_service',
+};
+
+@Component({
+  imports: [CatalogItemCardComponent],
+  template: `
+    <div style="display: flex; align-items: flex-start; gap: 8px">
+      <app-catalog-item-card [item]="short" />
+      <app-catalog-item-card [item]="long" [featured]="true" />
+    </div>
+  `,
+})
+class TwoCardsComponent {
+  short = SHORT;
+  long = LONG;
+}
+
 describe('CatalogItemCardComponent', () => {
-  let component: CatalogItemCardComponent;
-  let fixture: ComponentFixture<CatalogItemCardComponent>;
+  let fixture: ComponentFixture<TwoCardsComponent>;
+  let cards: HTMLElement[];
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [CatalogItemCardComponent]
-    })
-    .compileComponents();
+      imports: [TwoCardsComponent],
+      providers: [provideRouter([])],
+    }).compileComponents();
 
-    fixture = TestBed.createComponent(CatalogItemCardComponent);
-    component = fixture.componentInstance;
-    component.item = {
-      id: '1',
-      name: 'Jumping Castle',
-      description: 'Classic inflatable jumping castle.',
-      price: 850,
-      kind: 'equipment',
-    };
+    fixture = TestBed.createComponent(TwoCardsComponent);
     fixture.detectChanges();
+    cards = [...fixture.nativeElement.querySelectorAll('app-catalog-item-card')];
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('shows the name, price and description', () => {
+    expect(cards[0].querySelector('h3')?.textContent?.trim()).toBe('Generator');
+    expect(cards[0].querySelector('.price')?.textContent).toContain('500');
+    expect(cards[0].querySelector('.description')?.textContent?.trim()).toBe('Power.');
+  });
+
+  it('carries the fixed-size class', () => {
+    for (const card of cards) {
+      expect(card.classList).toContain('fixed-size');
+    }
+  });
+
+  it('renders every card at the same width and height whatever the text length', () => {
+    const [a, b] = cards.map((card) => card.getBoundingClientRect());
+    expect(a.width).toBeGreaterThan(0);
+    expect(a.height).toBeGreaterThan(0);
+    expect(b.width).toBe(a.width);
+    expect(b.height).toBe(a.height);
+    const inner = cards.map((card) => card.querySelector('article')!.getBoundingClientRect());
+    expect(inner[1].height).toBe(inner[0].height);
+  });
+
+  it('uses the placeholder drawing for the item', () => {
+    expect(cards[0].querySelector('img')?.getAttribute('src')).toBe('placeholders/generator.svg');
+    expect(cards[1].querySelector('img')?.getAttribute('src')).toBe('placeholders/generic.svg');
+  });
+
+  it('links each card to the booking form with an item-specific label', () => {
+    const action = cards[0].querySelector('a.action');
+    expect(action?.getAttribute('href')).toBe('/book');
+    expect(action?.getAttribute('aria-label')).toBe('Request a Booking for Generator');
+  });
+
+  it('marks only the featured card', () => {
+    expect(cards[0].querySelector('article')?.classList).not.toContain('featured');
+    expect(cards[1].querySelector('article')?.classList).toContain('featured');
+  });
+
+  it('labels the item kind', () => {
+    expect(cards[0].querySelector('.tag')?.textContent?.trim()).toBe('Equipment');
+    expect(cards[1].querySelector('.tag')?.textContent?.trim()).toBe('Bar service');
   });
 });
