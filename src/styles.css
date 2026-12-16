@@ -299,3 +299,79 @@ h3 {
   text-align: center;
   text-transform: uppercase;
 }
+
+/* Form pages (Book, Inquire): intro on the left, a bordered form card
+   with a hard shadow on the right. */
+.form-page {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 480px);
+  align-items: start;
+  gap: var(--space-64);
+}
+
+.form-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  padding: var(--space-32);
+  border: var(--rule);
+  background: var(--surface-200);
+  color: var(--ink-black);
+  box-shadow: var(--shadow-hard);
+}
+
+.form-card label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+}
+
+.form-card input,
+.form-card select,
+.form-card textarea {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: var(--space-8) var(--space-12);
+  border: var(--rule);
+  border-radius: 0;
+  background: var(--surface-100);
+  color: var(--ink-black);
+  font-family: var(--font-body);
+  font-size: var(--type-body-size);
+}
+
+.form-card input:focus-visible,
+.form-card select:focus-visible,
+.form-card textarea:focus-visible {
+  outline: 2px solid var(--brand-pink-deep);
+  outline-offset: 1px;
+}
+
+.form-card .pill {
+  align-self: flex-start;
+  margin-top: var(--space-8);
+}
+
+.field-error {
+  margin: 0;
+  color: var(--brand-pink-deep);
+  font-size: var(--type-caption-size);
+}
+
+/* A bordered note block on the pink tint. */
+.note {
+  margin: 0;
+  padding: var(--space-16) var(--space-24);
+  border: var(--rule);
+  background: var(--surface-pink-tint);
+  color: var(--ink-black);
+}
+
+@media (max-width: 860px) {
+  .form-page {
+    grid-template-columns: 1fr;
+    gap: var(--space-32);
+  }
+}

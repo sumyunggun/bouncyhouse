@@ -2,6 +2,12 @@
   border-top: none;
 }
 
+.lede {
+  margin-left: auto;
+  margin-right: auto;
+  text-align: center;
+}
+
 .lede a {
   color: var(--brand-pink-deep);
 }
