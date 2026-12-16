@@ -1,35 +1,46 @@
-/* Global styles. Design tokens below — see the design system link in
-   docs/spec.md §6 for full rationale/usage rules and component previews.
-   This phase: tokens only, not a component library. */
+/* Global styles: design tokens, then the storefront's shared visual
+   language (section shell, eyebrow, headline, pills). docs/spec.md §6
+   describes the direction these implement. */
 
 :root {
   /* Colors */
   --surface-100: #fbf8f5;
   --surface-200: #ffffff;
   --surface-pink-tint: #fbe7ee;
+  /* Soft lavender block colour (features panel, Reviews block). */
+  --surface-lavender: #e6dcf3;
   --ink: #3a2e28;
   --ink-muted: #8c8178;
+  /* Near-black for storefront text, 1px rules, hard shadows, the marquee
+     and the footer. */
+  --ink-black: #141016;
   /* --brand-pink is for fills and large display text only: white on it is
      3.25:1. --brand-pink-deep is the brand pink at 45% lightness (same hue
      and saturation) and carries every pink button fill and pink text; the
      pairs it must meet are checked by scripts/contrast.test.ts. */
   --brand-pink: #df678c;
   --brand-pink-deep: #be2856;
+  /* Light pink for accent text on deep purple and near-black. */
+  --brand-pink-soft: #f7b5ca;
   --brand-purple: #3d155f;
   --border: #ece4dd;
 
-  /* Fonts */
-  --font-display: 'Poppins', sans-serif;
+  /* Fonts: a condensed grotesk for headlines (Archivo at 62% width), an
+     italic serif for one or two contrast words per headline, Work Sans for
+     body copy. */
+  --font-display: 'Archivo', 'Arial Narrow', sans-serif;
+  --font-display-stretch: 62%;
+  --font-serif: 'DM Serif Display', Georgia, serif;
   --font-body: 'Work Sans', sans-serif;
 
   /* Type scale: size / line-height / weight */
   --type-display-xl-size: 56px;
   --type-display-xl-line: 58px;
-  --type-display-xl-weight: 800;
+  --type-display-xl-weight: 700;
 
   --type-display-lg-size: 40px;
   --type-display-lg-line: 44px;
-  --type-display-lg-weight: 800;
+  --type-display-lg-weight: 700;
 
   --type-display-md-size: 28px;
   --type-display-md-line: 32px;
@@ -60,12 +71,33 @@
   --space-32: 32px;
   --space-48: 48px;
   --space-64: 64px;
+  --space-96: 96px;
 
-  /* Radius — every button/CTA/chip uses --radius-pill, no exceptions */
+  /* Storefront layout: content width, side gutter, nav bar height (the
+     full-screen hero subtracts it). */
+  --content-width: 1104px;
+  --gutter: clamp(16px, 6.5vw, 88px);
+  --nav-height: 72px;
+
+  /* Lines and hard offset shadows (no blur). */
+  --rule: 1px solid var(--ink-black);
+  --shadow-hard: 8px 8px 0 var(--ink-black);
+  --shadow-hard-sm: 4px 4px 0 var(--ink-black);
+
+  /* Radius: every button/CTA/chip uses --radius-pill. Storefront blocks
+     and cards are square-cornered. */
   --radius-sm: 6px;
   --radius-md: 12px;
   --radius-lg: 24px;
   --radius-pill: 9999px;
+}
+
+/* Below this width the nav wraps to two rows (brand + Menu, then Request a
+   Booking); see site-nav.component.css. */
+@media (max-width: 720px) {
+  :root {
+    --nav-height: 116px;
+  }
 }
 
 html,
@@ -84,5 +116,132 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
+  font-stretch: var(--font-display-stretch);
   margin: 0;
+}
+
+/* ---- Storefront visual language ---- */
+
+/* A full-width band with a 1px rule on top and the content centred. */
+.section {
+  border-top: var(--rule);
+  padding: var(--space-96) var(--gutter);
+  background: var(--surface-100);
+  color: var(--ink-black);
+}
+
+.section-inner {
+  max-width: var(--content-width);
+  margin: 0 auto;
+}
+
+/* Small uppercase label numbered per section: "WHAT WE OFFER / 01". */
+.eyebrow {
+  margin: 0 0 var(--space-16);
+  font-family: var(--font-body);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Big tight condensed headline; <em> words switch to the italic serif. */
+.headline {
+  margin: 0 0 var(--space-32);
+  font-family: var(--font-display);
+  font-stretch: var(--font-display-stretch);
+  font-weight: 700;
+  font-size: clamp(44px, 6.4vw, 84px);
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+}
+
+.headline em {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}
+
+.headline-centered {
+  text-align: center;
+}
+
+.lede {
+  margin: 0 0 var(--space-32);
+  max-width: 42ch;
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
+}
+
+/* Pills. The primary pill carries a round arrow badge on its right and a
+   hard offset shadow. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-12);
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 0 var(--space-24);
+  border: var(--rule);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-body);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  font-weight: var(--type-label-weight);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pill:focus-visible {
+  outline: 2px solid var(--ink-black);
+  outline-offset: 3px;
+}
+
+.pill-primary {
+  padding-right: var(--space-8);
+  background: var(--brand-pink-deep);
+  color: var(--surface-200);
+  box-shadow: var(--shadow-hard-sm);
+}
+
+.pill-primary:hover {
+  background: var(--brand-purple);
+  color: var(--surface-200);
+}
+
+.pill-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-200);
+  color: var(--ink-black);
+  font-size: 16px;
+}
+
+.pill-secondary {
+  background: transparent;
+  color: inherit;
+  border-color: currentColor;
+}
+
+.pill-secondary:hover {
+  background: var(--surface-200);
+  color: var(--ink-black);
+}
+
+.pill-soft {
+  background: var(--brand-pink);
+  color: var(--ink-black);
+}
+
+.pill-soft:hover {
+  background: var(--brand-pink-soft);
+  color: var(--ink-black);
 }
