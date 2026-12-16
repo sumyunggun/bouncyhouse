@@ -1,5 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { HeroComponent } from './hero/hero.component';
 import { CatalogItemCardComponent } from '../../shared/catalog-item-card/catalog-item-card.component';
 import { CatalogService } from '../../core/catalog.service';
 import { CatalogItem } from '../../core/catalog-item.model';
@@ -9,7 +10,7 @@ const FEATURED_COUNT = 4;
 @Component({
   selector: 'app-landing',
   standalone: true,
-  imports: [RouterLink, CatalogItemCardComponent],
+  imports: [RouterLink, HeroComponent, CatalogItemCardComponent],
   templateUrl: './landing.component.html',
   styleUrl: './landing.component.css',
 })
