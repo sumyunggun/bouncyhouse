@@ -140,20 +140,20 @@ describe('a Staff Account is only given an active Role', () => {
 });
 
 describe('deactivating a Role revokes it for everyone holding it', () => {
-  const deactivateWriterRole = (tx: Tx) => tx`update roles set is_active = false where key = 'content_writer'`;
+  const deactivateContentWriterRole = (tx: Tx) => tx`update roles set is_active = false where key = 'content_writer'`;
 
   test('no holder of a deactivated Role has it any more', async () => {
     const holds = await after(deactivateAccountingRole, 'accounting', async (tx) => {
-      const own = (await tx`select public.has_role('accounting') as holds`)[0]['holds'];
+      const [own] = await tx`select public.has_role('accounting') as holds`;
       await switchActor(tx, 'multi');
-      const multi = (await tx`select public.has_role('accounting') as holds`)[0]['holds'];
-      return { own, multi };
+      const [multi] = await tx`select public.has_role('accounting') as holds`;
+      return { own: own['holds'], multi: multi['holds'] };
     });
     expect(holds).toEqual({ own: false, multi: false });
   });
 
-  test('a writer loses content access when Content Writer is deactivated', async () => {
-    const result = await after(deactivateWriterRole, 'writer', async (tx) => ({
+  test('a Content Writer loses content access when the Role is deactivated', async () => {
+    const result = await after(deactivateContentWriterRole, 'writer', async (tx) => ({
       reviews: (await tx`select id from reviews order by id`).map((r) => r['id']),
       updated: (await tx`update content set value = 'x' where id = ${ID.content}`).count,
     }));
@@ -191,7 +191,7 @@ describe('deactivating a Role revokes it for everyone holding it', () => {
     expect(quotes).toEqual([ID.quote]);
   });
 
-  test('a staff member reading their own Roles no longer sees a deactivated one', async () => {
+  test('a Staff Account reading its own Roles no longer sees a deactivated one', async () => {
     const roles = await after(deactivateAccountingRole, 'multi', async (tx) =>
       (await tx`select role from staff_roles order by role`).map((r) => r['role']),
     );

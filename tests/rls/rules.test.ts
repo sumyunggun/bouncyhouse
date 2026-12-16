@@ -329,7 +329,7 @@ describe('held_roles()', () => {
   });
 
   test('lists only the caller’s own Roles', async () => {
-    const rows = await as(db.sql, 'multi', (tx) => tx`select r from public.held_roles() as r`);
+    const rows = await as(db.sql, 'multi', (tx) => tx`select r from public.held_roles() as r order by r`);
     expect(rows.map((row) => row['r'])).toEqual(['content_writer', 'accounting']);
   });
 
