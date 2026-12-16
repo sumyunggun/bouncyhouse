@@ -1,0 +1,4 @@
+ALTER POLICY "content_content_writer_all" ON "content" TO authenticated USING ((select public.has_role('content_writer'))) WITH CHECK ((select public.has_role('content_writer')));--> statement-breakpoint
+ALTER POLICY "invoices_accounting_all" ON "invoices" TO authenticated USING ((select public.has_role('accounting'))) WITH CHECK ((select public.has_role('accounting')));--> statement-breakpoint
+ALTER POLICY "quotes_accounting_all" ON "quotes" TO authenticated USING ((select public.has_role('accounting'))) WITH CHECK ((select public.has_role('accounting')));--> statement-breakpoint
+ALTER POLICY "receipts_accounting_all" ON "receipts" TO authenticated USING ((select public.has_role('accounting'))) WITH CHECK ((select public.has_role('accounting')));

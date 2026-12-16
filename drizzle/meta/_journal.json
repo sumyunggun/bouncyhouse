@@ -50,6 +50,13 @@
       "when": 1797379851189,
       "tag": "0006_audit_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797380848245,
+      "tag": "0007_managing_roles_deactivate",
+      "breakpoints": true
     }
   ]
 }
