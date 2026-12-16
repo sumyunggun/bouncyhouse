@@ -85,6 +85,54 @@ describe('AdminHomeComponent', () => {
     expect(root.textContent).toContain('Open quotes');
   });
 
+  function kpiTexts(root: HTMLElement): string[] {
+    return Array.from(root.querySelectorAll('a.kpi')).map((kpi) =>
+      (kpi.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    );
+  }
+
+  it('computes the Accounting Quote KPIs from the Quotes in the database', async () => {
+    supabase = FakeSupabase.signedInWith(['accounting']);
+    supabase.seed('quotes', { customer_name: 'A', amount: 2400, status: 'sent' });
+    supabase.seed('quotes', { customer_name: 'B', amount: 3150.5, status: 'draft' });
+    supabase.seed('quotes', { customer_name: 'C', amount: 5600, status: 'accepted' });
+    supabase.seed('quotes', { customer_name: 'D', amount: 999, status: 'draft', is_active: false });
+    const root = await render(['accounting']);
+    expect(kpiTexts(root)).toContain('2Open quotes (draft or sent)');
+    expect(kpiTexts(root)).toContain('R5550.5Value of open quotes');
+  });
+
+  it('shows zero Quote KPIs when there are no Quotes', async () => {
+    const root = await render(['accounting']);
+    expect(kpiTexts(root)).toContain('0Open quotes (draft or sent)');
+  });
+
+  it('says so when the Quote figures cannot be loaded, and reloads on retry', async () => {
+    supabase = FakeSupabase.signedInWith(['accounting']);
+    supabase.seed('quotes', { customer_name: 'A', amount: 100, status: 'draft' });
+    supabase.failingTables.add('quotes');
+    const fixture = await create(['accounting']);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('Could not load quote figures');
+
+    supabase.failingTables.delete('quotes');
+    (Array.from(root.querySelectorAll('button')).find((b) => b.textContent?.includes('Try again')) as HTMLElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(kpiTexts(root)).toContain('1Open quotes (draft or sent)');
+  });
+
+  it('does not read Quotes for a Content Writer', async () => {
+    supabase = FakeSupabase.signedInWith(['content_writer']);
+    supabase.seed('quotes', { customer_name: 'A', amount: 100, status: 'draft' });
+    supabase.failingTables.add('quotes');
+    const root = await render(['content_writer']);
+    expect(root.textContent).not.toContain('quote');
+    expect(root.textContent).not.toContain('Quote');
+  });
+
   it('renders only the pending Reviews panel for Content Writer', async () => {
     const root = await render(['content_writer']);
     expect(renderedPanels(root)).toEqual(['content_writer']);
