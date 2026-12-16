@@ -1,0 +1,115 @@
+.site-header {
+  background: var(--surface-200);
+  border-bottom: 1px solid var(--border);
+}
+
+.site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12) var(--space-24);
+  padding: var(--space-12) var(--space-32);
+}
+
+.brand {
+  font-family: var(--font-display);
+  font-size: var(--type-display-md-size);
+  line-height: var(--type-display-md-line);
+  font-weight: var(--type-display-xl-weight);
+  color: var(--brand-purple);
+  text-decoration: none;
+}
+
+.links {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Every clickable action is a pill (docs/spec.md §6), nav links included. */
+.links a,
+.menu-toggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  box-sizing: border-box;
+  border-radius: var(--radius-pill);
+  padding: 0 var(--space-16);
+  font-family: var(--font-body);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  text-decoration: none;
+}
+
+.links a {
+  color: var(--ink);
+}
+
+.links a:hover,
+.links a.active {
+  background: var(--surface-pink-tint);
+  color: var(--brand-purple);
+}
+
+.links a.cta-primary {
+  padding: 0 var(--space-24);
+  background: var(--brand-pink);
+  color: var(--surface-200);
+}
+
+.links a.cta-primary:hover,
+.links a.cta-primary.active {
+  background: var(--brand-pink-deep);
+  color: var(--surface-200);
+}
+
+.links a:focus-visible,
+.brand:focus-visible,
+.menu-toggle:focus-visible {
+  outline: 2px solid var(--brand-purple);
+  outline-offset: 2px;
+}
+
+.menu-toggle {
+  display: none;
+  border: 1px solid var(--brand-purple);
+  background: transparent;
+  color: var(--brand-purple);
+  cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  .site-nav {
+    padding: var(--space-12) var(--space-16);
+  }
+
+  .menu-toggle {
+    display: inline-flex;
+  }
+
+  .links {
+    display: none;
+    flex-basis: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    padding-bottom: var(--space-8);
+  }
+
+  .links.open {
+    display: flex;
+  }
+
+  .links a {
+    display: flex;
+    width: 100%;
+  }
+
+  .links a.cta-primary {
+    justify-content: center;
+    margin-top: var(--space-8);
+  }
+}

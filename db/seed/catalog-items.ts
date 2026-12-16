@@ -1,7 +1,7 @@
 import { db } from '../client';
 import { catalogItems } from '../schema';
 
-// Seed for catalog_items — the 8 merged Catalog Items (docs/spec.md §1/§2,
+// Seed for catalog_items — the 8 merged Catalog Items (docs/spec.md §1,
 // GLOSSARY.md "Catalog Item"): the original 4 equipment types + Bar
 // Service, plus Stretch Tent, Tables & Chairs and Themed Decorations added
 // per the owner's actual business card.
