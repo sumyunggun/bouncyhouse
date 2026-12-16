@@ -72,16 +72,16 @@ Prototype (throwaway, not merged): `prototype/admin-dashboard` branch, https://c
 
 ## 6. Visual design direction
 
-Design system: https://claude.ai/artifact/82RiefZbnbVXp3vSwFxz2U
+An editorial, colour-blocked storefront: square-cornered blocks with thin near-black rules, big condensed headlines, and pill buttons. Tokens live in `src/styles.css`; every text and fill pair is checked for WCAG AA by `scripts/contrast.test.ts`.
 
-Built from the business's real brand assets (logo, business card, splash artwork), with a bold colour-blocked landing style. In brief:
-
-- Palette: brand pink `#DF678C` and deep purple `#3D155F` (taken from the logo and business card), warm off-white background, warm dark-brown ink.
-- Type: Poppins (display, bold/extra-bold) + Work Sans (body).
-- Every clickable action is a pill shape (`radius-pill`).
-- One decorative motif: a smooth, rounded paint blob in brand pink or purple, marking a single callout per screen (price, rating). Calmer than the business's printed splatter artwork; never tiled or used as texture, and not used in the admin area.
-
-Full tokens, usage rules and component previews (CTA button, catalog item card, paint-splash badge) live in the design system link above, not duplicated here.
+- Palette: brand pink `#DF678C` and deep purple `#3D155F` (from the logo and business card), with a soft lavender block colour, a warm off-white page and near-black ink. Brand pink is a fill (white text on it fails AA); `#BE2856` carries pink buttons and pink text. Text on deep purple and on near-black is white or a light pink.
+- Type: Bricolage Grotesque at its condensed width for headlines, with one or two words per headline in DM Serif Display italic for contrast; Work Sans for body copy. Small uppercase eyebrow labels, numbered per landing section.
+- Shape: blocks and cards are square with 1px near-black borders, and sections are separated by full-width 1px rules. Hard offset shadows (no blur) mark the one featured card and the primary pill.
+- Every clickable action is a pill; the primary pill carries a round arrow badge.
+- Catalog cards are one fixed size per breakpoint whatever their text, in a grid of 3, 2 or 1 across.
+- The landing hero fills the first screen below the nav: deep purple copy block with both CTAs, a full-bleed image, a rotated starburst sticker over the seam and a ticker strip.
+- Images are local placeholder illustrations in brand colours until real photos exist; no stock photos.
+- Reviews appear only when approved Reviews exist; the storefront never shows invented reviews, names or ratings.
 
 ## 7. Open — TBD before this spec is final
 
