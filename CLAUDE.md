@@ -42,4 +42,9 @@ Check workers' branches while they run, and move a struggling worker up a model 
 - Apply migrations with `bun run db:migrate` only after the migration set includes row-level security and grants for every table it creates. A table must never be reachable through the public API without its policies.
 - This project does **not** grant table privileges to `anon`/`authenticated` by default. Every new table needs explicit grants in its migration, and the RLS test bootstrap mirrors these defaults so a missing grant fails the tests.
 - Never edit an applied migration; add a new one.
+
+## Tests against Supabase
+
+- Specs never mock the Supabase client or app services by hand. Use the single fake in `src/app/core/testing/fake-supabase.ts`; it mirrors row-level security per table as `tests/rls/matrix.test.ts` asserts.
+- A feature that needs a new table in the fake adds that table to the existing store and access model. Never start a second fake or a per-feature fake file.
 - Every table except `events_log` must have the audit columns, `is_active`, and the audit and events-log triggers; a test enforces it.
