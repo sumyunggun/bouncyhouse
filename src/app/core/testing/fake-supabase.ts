@@ -1,6 +1,7 @@
 import { AuthApiError, SupabaseClient } from '@supabase/supabase-js';
 import { Role } from '../auth.service';
 import { SupabaseService } from '../supabase.service';
+import { FakeQuery, FakeRow, FakeTableHost } from './fake-tables';
 
 // In-memory stand-in for the parts of the Supabase client that AuthService
 // uses: Auth (session, password sign-in, sign-out, auth events) and the
@@ -8,7 +9,9 @@ import { SupabaseService } from '../supabase.service';
 // ({ data, error }), and wrong credentials fail the way Supabase Auth does
 // (AuthApiError, status 400, code 'invalid_credentials'). Role rows are
 // returned only for the signed-in user, after a network-like delay. A failed sign-out request clears
-// the stored session only with scope 'local', as auth-js does.
+// the stored session only with scope 'local', as auth-js does. Other
+// tables are in-memory, with their row-level security (see fake-tables.ts);
+// seed them with `withRows`.
 export interface FakeStaffAccount {
   id: string;
   email: string;
@@ -22,12 +25,14 @@ interface FakeSession {
 
 type AuthListener = (event: string, session: FakeSession | null) => void;
 
-export class FakeSupabase {
+export class FakeSupabase implements FakeTableHost {
   session: FakeSession | null = null;
   signInFailure: 'network' | 'rate-limit' | null = null;
   rolesQueryFails = false;
   signOutRequestFails = false;
   rolesQueryCount = 0;
+  readonly failingTables = new Set<string>();
+  private readonly tables = new Map<string, FakeRow[]>();
   private readonly listeners: AuthListener[] = [];
 
   constructor(private readonly users: FakeStaffAccount[] = []) {}
@@ -38,6 +43,22 @@ export class FakeSupabase {
     return new FakeSupabase([
       { id: 'u-staff', email: 'staff@example.com', password: 'right-pass', roles },
     ]).signInAs('staff@example.com');
+  }
+
+  withRows(table: string, rows: FakeRow[]): this {
+    this.rows(table).push(...rows.map((row) => ({ is_active: true, ...row })));
+    return this;
+  }
+
+  rows(table: string): FakeRow[] {
+    if (!this.tables.has(table)) {
+      this.tables.set(table, []);
+    }
+    return this.tables.get(table) as FakeRow[];
+  }
+
+  sessionRoles(): Role[] {
+    return this.users.find((user) => user.id === this.session?.user.id)?.roles ?? [];
   }
 
   signInAs(email: string): this {
@@ -109,13 +130,18 @@ export class FakeSupabase {
         };
       },
     },
-    from: (table: string) => ({
+    from: (table: string) =>
+      table === 'staff_roles' ? this.staffRolesQuery() : new FakeQuery(this, table),
+  };
+
+  private staffRolesQuery() {
+    return {
       select: () => ({
         eq: async (column: string, value: string) => {
           this.rolesQueryCount++;
           await new Promise((resolve) => setTimeout(resolve, 5));
-          if (table !== 'staff_roles' || column !== 'staff_account_id') {
-            throw new Error(`FakeSupabase does not model ${table}.${column}`);
+          if (column !== 'staff_account_id') {
+            throw new Error(`FakeSupabase does not model staff_roles.${column}`);
           }
           if (this.rolesQueryFails) {
             return { data: null, error: { message: 'connection lost', code: '08006' } };
@@ -127,8 +153,8 @@ export class FakeSupabase {
           return { data: rows, error: null };
         },
       }),
-    }),
-  };
+    };
+  }
 
   provider() {
     return {

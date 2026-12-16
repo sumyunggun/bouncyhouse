@@ -19,7 +19,8 @@ export class CatalogService {
   async getAll(): Promise<CatalogItem[]> {
     const { data, error } = await this.supabaseService.client
       .from('catalog_items')
-      .select('id, name, description, price, kind');
+      .select('id, name, description, price, kind')
+      .eq('is_active', true);
 
     if (error) {
       throw new Error(`Failed to load Catalog Items: ${error.message}`);
