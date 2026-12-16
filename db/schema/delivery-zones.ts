@@ -1,4 +1,5 @@
 import { pgTable, text, numeric, uuid } from 'drizzle-orm/pg-core';
+import { audited } from './audit';
 import { publicSelect, roleAll } from './rls';
 
 // Delivery Zone — a named, flat-rate area used to price delivery for a Booking.
@@ -17,6 +18,7 @@ export const deliveryZones = pgTable(
     id: uuid('id').defaultRandom().primaryKey(),
     name: text('name').notNull(),
     fee: numeric('fee', { precision: 10, scale: 2 }), // nullable = POA
+    ...audited(),
   },
   () => [
     publicSelect('delivery_zones'),

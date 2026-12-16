@@ -1,6 +1,8 @@
-# bouncyhouse — handoff spec (DRAFT, partial)
+# bouncyhouse — spec
 
-Status: **partial handoff**. Compiled from the resolved tickets on the [wayfinder map](https://github.com/sumyunggun/bouncyhouse/issues/2). Two decisions are still open and marked **TBD** below — everything else is settled. This doc gets finalized once [Decide payment provider for deposits](https://github.com/sumyunggun/bouncyhouse/issues/4) and [Define delivery zone boundaries and POA cutoff](https://github.com/sumyunggun/bouncyhouse/issues/6) close.
+Status: **in build**. Compiled from the resolved tickets on the [wayfinder map](https://github.com/sumyunggun/bouncyhouse/issues/2), then amended by owner decisions made during the build. Two decisions are still open and marked **TBD** below: [Decide payment provider for deposits](https://github.com/sumyunggun/bouncyhouse/issues/4) and [Define delivery zone boundaries and POA cutoff](https://github.com/sumyunggun/bouncyhouse/issues/6).
+
+Build work is tracked as GitHub issues labelled `ready-for-agent` (#29 onward), each with acceptance criteria and native blocking links. This spec states what the system is; the tickets state what is left to build. When a ticket changes a decision recorded here, update this file in the same PR.
 
 Terminology throughout follows [GLOSSARY.md](../GLOSSARY.md) — read that first.
 
@@ -15,18 +17,40 @@ Entity definitions: see [GLOSSARY.md](../GLOSSARY.md). Below is the relational s
 - **Customer** — not a stored account; captured inline on Booking/Inquiry (name, contact).
 - **Catalog Item** — `id, name, description, price, kind ('equipment' | 'bar_service')`. 8 rows (Jumping Castle, Mobile Fridge, Cabana Tent, Generator, Stretch Tent, Tables & Chairs, Themed Decorations, Bar Service), hardcoded English (no locale column — see i18n decision below).
 - **Unit** — `id, catalog_item_id, label` (e.g. "Jumping Castle #2"). One or more per Catalog Item.
-- **Booking** — `id, customer_name, customer_contact, event_date, delivery_zone_id (TBD), status, created_at`. Links to one or more Units/Bar Service sessions via a join table `booking_items (booking_id, unit_id, bar_service_session_id)`.
-- **Inquiry** — `id, customer_name, customer_contact, event_date, guest_count, note, created_at`. No items.
-- **Delivery Zone** — `id, name, fee (nullable = POA)`. **Rows TBD — see §6.**
+- **Booking** — `id, customer_name, customer_contact, customer_email?, event_date, delivery_zone_id (TBD), status`. `status` starts as `pending`; the public can only create pending Bookings. `customer_email` is optional and is only used for the confirmation email and review link ([#37](https://github.com/sumyunggun/bouncyhouse/issues/37), [#42](https://github.com/sumyunggun/bouncyhouse/issues/42)). Links to one or more Units/Bar Service sessions via a join table `booking_items (booking_id, unit_id, bar_service_session_id)`.
+- **Inquiry** — `id, customer_name, customer_contact, event_date, guest_count, note`. No items.
+- **Delivery Zone** — `id, name, fee (nullable = POA)`. **Rows TBD — see §7.**
 - **Review** — `id, booking_id, text, rating?, status ('pending'|'approved'|'rejected')`. Submitted without login (e.g. via a tokenized link sent post-event), approved by Content Writer.
 - **Staff Account** — Supabase Auth user + `staff_roles (staff_account_id, role)` join table. A Staff Account can hold more than one Role.
 - **Content** — `id, section_key, value, locale` (default `'en'`). Content Writer-managed, Admin can also edit.
-- **Setting** — `id, key, value` (e.g. `whatsapp_number`). Admin-only.
-- **Quote** — `id, booking_id?, customer_name, amount, status, created_at`. Accounting-managed, can precede a firm Booking.
+- **Setting** — `id, key, value` (e.g. `whatsapp_number`). Admin-managed; the public can read `whatsapp_number` only.
+- **Quote** — `id, booking_id?, customer_name, amount, status`. Accounting-managed, can precede a firm Booking.
 - **Invoice** — `id, booking_id, amount, kind ('deposit'|'balance'|'full'), status (TBD — depends on §6/payment decision, at minimum: `unpaid`, `paid`, and a manual-refund-happened state), provider_ref`.
 - **Receipt** — `id, invoice_id, paid_at, amount`.
+- **Events Log** — `id, occurred_at, actor_id?, actor_roles, table_name, row_id, action ('insert'|'update'|'deactivate'|'reactivate'), changes`. Append-only record of every data change ([#29](https://github.com/sumyunggun/bouncyhouse/issues/29)).
 
-RLS (Supabase): enforced per Role on `staff_roles` — Admin: all tables. Content Writer: `content`, `reviews` (approve/reject only). Accounting: `quotes`, `invoices`, `receipts`. Public (anon): insert-only on `bookings`, `inquiries`, `reviews` (via tokenized link); read on `catalog_items`, `units` (availability), `content`, `delivery_zones`.
+### 2.1 Audit columns and deactivation
+
+Every table except `events_log` carries:
+
+- `date_created`, `created_by`, `date_modified`, `modified_by`. The database sets these from the signed-in user and the current time and ignores values sent by a client. Public submissions record `created_by` as null, meaning a public visitor.
+- `is_active` (default true). Nothing is hard-deleted by the public or staff: deleting means deactivating. Inactive rows are hidden from the public and from normal staff views; only Admin sees, deactivates and reactivates them. A deactivated Role on a Staff Account, or a deactivated Staff Account, grants nothing.
+
+Every insert, update, deactivation and reactivation is written to `events_log` by the database itself, including changes made directly through the API: who (user id and Roles at the time, null for public), what (table, row, action, changed fields with old and new values) and when. Only Admin can read it; nobody can edit or delete it. CI fails if a table lacks the audit columns, `is_active`, or the logging trigger.
+
+### 2.2 Access rules (row-level security)
+
+Enforced in Postgres with row-level security plus explicit table grants. Route guards in the app are UX only; the database is the security boundary. This Supabase project does **not** grant table privileges to `anon`/`authenticated` automatically, so every new table needs explicit grants in its migration.
+
+| Who | Access |
+|---|---|
+| Admin | Everything |
+| Content Writer | `content`: full. `reviews`: read all, change `status` only (approve/reject). |
+| Accounting | `quotes`, `invoices`, `receipts`: full. `bookings`, `booking_items`: read only. |
+| Public (anon) and signed-in users with no staff Role | Insert only on `bookings` (status must be `pending`), `booking_items`, `inquiries`. Read `catalog_items`, `units`, `content`, `delivery_zones`, approved `reviews`, and the `whatsapp_number` setting. No access to anything else. No review inserts until the tokenized link exists ([#42](https://github.com/sumyunggun/bouncyhouse/issues/42)). |
+| Any signed-in user | Read their own `staff_accounts` row and their own active `staff_roles`. |
+
+A Staff Account holding several Roles gets the union of their access.
 
 ## 3. Storefront screens/flows
 
@@ -63,12 +87,12 @@ Prototype (throwaway, not merged): `prototype/admin-dashboard` branch, https://c
 
 Design system: https://claude.ai/artifact/82RiefZbnbVXp3vSwFxz2U
 
-Adapted from a referenced DTC landing-page style (bold color blocking, big condensed display type, pill CTAs, sticker-badge accents) for an events-rental context, plus a paint-splash motif added on request. In brief:
+Built from the business's real brand assets (logo, business card, splash artwork), with a bold colour-blocked landing style. In brief:
 
-- Palette: warm off-white background, near-black ink, lime-green as the primary brand color, lavender as the secondary section color (alternates with lime to break up long pages).
-- Type: Bricolage Grotesque (display, bold/extra-bold headlines) + Work Sans (body).
-- Every clickable action is a pill shape (`radius-pill`) — no square/rounded-rect buttons anywhere.
-- The paint-splash (thick, hand-irregular blob, not a starburst/sticker-circle) is the one decorative motif — marks a single callout per screen (price, rating, "New"), never tiled or used as background texture.
+- Palette: brand pink `#DF678C` and deep purple `#3D155F` (taken from the logo and business card), warm off-white background, warm dark-brown ink.
+- Type: Poppins (display, bold/extra-bold) + Work Sans (body).
+- Every clickable action is a pill shape (`radius-pill`).
+- One decorative motif: a smooth, rounded paint blob in brand pink or purple, marking a single callout per screen (price, rating). Calmer than the business's printed splatter artwork; never tiled or used as texture, and not used in the admin area.
 
 Full tokens, usage rules and component previews (CTA button, catalog item card, paint-splash badge) live in the design system link above, not duplicated here.
 
@@ -78,3 +102,12 @@ Full tokens, usage rules and component previews (CTA button, catalog item card, 
 - **[#6] Delivery Zone rows**: "Local" confirmed free (Kwa-Chaneng, Rustenburg North, Phokeng, Ga-Luka). "Regional" zone towns + flat fee, and the POA cutoff rule, are not yet defined — need the person who actually sets pricing.
 
 Everything else on the [map](https://github.com/sumyunggun/bouncyhouse/issues/2) is settled. This file gets a final pass once those two close.
+
+## 8. Setup to-do
+
+One-off setup steps not yet done. Tick them off here when complete.
+
+- [ ] **Local commit-message hook**: run `git config core.hooksPath .githooks` once in each clone, so commits with attribution trailers are rejected locally instead of only in CI.
+- [ ] **Netlify deploy contexts**: set `SUPABASE_URL` and `SUPABASE_ANON_KEY` for all deploy contexts (production, deploy previews, branch deploys). Previews fail the build guard until then.
+- [ ] **GitHub ruleset** (paused by the owner): block force-pushes and deletion on `master` and `more_cowbell`.
+- [ ] **First Admin account**: after staff sign-in ([#30](https://github.com/sumyunggun/bouncyhouse/issues/30)) ships, the owner creates their user in Supabase Auth and Admin is granted to it.

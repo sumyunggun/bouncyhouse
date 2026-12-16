@@ -1,4 +1,5 @@
 import { pgEnum, pgTable, text, numeric, uuid } from 'drizzle-orm/pg-core';
+import { audited } from './audit';
 import { publicSelect, roleAll } from './rls';
 
 // Catalog Item kinds — see GLOSSARY.md "Catalog Item" / "Bar Service".
@@ -16,6 +17,7 @@ export const catalogItems = pgTable(
     description: text('description'),
     price: numeric('price', { precision: 10, scale: 2 }).notNull(),
     kind: catalogItemKind('kind').notNull(),
+    ...audited(),
   },
   () => [publicSelect('catalog_items'), roleAll('catalog_items', 'admin')],
 ).enableRLS();
@@ -30,6 +32,7 @@ export const units = pgTable(
       .notNull()
       .references(() => catalogItems.id),
     label: text('label').notNull(),
+    ...audited(),
   },
   () => [publicSelect('units'), roleAll('units', 'admin')],
 ).enableRLS();

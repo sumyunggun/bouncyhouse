@@ -31,7 +31,9 @@ export const ID = {
   unitLeaf: '11000000-0000-4000-8000-000000000002',
   zone: '12000000-0000-4000-8000-000000000001',
   zoneLeaf: '12000000-0000-4000-8000-000000000002',
+  zoneNew: '12000000-0000-4000-8000-000000000003',
   content: '13000000-0000-4000-8000-000000000001',
+  contentNew: '13000000-0000-4000-8000-000000000002',
   settingWhatsapp: '14000000-0000-4000-8000-000000000001',
   settingPrivate: '14000000-0000-4000-8000-000000000002',
   booking: '20000000-0000-4000-8000-000000000001',
@@ -70,7 +72,10 @@ export interface TestDb {
   drop: () => Promise<void>;
 }
 
-export async function createTestDb(): Promise<TestDb> {
+export const MIGRATIONS = join(repoRoot, 'drizzle');
+
+// An empty database with only the Supabase stand-in applied.
+export async function createEmptyDb(): Promise<TestDb> {
   const url = adminUrl();
   const admin = postgres(url, { max: 1, onnotice: () => undefined });
   const name = `rls_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
@@ -81,8 +86,6 @@ export async function createTestDb(): Promise<TestDb> {
   const sql = postgres(dbUrl.toString(), { max: 4, onnotice: () => undefined });
 
   await sql.unsafe(readFileSync(join(import.meta.dir, 'supabase-bootstrap.sql'), 'utf8'));
-  await migrate(drizzle(sql), { migrationsFolder: join(repoRoot, 'drizzle') });
-  await seed(sql);
 
   return {
     sql,
@@ -92,6 +95,17 @@ export async function createTestDb(): Promise<TestDb> {
       await admin.end();
     },
   };
+}
+
+export async function applyMigrations(sql: Sql, migrationsFolder = MIGRATIONS): Promise<void> {
+  await migrate(drizzle(sql), { migrationsFolder });
+}
+
+export async function createTestDb(): Promise<TestDb> {
+  const db = await createEmptyDb();
+  await applyMigrations(db.sql);
+  await seed(db.sql);
+  return db;
 }
 
 async function seed(sql: Sql): Promise<void> {
@@ -150,19 +164,34 @@ export async function as<T>(sql: Sql, actor: Actor, fn: (tx: Tx) => Promise<T>):
   const tx = await sql.reserve();
   try {
     await tx`begin`;
-    if (actor === 'anon') {
-      await tx`select set_config('request.jwt.claims', ${JSON.stringify({ role: 'anon' })}, true)`;
-      await tx.unsafe('set local role anon');
-    } else {
-      const claims = JSON.stringify({ sub: SUBJECT[actor], role: 'authenticated' });
-      await tx`select set_config('request.jwt.claims', ${claims}, true)`;
-      await tx.unsafe('set local role authenticated');
-    }
+    await switchActor(tx, actor);
     return await fn(tx);
   } finally {
     await tx`rollback`.catch(() => undefined);
     tx.release();
   }
+}
+
+// Makes the rest of an `as` transaction run as another actor.
+export async function switchActor(tx: Tx, actor: Actor): Promise<void> {
+  if (actor === 'anon') {
+    await tx`select set_config('request.jwt.claims', ${JSON.stringify({ role: 'anon' })}, true)`;
+    await tx.unsafe('set local role anon');
+  } else {
+    const claims = JSON.stringify({ sub: SUBJECT[actor], role: 'authenticated' });
+    await tx`select set_config('request.jwt.claims', ${claims}, true)`;
+    await tx.unsafe('set local role authenticated');
+  }
+}
+
+// Runs fn as the superuser inside an `as` transaction (to set up or read
+// back data the actor cannot), then returns to the actor's database role.
+export async function asSuperuser<T>(tx: Tx, fn: () => Promise<T>): Promise<T> {
+  const [role] = await tx`select current_user as name`;
+  await tx.unsafe('reset role');
+  const result = await fn();
+  await tx.unsafe(`set local role ${role['name']}`);
+  return result;
 }
 
 // Resolves to the error a statement raised, or fails when it succeeded.

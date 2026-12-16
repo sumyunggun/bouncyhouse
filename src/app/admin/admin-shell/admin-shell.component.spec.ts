@@ -1,64 +1,94 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { AdminShellComponent } from './admin-shell.component';
-import { AuthService } from '../../core/auth.service';
+import { ALL_ROLES, AuthService, Role } from '../../core/auth.service';
+import { FakeSupabase } from '../../core/testing/fake-supabase';
 
 describe('AdminShellComponent', () => {
   let component: AdminShellComponent;
   let fixture: ComponentFixture<AdminShellComponent>;
 
-  function configure(roles: string[]) {
+  let supabase: FakeSupabase;
+
+  async function configure(roles: Role[]) {
+    supabase = FakeSupabase.signedInWith(roles);
     TestBed.configureTestingModule({
       imports: [AdminShellComponent],
-      providers: [
-        provideRouter([]),
-        { provide: AuthService, useValue: { hasRole: (role: string) => roles.includes(role) } },
-      ],
+      providers: [provideRouter([]), supabase.provider()],
     });
+    await TestBed.inject(AuthService).whenReady();
 
     fixture = TestBed.createComponent(AdminShellComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   }
 
-  it('should create', () => {
-    configure(['admin']);
+  it('should create', async () => {
+    await configure(['admin']);
     expect(component).toBeTruthy();
   });
 
-  it('shows every admin-only section for an Admin Role', () => {
-    configure(['admin']);
-    const labels = component.visibleSections.map((section) => section.label);
+  it('shows every admin-only section for an Admin Role', async () => {
+    await configure(['admin']);
+    const labels = component.visibleSections().map((section) => section.label);
     expect(labels).toContain('Staff');
     expect(labels).toContain('Quotes');
     expect(labels).toContain('Content');
   });
 
-  it('hides Admin-only sections for a Content Writer Role', () => {
-    configure(['content_writer']);
-    const labels = component.visibleSections.map((section) => section.label);
+  it('hides Admin-only sections for a Content Writer Role', async () => {
+    await configure(['content_writer']);
+    const labels = component.visibleSections().map((section) => section.label);
     expect(labels).not.toContain('Staff');
     expect(labels).not.toContain('Quotes');
     expect(labels).toContain('Content');
     expect(labels).toContain('Reviews');
   });
 
-  it('hides Admin-only and Content Writer sections for an Accounting Role', () => {
-    configure(['accounting']);
-    const labels = component.visibleSections.map((section) => section.label);
+  it('hides Admin-only and Content Writer sections for an Accounting Role', async () => {
+    await configure(['accounting']);
+    const labels = component.visibleSections().map((section) => section.label);
     expect(labels).not.toContain('Staff');
     expect(labels).not.toContain('Content');
     expect(labels).toContain('Quotes');
     expect(labels).toContain('Invoices');
   });
 
-  for (const role of ['admin', 'content_writer', 'accounting']) {
-    it(`shows a Home link to /admin for the ${role} Role`, () => {
-      configure([role]);
+  for (const role of ALL_ROLES) {
+    it(`shows a Home link to /admin for the ${role} Role`, async () => {
+      await configure([role]);
       const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('nav a'));
       const home = links.find((link) => link.textContent?.trim() === 'Home');
       expect(home?.getAttribute('href')).toBe('/admin');
     });
   }
+
+  it('signs out, clearing the Roles, and returns to the sign-in page', async () => {
+    await configure(['admin']);
+    const router = TestBed.inject(Router);
+    const navigate = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+    const button = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+    ).find((candidate) => candidate.textContent?.trim() === 'Sign out');
+    expect(button).toBeDefined();
+
+    button?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(supabase.session).toBeNull();
+    expect(TestBed.inject(AuthService).roles()).toEqual([]);
+    expect(navigate).toHaveBeenCalledWith('/admin/sign-in');
+  });
+
+  it('returns to the sign-in page when the session ends while the shell is open', async () => {
+    await configure(['admin']);
+    const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+
+    supabase.expireSession();
+    fixture.detectChanges();
+
+    expect(navigate).toHaveBeenCalledWith('/admin/sign-in');
+  });
 });

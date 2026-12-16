@@ -1,23 +1,39 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { ALL_ROLES, AuthService } from './auth.service';
+import { AuthService } from './auth.service';
+import { ADMIN_HOME_PATH, NO_STAFF_ACCESS_PATH, STAFF_SIGN_IN_PATH } from './staff-paths';
 
-// Route guard for /admin (docs/spec.md §4): checks the Staff Account's
-// Role via AuthService and redirects away if it doesn't have access.
-// This is UX only, not security — actual enforcement is Supabase RLS on
-// the data itself (see docs/spec.md §2); both layers are required.
-//
-// AuthService.getCurrentRoles() is a hardcoded stub for now (see its
-// TODO) — this guard's structure is real, the role it checks is not yet.
-export const roleGuard: CanActivateFn = () => {
+// Route guard for the admin shell (docs/spec.md §4). Waits for the session
+// and Roles to load, then sends a signed-out visitor to sign-in (carrying
+// the URL they asked for) and a signed-in user with no staff Role to the
+// no-access page. Any staff Role gets into the shell; each section has its
+// own sectionRoleGuard. This is UX only, not security — actual enforcement
+// is Supabase RLS on the data itself (docs/spec.md §2); both are required.
+export const roleGuard: CanActivateFn = async (_route, state) => {
   const authService = inject(AuthService);
   const router = inject(Router);
 
-  // Any Staff Role gets into the shared admin shell; individual sections
-  // hide/show per Role inside it (docs/spec.md §4) — not modeled yet in
-  // this phase's routing stub. ALL_ROLES is the canonical role list
-  // (defined once in auth.service.ts) so this can't drift from it.
-  const hasAccess = ALL_ROLES.some((role) => authService.hasRole(role));
+  await authService.whenReady();
 
-  return hasAccess ? true : router.createUrlTree(['/']);
+  if (!authService.signedIn()) {
+    return router.createUrlTree([STAFF_SIGN_IN_PATH], { queryParams: { returnUrl: state.url } });
+  }
+  if (authService.roles().length === 0) {
+    return router.createUrlTree([NO_STAFF_ACCESS_PATH]);
+  }
+  return true;
+};
+
+// Guard for the no-access page itself: it is only true for a signed-in
+// user with no staff Role, so anyone else is sent where they belong.
+export const noStaffAccessGuard: CanActivateFn = async () => {
+  const authService = inject(AuthService);
+  const router = inject(Router);
+
+  await authService.whenReady();
+
+  if (!authService.signedIn()) {
+    return router.createUrlTree([STAFF_SIGN_IN_PATH]);
+  }
+  return authService.roles().length === 0 ? true : router.createUrlTree([ADMIN_HOME_PATH]);
 };

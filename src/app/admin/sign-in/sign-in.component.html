@@ -1,0 +1,25 @@
+<main class="staff-page">
+  <section class="staff-card">
+    <h1>Staff sign-in</h1>
+    <p class="staff-intro">For bouncyhouse staff. Sign in with the email and password of your Staff Account.</p>
+
+    <form (ngSubmit)="onSubmit()" novalidate>
+      <label>
+        Email
+        <input name="email" type="email" autocomplete="username" [(ngModel)]="email" />
+      </label>
+      <label>
+        Password
+        <input name="password" type="password" autocomplete="current-password" [(ngModel)]="password" />
+      </label>
+
+      @if (error()) {
+        <p class="staff-error" role="alert">{{ error() }}</p>
+      }
+
+      <button type="submit" class="staff-cta" [disabled]="submitting()">
+        {{ submitting() ? 'Signing in…' : 'Sign in' }}
+      </button>
+    </form>
+  </section>
+</main>

@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { ALL_ROLES, AuthService, Role } from '../core/auth.service';
+import { AuthService, Role } from '../core/auth.service';
+import { ADMIN_HOME_PATH } from '../core/staff-paths';
 
 // Per-section route guard factory (docs/spec.md §4): gates an individual
 // admin section behind the Role(s) allowed to see it, so direct URL
@@ -8,19 +9,18 @@ import { ALL_ROLES, AuthService, Role } from '../core/auth.service';
 // away rather than only hidden from nav. This is UX, not security — real
 // enforcement is Supabase RLS on the data itself; both layers required.
 //
-// An out-of-role URL lands on the admin Home (/admin), which every staff
-// Role can see. A Staff Account with no staff Role at all goes to '/',
-// matching the top-level roleGuard (src/app/core/role.guard.ts).
+// Anyone without an allowed Role lands on the admin Home (/admin), which
+// every staff Role can see; its roleGuard sends signed-out visitors and
+// users with no staff Role on to sign-in or the no-access page.
 export function sectionRoleGuard(allowedRoles: readonly Role[]): CanActivateFn {
-  return () => {
+  return async () => {
     const authService = inject(AuthService);
     const router = inject(Router);
 
-    if (allowedRoles.some((role) => authService.hasRole(role))) {
-      return true;
-    }
+    await authService.whenReady();
 
-    const isStaff = ALL_ROLES.some((role) => authService.hasRole(role));
-    return router.createUrlTree(isStaff ? ['/admin'] : ['/']);
+    return allowedRoles.some((role) => authService.hasRole(role))
+      ? true
+      : router.createUrlTree([ADMIN_HOME_PATH]);
   };
 }
