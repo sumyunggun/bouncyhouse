@@ -48,3 +48,9 @@ Check workers' branches while they run, and move a struggling worker up a model 
 - Specs never mock the Supabase client or app services by hand. Use the single fake in `src/app/core/testing/fake-supabase.ts`; it mirrors row-level security per table as `tests/rls/matrix.test.ts` asserts.
 - A feature that needs a new table in the fake adds that table to the existing store and access model. Never start a second fake or a per-feature fake file.
 - Every table except `events_log` must have the audit columns, `is_active`, and the audit and events-log triggers; a test enforces it.
+
+## Feature map and claims
+
+- `docs/feature-map.yaml` says where each feature lives, who can use it, what it does today and which tests prove it; `docs/feature-map.md` explains the format. Read your feature's entry first, and never edit files another feature owns or a `shared` file; if the work needs one, stop and report to the conductor.
+- Update the feature map in the same PR whenever a feature's routes, files or behaviour change, run `bun scripts/feature-map.ts write` to refresh the table, and `bun scripts/feature-map.ts check` (also part of `bun run test:scripts`) must pass.
+- The conductor writes a claim per worker in `.orchestra/claims/` (not committed): `branch`, `ticket`, `features`, `extra`. Run `bun scripts/claims.ts overlap <claims...>` before spawning workers and `bun scripts/claims.ts diff <claim> [base]` on each worker's branch before merging it.

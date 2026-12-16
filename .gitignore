@@ -51,3 +51,6 @@ Thumbs.db
 # never commit these with real values filled in (see .env.example).
 /src/environments/environment.ts
 /src/environments/environment.development.ts
+
+# Work claims written by the conductor: planning state, not committed.
+/.orchestra/
