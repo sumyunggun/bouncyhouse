@@ -1,7 +1,7 @@
 import { BookingRow } from '../bookings/bookings.data';
 import { InquiryRow } from '../inquiries/inquiries.data';
 import { InvoiceRow } from '../invoices/invoices.data';
-import { QuoteRow } from '../quotes/quotes.data';
+import { Quote } from '../quotes/quote';
 import { ReviewRow } from '../reviews/reviews.data';
 
 export interface RowsAndTotal<T> {
@@ -19,7 +19,7 @@ export function unpaidInvoices<T extends InvoiceRow>(invoices: readonly T[]): Ro
   return withTotal(invoices.filter((invoice) => invoice.status === 'unpaid'));
 }
 
-export function openQuotes<T extends QuoteRow>(quotes: readonly T[]): RowsAndTotal<T> {
+export function openQuotes<T extends Pick<Quote, 'amount' | 'status'>>(quotes: readonly T[]): RowsAndTotal<T> {
   return withTotal(quotes.filter((quote) => OPEN_QUOTE_STATUSES.includes(quote.status)));
 }
 

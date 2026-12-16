@@ -60,14 +60,27 @@
               <span class="kpi-value">R{{ unpaidInvoices.total }}</span>
               <span class="kpi-label">Outstanding on unpaid invoices</span>
             </a>
-            <a class="kpi" routerLink="/admin/quotes">
-              <span class="kpi-value">{{ openQuotes.rows.length }}</span>
-              <span class="kpi-label">Open quotes (draft or sent)</span>
-            </a>
-            <a class="kpi" routerLink="/admin/quotes">
-              <span class="kpi-value">R{{ openQuotes.total }}</span>
-              <span class="kpi-label">Value of open quotes</span>
-            </a>
+            @switch (quotes().status) {
+              @case ('ready') {
+                <a class="kpi" routerLink="/admin/quotes">
+                  <span class="kpi-value">{{ openQuotes()?.rows?.length }}</span>
+                  <span class="kpi-label">Open quotes (draft or sent)</span>
+                </a>
+                <a class="kpi" routerLink="/admin/quotes">
+                  <span class="kpi-value">R{{ openQuotes()?.total }}</span>
+                  <span class="kpi-label">Value of open quotes</span>
+                </a>
+              }
+              @case ('error') {
+                <div class="home-empty" role="alert">
+                  <p>Could not load quote figures.</p>
+                  <button type="button" (click)="loadQuotes()">Try again</button>
+                </div>
+              }
+              @default {
+                <p class="home-empty" role="status">Loading quote figures…</p>
+              }
+            }
           </div>
           <h3>Unpaid invoices</h3>
           @if (unpaidInvoices.rows.length > 0) {

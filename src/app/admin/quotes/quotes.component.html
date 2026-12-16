@@ -1,21 +1,128 @@
 <section class="admin-section">
   <h1>Quotes</h1>
-  <table class="admin-table">
-    <thead>
-      <tr>
-        <th>Customer</th>
-        <th>Amount (ZAR)</th>
-        <th>Status</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (quote of quotes; track quote.customerName) {
-        <tr>
-          <td>{{ quote.customerName }}</td>
-          <td>R{{ quote.amount }}</td>
-          <td><span class="admin-status">{{ quote.status }}</span></td>
-        </tr>
+
+  <div class="quotes-toolbar">
+    <label class="quotes-toggle">
+      <input
+        type="checkbox"
+        [checked]="showInactive()"
+        (change)="toggleInactive($any($event.target).checked)"
+      />
+      Show inactive quotes
+    </label>
+    @if (!form()) {
+      <button type="button" (click)="openNew()">New quote</button>
+    }
+  </div>
+
+  @if (form(); as f) {
+    <form class="quotes-form" (submit)="$event.preventDefault(); save()" novalidate>
+      <h2>{{ f.editing ? 'Edit quote' : 'New quote' }}</h2>
+      <label>Booking
+        <select [value]="f.values.bookingId" (change)="setField('bookingId', $any($event.target).value)">
+          <option value="" [selected]="f.values.bookingId === ''">None (stands alone)</option>
+          @for (booking of bookings(); track booking.id) {
+            <option [value]="booking.id" [selected]="f.values.bookingId === booking.id">{{ bookingLabel(booking) }}</option>
+          }
+          @if (f.values.bookingId !== '' && !bookingKnown(f.values.bookingId)) {
+            <option [value]="f.values.bookingId" selected>Linked booking</option>
+          }
+        </select>
+      </label>
+      <label>Customer name
+        <input type="text" [value]="f.values.customerName" (input)="setField('customerName', $any($event.target).value)" />
+        @if (f.errors.customerName) {
+          <span class="quotes-field-error" role="alert">{{ f.errors.customerName }}</span>
+        }
+      </label>
+      <label>Amount (ZAR)
+        <input type="text" inputmode="decimal" [value]="f.values.amount" (input)="setField('amount', $any($event.target).value)" />
+        @if (f.errors.amount) {
+          <span class="quotes-field-error" role="alert">{{ f.errors.amount }}</span>
+        }
+      </label>
+      <label>Status
+        <select [value]="f.values.status" (change)="setField('status', $any($event.target).value)">
+          @for (status of statusChoices(f.values.status); track status) {
+            <option [value]="status" [selected]="f.values.status === status">{{ status }}</option>
+          }
+        </select>
+        @if (f.errors.status) {
+          <span class="quotes-field-error" role="alert">{{ f.errors.status }}</span>
+        }
+      </label>
+      @if (f.saveError) {
+        <p class="quotes-error" role="alert">{{ f.saveError }}</p>
       }
-    </tbody>
-  </table>
+      <div class="admin-actions">
+        <button type="submit" [disabled]="f.saving">Save quote</button>
+        <button type="button" (click)="closeForm()">Cancel</button>
+      </div>
+    </form>
+  }
+
+  @if (actionError()) {
+    <p class="quotes-error" role="alert">{{ actionError() }}</p>
+  }
+
+  @switch (list().status) {
+    @case ('loading') {
+      <p class="quotes-note" role="status">Loading quotes…</p>
+    }
+    @case ('error') {
+      <div class="quotes-error" role="alert">
+        <p>Could not load quotes.</p>
+        <div class="admin-actions">
+          <button type="button" (click)="load()">Try again</button>
+        </div>
+      </div>
+    }
+  }
+
+  @if (list(); as state) {
+    @if (state.status === 'ready') {
+      @if (state.quotes.length === 0) {
+        <p class="quotes-note">No quotes yet.</p>
+      } @else {
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Customer</th>
+              <th>Booking</th>
+              <th>Amount (ZAR)</th>
+              <th>Status</th>
+              <th><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (quote of state.quotes; track quote.id) {
+              <tr [class.quotes-inactive]="!quote.isActive">
+                <td>{{ quote.customerName }}</td>
+                <td>{{ linkedBooking(quote) }}</td>
+                <td>R{{ quote.amount | number: '1.2-2' }}</td>
+                <td>
+                  <span class="admin-status">{{ quote.status }}</span>
+                  @if (!quote.isActive) {
+                    <span class="quotes-inactive-tag">Inactive</span>
+                  }
+                </td>
+                <td class="admin-actions">
+                  @if (quote.isActive) {
+                    <button type="button" (click)="openEdit(quote)">Edit</button>
+                    <button type="button" [disabled]="busyId() === quote.id" (click)="setActive(quote, false)">
+                      Deactivate
+                    </button>
+                  } @else {
+                    <button type="button" [disabled]="busyId() === quote.id" (click)="setActive(quote, true)">
+                      Reactivate
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    }
+  }
 </section>

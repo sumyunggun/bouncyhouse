@@ -33,6 +33,11 @@ describe('lazy-loaded admin routes', () => {
     expect(await navigateAs(['content_writer'], '/admin/staff')).toBe('/admin');
   });
 
+  it('keeps Content Writers out of Quotes and lets Accounting in', async () => {
+    expect(await navigateAs(['content_writer'], '/admin/quotes')).toBe('/admin');
+    expect(await navigateAs(['accounting'], '/admin/quotes')).toBe('/admin/quotes');
+  });
+
   for (const url of ['/admin', '/admin/bookings']) {
     it(`sends a signed-in user with no staff Role from ${url} to the no-access page`, async () => {
       expect(await navigateAs([], url)).toBe('/admin/no-access');
