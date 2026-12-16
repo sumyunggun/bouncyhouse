@@ -31,7 +31,9 @@ export type FakeTable =
   | 'quotes'
   | 'events_log'
   | 'staff_accounts'
-  | 'settings';
+  | 'settings'
+  | 'catalog_items'
+  | 'units';
 
 interface FakeSession {
   user: { id: string; email: string };
@@ -57,6 +59,8 @@ export class FakeSupabase {
     events_log: [],
     staff_accounts: [],
     settings: [],
+    catalog_items: [],
+    units: [],
   };
   // Tables whose requests fail the way a dropped connection does.
   readonly failingTables = new Set<string>();
@@ -103,6 +107,14 @@ export class FakeSupabase {
   // The settings rows, as the `settings` table holds them.
   get settings(): FakeRow[] {
     return this.tables.settings;
+  }
+
+  // Adds rows to a table with the database's defaults.
+  withRows(table: string, rows: FakeRow[]): this {
+    for (const row of rows) {
+      this.seed(table, row);
+    }
+    return this;
   }
 
   // Adds a settings row as the database would hold it, without the
@@ -275,6 +287,9 @@ interface TableAccess {
   own?: string;
   insert: Who;
   update: Who;
+  // Columns an insert must give a value, as the table's not-null
+  // constraints require.
+  notNull?: readonly string[];
 }
 
 // Who may read, insert and update each modelled table, as
@@ -299,6 +314,21 @@ const TABLE_ACCESS: Record<string, TableAccess> = {
     activeWhere: (row) => row['key'] === 'whatsapp_number',
     insert: ['admin'],
     update: ['admin'],
+  },
+  // Everyone reads the active rows; Admin manages all of them.
+  catalog_items: {
+    seeAll: ['admin'],
+    seeActive: 'anyone',
+    insert: ['admin'],
+    update: ['admin'],
+    notNull: ['name', 'price', 'kind'],
+  },
+  units: {
+    seeAll: ['admin'],
+    seeActive: 'anyone',
+    insert: ['admin'],
+    update: ['admin'],
+    notNull: ['catalog_item_id', 'label'],
   },
   events_log: { seeAll: ['admin'], seeActive: [], insert: [], update: [] },
   staff_accounts: { seeAll: ['admin'], seeActive: [], own: 'id', insert: ['admin'], update: ['admin'] },
@@ -462,6 +492,16 @@ class FakeQuery implements PromiseLike<FakeResult> {
         return denied;
       }
       const values = Array.isArray(this.write.values) ? this.write.values : [this.write.values];
+      const missing = values.flatMap((value) => (TABLE_ACCESS[table].notNull ?? []).filter((column) => value[column] == null));
+      if (missing.length > 0) {
+        return {
+          data: null,
+          error: {
+            message: `null value in column "${missing[0]}" of relation "${table}" violates not-null constraint`,
+            code: '23502',
+          },
+        };
+      }
       rows = values.map((value) => db.seed(table, value));
     } else if (this.write?.kind === 'upsert') {
       const { values, onConflict } = this.write;
@@ -475,7 +515,7 @@ class FakeQuery implements PromiseLike<FakeResult> {
       if (this.write?.kind === 'update') {
         rows = db.mayWrite(table, 'update') ? rows : [];
         for (const row of rows) {
-          Object.assign(row, this.write.values);
+          Object.assign(row, this.write.values, { date_modified: new Date().toISOString() });
         }
       }
     }
