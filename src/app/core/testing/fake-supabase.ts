@@ -4,17 +4,18 @@ import { SupabaseService } from '../supabase.service';
 
 // In-memory stand-in for the parts of the Supabase client the app uses:
 // Auth (session, password sign-in, sign-out, auth events) and the tables
-// in TABLE_ACCESS plus `staff_roles`, all behind one query builder
+// listed in TABLE_ACCESS plus `staff_roles`, all behind one query builder
 // (FakeQuery: select with embeds, eq/is/lt/gte filters, order, limit,
-// range, insert, update, single). Rows live in `tables`, keyed by table
-// name, in the database's snake_case columns. Each request answers after a
-// short delay, filtered by the same row-level security as the database
-// (tests/rls/matrix.test.ts) for the signed-in Staff Account's Roles. Responses follow
-// supabase-js's documented shapes ({ data, error }), and wrong credentials
-// fail the way Supabase Auth does (AuthApiError, status 400, code
-// 'invalid_credentials'). Role rows are returned only for the signed-in
-// user. A failed sign-out request clears the stored session only with
-// scope 'local', as auth-js does.
+// range, insert, update, upsert, single, maybeSingle). Rows live in
+// `tables`, keyed by table name, in the database's snake_case columns;
+// `seed` adds one with the database's defaults. Each request answers after
+// a short delay and sees what the signed-in Staff Account's Roles allow
+// under the row-level security of tests/rls/matrix.test.ts. Responses
+// follow supabase-js's documented shapes ({ data, error }), and wrong
+// credentials fail the way Supabase Auth does (AuthApiError, status 400,
+// code 'invalid_credentials'). Role rows are returned only for the
+// signed-in user. A failed sign-out request clears the stored session only
+// with scope 'local', as auth-js does.
 export interface FakeStaffAccount {
   id: string;
   email: string;
@@ -29,7 +30,8 @@ export type FakeTable =
   | 'delivery_zones'
   | 'quotes'
   | 'events_log'
-  | 'staff_accounts';
+  | 'staff_accounts'
+  | 'settings';
 
 interface FakeSession {
   user: { id: string; email: string };
@@ -45,6 +47,7 @@ export class FakeSupabase {
   rolesQueryFails = false;
   signOutRequestFails = false;
   rolesQueryCount = 0;
+  private readonly reads = new Map<string, number>();
   // Rows of every modelled table but staff_roles, by table name.
   readonly tables: Record<FakeTable, FakeRow[]> = {
     bookings: [],
@@ -53,6 +56,7 @@ export class FakeSupabase {
     quotes: [],
     events_log: [],
     staff_accounts: [],
+    settings: [],
   };
   // Tables whose requests fail the way a dropped connection does.
   readonly failingTables = new Set<string>();
@@ -94,6 +98,44 @@ export class FakeSupabase {
   sessionRoles(): readonly Role[] {
     const id = this.session?.user.id;
     return this.users.find((user) => user.id === id)?.roles ?? [];
+  }
+
+  // The settings rows, as the `settings` table holds them.
+  get settings(): FakeRow[] {
+    return this.tables.settings;
+  }
+
+  // Adds a settings row as the database would hold it, without the
+  // generated columns.
+  withSetting(key: string, value: string, isActive = true): this {
+    this.tables.settings.push({ key, value, is_active: isActive });
+    return this;
+  }
+
+  // Whether requests to the settings table fail.
+  get settingsQueryFails(): boolean {
+    return this.failingTables.has('settings');
+  }
+
+  set settingsQueryFails(fails: boolean) {
+    if (fails) {
+      this.failingTables.add('settings');
+    } else {
+      this.failingTables.delete('settings');
+    }
+  }
+
+  get settingsReadCount(): number {
+    return this.readCount('settings');
+  }
+
+  // How many select requests the table has received.
+  readCount(table: string): number {
+    return this.reads.get(table) ?? 0;
+  }
+
+  countRead(table: string): void {
+    this.reads.set(table, this.readCount(table) + 1);
   }
 
   // Adds a row to a table, filling what the database would: an id,
@@ -188,7 +230,9 @@ export class FakeSupabase {
     const own = access.own;
     return this.rows(table).filter(
       (row) =>
-        (holds(roles, access.seeActive) && row['is_active'] === true) ||
+        (holds(roles, access.seeActive) &&
+          row['is_active'] === true &&
+          (access.activeWhere?.(row) ?? true)) ||
         (own !== undefined && userId !== undefined && row[own] === userId),
     );
   }
@@ -199,10 +243,12 @@ export class FakeSupabase {
 
   withDefaults(table: string, values: FakeRow): FakeRow {
     this.clock += 60_000;
+    const generated = KEYED_BY_COLUMN.has(table)
+      ? {}
+      : { id: `${table}-${this.nextId++}`, date_created: new Date(this.clock).toISOString() };
     return {
-      id: `${table}-${this.nextId++}`,
+      ...generated,
       is_active: true,
-      date_created: new Date(this.clock).toISOString(),
       ...COLUMN_DEFAULTS[table],
       ...values,
     };
@@ -222,6 +268,8 @@ interface TableAccess {
   seeAll: Who;
   // Roles that see active rows only.
   seeActive: Who;
+  // Narrows the active rows seeActive roles see.
+  activeWhere?: (row: FakeRow) => boolean;
   // A column holding a Staff Account id: any signed-in user sees the rows
   // that carry their own id.
   own?: string;
@@ -244,6 +292,14 @@ const TABLE_ACCESS: Record<string, TableAccess> = {
     insert: ['admin', 'accounting'],
     update: ['admin', 'accounting'],
   },
+  // Everyone reads the active WhatsApp number and nothing else.
+  settings: {
+    seeAll: ['admin'],
+    seeActive: 'anyone',
+    activeWhere: (row) => row['key'] === 'whatsapp_number',
+    insert: ['admin'],
+    update: ['admin'],
+  },
   events_log: { seeAll: ['admin'], seeActive: [], insert: [], update: [] },
   staff_accounts: { seeAll: ['admin'], seeActive: [], own: 'id', insert: ['admin'], update: ['admin'] },
   staff_roles: {
@@ -259,6 +315,10 @@ const TABLE_ACCESS: Record<string, TableAccess> = {
 const COLUMN_DEFAULTS: Record<string, FakeRow> = {
   quotes: { booking_id: null, status: 'draft' },
 };
+
+// Tables identified by a natural key, whose rows carry no generated id or
+// creation time.
+const KEYED_BY_COLUMN = new Set(['settings']);
 
 // Foreign keys a select may embed through, e.g. 'delivery_zones(name)'
 // on bookings resolves bookings.delivery_zone_id.
@@ -292,11 +352,14 @@ interface FakeResult {
 // order, then limit or range, whatever order the builder calls came in.
 class FakeQuery implements PromiseLike<FakeResult> {
   private columns: string | null = null;
-  private write: { kind: 'insert' | 'update'; values: FakeRow | FakeRow[] } | null = null;
+  private write:
+    | { kind: 'insert' | 'update'; values: FakeRow | FakeRow[] }
+    | { kind: 'upsert'; values: FakeRow; onConflict: string }
+    | null = null;
   private readonly filters: Filter[] = [];
   private readonly orderings: { column: string; ascending: boolean }[] = [];
   private window: { from: number; to: number } | null = null;
-  private wantsSingle = false;
+  private wantsSingle: 'one' | 'zero-or-one' | null = null;
 
   constructor(
     private readonly db: FakeSupabase,
@@ -315,6 +378,11 @@ class FakeQuery implements PromiseLike<FakeResult> {
 
   update(values: FakeRow): this {
     this.write = { kind: 'update', values };
+    return this;
+  }
+
+  upsert(values: FakeRow, { onConflict }: { onConflict: string }): this {
+    this.write = { kind: 'upsert', values, onConflict };
     return this;
   }
 
@@ -354,7 +422,12 @@ class FakeQuery implements PromiseLike<FakeResult> {
   }
 
   single(): this {
-    this.wantsSingle = true;
+    this.wantsSingle = 'one';
+    return this;
+  }
+
+  maybeSingle(): this {
+    this.wantsSingle = 'zero-or-one';
     return this;
   }
 
@@ -371,21 +444,32 @@ class FakeQuery implements PromiseLike<FakeResult> {
     if (table === 'staff_roles') {
       db.rolesQueryCount++;
     }
+    if (!this.write) {
+      db.countRead(table);
+    }
     await new Promise((resolve) => setTimeout(resolve, 5));
     if (db.failingTables.has(table) || (table === 'staff_roles' && db.rolesQueryFails)) {
       return { data: null, error: CONNECTION_LOST };
     }
 
+    const denied = {
+      data: null,
+      error: { message: `new row violates row-level security policy for table "${table}"`, code: '42501' },
+    };
     let rows: FakeRow[];
     if (this.write?.kind === 'insert') {
       if (!db.mayWrite(table, 'insert')) {
-        return {
-          data: null,
-          error: { message: `new row violates row-level security policy for table "${table}"`, code: '42501' },
-        };
+        return denied;
       }
       const values = Array.isArray(this.write.values) ? this.write.values : [this.write.values];
       rows = values.map((value) => db.seed(table, value));
+    } else if (this.write?.kind === 'upsert') {
+      const { values, onConflict } = this.write;
+      const existing = db.rows(table).find((row) => row[onConflict] === values[onConflict]);
+      if (!db.mayWrite(table, existing ? 'update' : 'insert')) {
+        return denied;
+      }
+      rows = [existing ? Object.assign(existing, values) : db.seed(table, values)];
     } else {
       rows = db.visibleRows(table).filter((row) => this.matches(row));
       if (this.write?.kind === 'update') {
@@ -407,8 +491,8 @@ class FakeQuery implements PromiseLike<FakeResult> {
     }
     const projected = rows.map((row) => project(db, table, row, this.columns ?? '*'));
     if (this.wantsSingle) {
-      return projected.length === 1
-        ? { data: projected[0], error: null }
+      return projected.length === 1 || (this.wantsSingle === 'zero-or-one' && projected.length === 0)
+        ? { data: projected[0] ?? null, error: null }
         : {
             data: null,
             error: { message: 'JSON object requested, multiple (or no) rows returned', code: 'PGRST116' },
