@@ -38,7 +38,8 @@ export type FakeTable =
   | 'settings'
   | 'catalog_items'
   | 'units'
-  | 'roles';
+  | 'roles'
+  | 'reviews';
 
 interface FakeSession {
   user: { id: string; email: string };
@@ -67,6 +68,7 @@ export class FakeSupabase {
     catalog_items: [],
     units: [],
     roles: ALL_ROLES.map((key) => ({ key, is_active: true })),
+    reviews: [],
   };
   // Tables whose requests fail the way a dropped connection does.
   readonly failingTables = new Set<string>();
@@ -360,6 +362,16 @@ const TABLE_ACCESS: Record<string, TableAccess> = {
     update: ['admin'],
     notNull: ['catalog_item_id', 'label'],
   },
+  // Everyone reads the active approved Reviews; Content Writer reads and
+  // moderates every active one.
+  reviews: {
+    seeAll: ['admin'],
+    seeActive: 'anyone',
+    activeWhere: (row, roles) => row['status'] === 'approved' || roles.includes('content_writer'),
+    insert: ['admin'],
+    update: ['admin', 'content_writer'],
+    notNull: ['booking_id', 'text'],
+  },
   events_log: { seeAll: ['admin'], seeActive: [], insert: [], update: [] },
   staff_accounts: {
     seeAll: ['admin'],
@@ -389,6 +401,7 @@ const TABLE_ACCESS: Record<string, TableAccess> = {
 // Column values the database fills in when an insert leaves them out.
 const COLUMN_DEFAULTS: Record<string, FakeRow> = {
   quotes: { booking_id: null, status: 'draft' },
+  reviews: { rating: null, status: 'pending' },
 };
 
 // Tables identified by a natural key, whose rows carry no generated id or
