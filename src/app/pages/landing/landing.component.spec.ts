@@ -1,12 +1,9 @@
 import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { CatalogService } from '../../core/catalog.service';
-import { CatalogItem } from '../../core/catalog-item.model';
-import { ReviewService } from '../../core/review.service';
-import { PublicReview } from '../../core/review.model';
+import { FakeRow, FakeSupabase } from '../../core/testing/fake-supabase';
 import { LandingComponent } from './landing.component';
 
-const ITEMS: CatalogItem[] = [
+const ITEMS: FakeRow[] = [
   'Bar Service',
   'Cabana Tent',
   'Generator',
@@ -19,7 +16,7 @@ const ITEMS: CatalogItem[] = [
   id: String(i),
   name,
   description: `${name} description`,
-  price: 100 * (i + 1),
+  price: `${100 * (i + 1)}.00`,
   kind: name === 'Bar Service' ? 'bar_service' : 'equipment',
 }));
 
@@ -27,13 +24,12 @@ describe('LandingComponent', () => {
   let fixture: ComponentFixture<LandingComponent>;
   let el: HTMLElement;
 
-  async function render(reviews: PublicReview[]) {
+  async function render(reviews: FakeRow[]) {
     await TestBed.configureTestingModule({
       imports: [LandingComponent],
       providers: [
         provideRouter([]),
-        { provide: CatalogService, useValue: { getAll: () => Promise.resolve(ITEMS) } },
-        { provide: ReviewService, useValue: { getApproved: () => Promise.resolve(reviews) } },
+        new FakeSupabase().withRows('catalog_items', ITEMS).withRows('reviews', reviews).provider(),
       ],
       deferBlockBehavior: DeferBlockBehavior.Manual,
     }).compileComponents();
@@ -86,7 +82,7 @@ describe('LandingComponent', () => {
   });
 
   it('shows the Reviews section when there are approved Reviews', async () => {
-    await render([{ id: 'r1', text: 'Lovely day', rating: 5, dateCreated: '2026-11-01T10:00:00Z' }]);
+    await render([{ id: 'r1', text: 'Lovely day', rating: 5, status: 'approved' }]);
     expect(eyebrows()).toContain('Reviews / 05');
     expect(el.querySelector('app-reviews blockquote')?.textContent?.trim()).toBe('Lovely day');
   });

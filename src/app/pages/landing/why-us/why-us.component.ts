@@ -9,9 +9,9 @@ import { Component } from '@angular/core';
 })
 export class WhyUsComponent {
   readonly features = [
-    { icon: 'truck', title: 'Delivered & set up', text: 'We bring it, set it up and check it works.' },
-    { icon: 'pin', title: 'Free Local delivery', text: 'No delivery fee in our Local zone. Further out, we quote.' },
-    { icon: 'glass', title: 'A staffed bar', text: 'Our bartender runs the bar, so you can be a guest.' },
-    { icon: 'sparkle', title: 'Clean & safe', text: 'Equipment is cleaned and checked between bookings.' },
+    { icon: 'truck', title: 'Delivered to you', text: 'We deliver to your event.' },
+    { icon: 'pin', title: 'Free Local delivery', text: 'No delivery fee in our Local zone. Further out, we confirm the price with you.' },
+    { icon: 'glass', title: 'A staffed bar', text: 'A staffed bar service, so you can be a guest.' },
+    { icon: 'sparkle', title: 'No account needed', text: 'Request a Booking with just your contact details and date.' },
   ];
 }

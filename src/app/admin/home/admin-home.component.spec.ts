@@ -139,6 +139,35 @@ describe('AdminHomeComponent', () => {
     expect(root.textContent).toContain('Karabo Molefe');
   });
 
+  describe('sample data', () => {
+    function labels(root: HTMLElement, selector: string): string[] {
+      return Array.from(root.querySelectorAll(selector)).map((element) =>
+        (element.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      );
+    }
+
+    it('labels the Admin unpaid invoices figure', async () => {
+      const root = await render(['admin']);
+      const figure = labels(root, '.kpi-label').find((label) => label.startsWith('Unpaid invoices'));
+      expect(figure).toContain('sample data');
+    });
+
+    it('labels every invoice figure and the invoice table for Accounting', async () => {
+      const root = await render(['accounting']);
+      const invoiceLabels = labels(root, '.kpi-label, h3').filter((label) => /invoices?/i.test(label));
+      expect(invoiceLabels.length).toBe(3);
+      for (const label of invoiceLabels) {
+        expect(label).toContain('sample data');
+      }
+    });
+
+    it('labels the pending reviews figure and table', async () => {
+      const root = await render(['content_writer']);
+      expect(labels(root, '.kpi-label')).toEqual(['Pending reviews (sample data)']);
+      expect(labels(root, 'caption')).toEqual(['Pending reviews (sample data)']);
+    });
+  });
+
   it('renders Accounting then Content Writer panels for a Staff Account holding both Roles', async () => {
     const root = await render(['content_writer', 'accounting']);
     expect(renderedPanels(root)).toEqual(['accounting', 'content_writer']);

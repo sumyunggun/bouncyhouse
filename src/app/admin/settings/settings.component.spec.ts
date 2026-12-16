@@ -3,7 +3,7 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { routes } from '../../app.routes';
-import { Role } from '../../core/auth.service';
+import { AuthService, Role } from '../../core/auth.service';
 import { FakeSupabase } from '../../core/testing/fake-supabase';
 import { WhatsappNumberService } from '../../core/whatsapp-number.service';
 import { SettingsComponent } from './settings.component';
@@ -118,6 +118,74 @@ describe('SettingsComponent', () => {
 
       expect(message(fixture)).toContain('Could not save');
     });
+  });
+
+  describe('when the number cannot be read', () => {
+    const failing = () => {
+      const supabase = admin().withSetting('whatsapp_number', '27000000000');
+      supabase.settingsQueryFails = true;
+      return supabase;
+    };
+
+    it('shows an error and does not let Save overwrite the stored number', async () => {
+      const supabase = failing();
+      const fixture = await open(supabase);
+      supabase.settingsQueryFails = false;
+
+      expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(
+        'Could not load the WhatsApp number',
+      );
+      expect(field(fixture).disabled).toBeTrue();
+      expect(saveButton(fixture).disabled).toBeTrue();
+
+      await submit(fixture, '');
+
+      expect(supabase.settings).toEqual([
+        { key: 'whatsapp_number', value: '27000000000', is_active: true },
+      ]);
+    });
+
+    it('reads again on Try again', async () => {
+      const supabase = failing();
+      const fixture = await open(supabase);
+      supabase.settingsQueryFails = false;
+
+      fixture.nativeElement.querySelector('[role="alert"] button').click();
+      await settle(fixture);
+
+      expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+      expect(field(fixture).value).toBe('+27000000000');
+      expect(saveButton(fixture).disabled).toBeFalse();
+    });
+
+    it('reads again the next time the number is wanted in the session', async () => {
+      const supabase = failing();
+      await open(supabase);
+      supabase.settingsQueryFails = false;
+
+      const service = TestBed.inject(WhatsappNumberService);
+      await service.load();
+
+      expect(service.number()).toBe('27000000000');
+    });
+  });
+
+  it('takes no typing or Save while the number is loading', async () => {
+    const supabase = admin().withSetting('whatsapp_number', '27000000000');
+    TestBed.configureTestingModule({ imports: [SettingsComponent], providers: [supabase.provider()] });
+    await TestBed.inject(AuthService).whenReady();
+    const fixture = TestBed.createComponent(SettingsComponent);
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(field(fixture).disabled).toBeTrue();
+    expect(saveButton(fixture).disabled).toBeTrue();
+
+    await settle(fixture);
+
+    expect(field(fixture).disabled).toBeFalse();
+    expect(field(fixture).value).toBe('+27000000000');
   });
 
   describe('as non-Admin staff', () => {

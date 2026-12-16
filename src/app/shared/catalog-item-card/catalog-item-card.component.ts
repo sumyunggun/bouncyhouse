@@ -28,6 +28,10 @@ export class CatalogItemCardComponent {
     return placeholderImageFor(this.item.name);
   }
 
+  get nameId(): string {
+    return `catalog-item-name-${this.item.id}`;
+  }
+
   get kindLabel(): string {
     return this.featured ? 'Bar service' : 'Equipment';
   }

@@ -11,7 +11,7 @@ import { RouterLink } from '@angular/router';
 export class BarServiceComponent {
   readonly specs = [
     { term: 'Bartender', detail: 'Staffed for your event' },
-    { term: 'Cold drinks', detail: 'Add a mobile fridge' },
-    { term: 'Booking', detail: 'Request it with the rest of your hire' },
+    { term: 'Cold drinks', detail: 'We also hire out a mobile fridge' },
+    { term: 'Booking', detail: 'We confirm the details with you' },
   ];
 }

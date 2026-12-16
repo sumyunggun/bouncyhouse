@@ -26,7 +26,7 @@
               </a>
               <a class="kpi" routerLink="/admin/invoices">
                 <span class="kpi-value">{{ unpaidInvoices.rows.length }}</span>
-                <span class="kpi-label">Unpaid invoices (R{{ unpaidInvoices.total }})</span>
+                <span class="kpi-label">Unpaid invoices (R{{ unpaidInvoices.total }}), sample data</span>
               </a>
             </div>
             <h3>Upcoming bookings</h3>
@@ -64,11 +64,11 @@
           <div class="kpi-row">
             <a class="kpi" routerLink="/admin/invoices">
               <span class="kpi-value">{{ unpaidInvoices.rows.length }}</span>
-              <span class="kpi-label">Unpaid invoices</span>
+              <span class="kpi-label">Unpaid invoices (sample data)</span>
             </a>
             <a class="kpi" routerLink="/admin/invoices">
               <span class="kpi-value">R{{ unpaidInvoices.total }}</span>
-              <span class="kpi-label">Outstanding on unpaid invoices</span>
+              <span class="kpi-label">Outstanding on unpaid invoices (sample data)</span>
             </a>
             @switch (quotes().status) {
               @case ('ready') {
@@ -92,7 +92,7 @@
               }
             }
           </div>
-          <h3>Unpaid invoices</h3>
+          <h3>Unpaid invoices (sample data)</h3>
           @if (unpaidInvoices.rows.length > 0) {
             <table class="admin-table">
               <thead>
@@ -124,11 +124,12 @@
           <div class="kpi-row">
             <a class="kpi" routerLink="/admin/reviews">
               <span class="kpi-value">{{ pendingReviews.length }}</span>
-              <span class="kpi-label">Pending reviews</span>
+              <span class="kpi-label">Pending reviews (sample data)</span>
             </a>
           </div>
           @if (pendingReviews.length > 0) {
             <table class="admin-table">
+              <caption>Pending reviews (sample data)</caption>
               <thead>
                 <tr>
                   <th>Reviewer</th>

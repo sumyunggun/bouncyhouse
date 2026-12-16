@@ -70,10 +70,12 @@ describe('CatalogItemCardComponent', () => {
     expect(cards[1].querySelector('img')?.getAttribute('src')).toBe('placeholders/generic.svg');
   });
 
-  it('links each card to the booking form with an item-specific label', () => {
+  it('links each card to the booking form without saying the item is booked', () => {
     const action = cards[0].querySelector('a.action');
     expect(action?.getAttribute('href')).toBe('/book');
-    expect(action?.getAttribute('aria-label')).toBe('Request a Booking for Generator');
+    expect(action?.getAttribute('aria-label')).toBe('Request a Booking');
+    const describedBy = action?.getAttribute('aria-describedby');
+    expect(cards[0].querySelector(`#${describedBy}`)?.textContent?.trim()).toBe('Generator');
   });
 
   it('features the Bar Service card only', () => {
