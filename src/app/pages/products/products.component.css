@@ -1,22 +1,15 @@
 .products {
-  padding: var(--space-32);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-24);
+  border-top: none;
 }
 
-.intro {
-  color: var(--ink-muted);
+.lede {
+  margin-left: auto;
+  margin-right: auto;
+  text-align: center;
 }
 
-.intro a {
+.lede a {
   color: var(--brand-pink-deep);
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--space-24);
 }
 
 .error {

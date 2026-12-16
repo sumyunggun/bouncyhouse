@@ -1,46 +1,35 @@
-<section class="hero">
-  <div class="hero-block hero-block-pink">
-    <h1>Bouncy castles, bars &amp; everything in between.</h1>
-    <p class="value-prop">
-      North West's one-stop event rental — jumping castles, tents, decor and a
-      staffed bar, delivered and set up for you.
-    </p>
-    <div class="hero-ctas">
-      <a routerLink="/book" class="cta cta-primary">Request a Booking</a>
-      <a routerLink="/inquire" class="cta cta-secondary">Just ask a question</a>
+<app-hero />
+
+<section class="section showcase" aria-labelledby="offer-heading">
+  <div class="section-inner">
+    <p class="eyebrow headline-centered">What we offer / 01</p>
+    <h2 id="offer-heading" class="headline headline-centered">Everything for the <em>party.</em></h2>
+
+    @if (loadError) {
+      <p class="error">{{ loadError }}</p>
+    } @else if (featuredItems.length === 0) {
+      <p class="headline-centered">Loading our catalog…</p>
+    } @else {
+      <div class="card-grid">
+        @for (item of featuredItems; track item.id) {
+          <app-catalog-item-card [item]="item" />
+        }
+      </div>
+    }
+
+    <div class="more">
+      <a routerLink="/products" class="pill pill-soft">See the full catalog ↗</a>
     </div>
   </div>
-  <div class="hero-block hero-block-purple">
-    <svg class="splash" viewBox="0 0 100 100" aria-hidden="true">
-      <path
-        d="M50 6 C68 4, 86 16, 90 36 C94 54, 86 72, 70 84 C54 95, 32 94, 17 82 C3 70, 1 48, 9 30 C17 12, 33 8, 50 6 Z"
-      />
-    </svg>
-  </div>
 </section>
 
-<section class="delivery-blurb">
-  <p>
-    We deliver across North West — <strong>Local</strong> delivery is free.
-    Further out, we'll quote delivery on application once we know your
-    location.
-  </p>
-</section>
-
-<section class="showcase">
-  <h2>What we offer</h2>
-
-  @if (loadError) {
-    <p class="error">{{ loadError }}</p>
-  } @else if (featuredItems.length === 0) {
-    <p>Loading our catalog…</p>
-  } @else {
-    <div class="showcase-grid">
-      @for (item of featuredItems; track item.id) {
-        <app-catalog-item-card [item]="item" ctaLabel="See details" />
-      }
-    </div>
-  }
-
-  <a routerLink="/products" class="cta cta-secondary">See the full catalog</a>
-</section>
+<!-- The sections below the catalog load as their own chunk once the
+     browser is idle, keeping them out of the initial bundle. -->
+@defer (on idle) {
+  <app-why-us />
+  <app-moods />
+  <app-bar-service />
+  <app-reviews />
+  <app-how-it-works />
+  <app-promo />
+}

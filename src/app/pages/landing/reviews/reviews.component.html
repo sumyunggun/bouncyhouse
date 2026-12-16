@@ -1,0 +1,33 @@
+@if (reviews().length > 0) {
+  <section class="reviews" aria-labelledby="reviews-heading">
+    <div class="section-inner">
+      <div class="top">
+        <div>
+          <p class="eyebrow">Reviews / 05</p>
+          <h2 id="reviews-heading" class="headline">Kind words from <em>real parties.</em></h2>
+        </div>
+        <p class="summary">
+          @if (average() !== null) {
+            <span class="score">{{ average() | number: '1.1-1' }}</span>
+            <span>average rating</span>
+          }
+          <span>from {{ reviews().length }} {{ reviews().length === 1 ? 'review' : 'reviews' }} of completed bookings</span>
+        </p>
+      </div>
+      <ul class="cards">
+        @for (review of shown(); track review.id) {
+          <li class="card">
+            <span class="quote" aria-hidden="true">“</span>
+            <blockquote>{{ review.text }}</blockquote>
+            <p class="meta">
+              @if (review.rating !== null) {
+                <span class="stars" role="img" [attr.aria-label]="'Rated ' + review.rating + ' out of 5'">{{ stars(review.rating) }}</span>
+              }
+              <span>Completed booking · {{ review.dateCreated | date: 'MMMM y' }}</span>
+            </p>
+          </li>
+        }
+      </ul>
+    </div>
+  </section>
+}

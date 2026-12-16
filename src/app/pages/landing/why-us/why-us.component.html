@@ -1,0 +1,22 @@
+<section class="why" aria-labelledby="why-heading">
+  <div class="panel copy">
+    <p class="eyebrow">Why us / 02</p>
+    <h2 id="why-heading" class="headline">Less fuss, <em>more party.</em></h2>
+    <p>
+      One booking covers the castle, the shade, the seating, the power and the
+      drinks. We turn up, set up, and leave you to enjoy it.
+    </p>
+  </div>
+  <div class="panel photo fill-photo">
+    <img src="placeholders/themed-decorations.svg" alt="" width="400" height="400" loading="lazy" />
+  </div>
+  <ul class="panel features">
+    @for (feature of features; track feature.title) {
+      <li>
+        <span class="icon"><img [src]="'icons/' + feature.icon + '.svg'" alt="" width="24" height="24" /></span>
+        <h3>{{ feature.title }}</h3>
+        <p>{{ feature.text }}</p>
+      </li>
+    }
+  </ul>
+</section>

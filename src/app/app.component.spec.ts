@@ -44,17 +44,19 @@ describe('AppComponent', () => {
   });
 
   for (const url of ['/', '/products', '/book', '/inquire']) {
-    it(`shows the site nav and WhatsApp button on ${url}`, async () => {
+    it(`shows the site nav, footer and WhatsApp button on ${url}`, async () => {
       const el = await renderAt(url);
       expect(el.querySelector('app-site-nav')).not.toBeNull();
+      expect(el.querySelector('app-site-footer')).not.toBeNull();
       expect(el.querySelector('app-whatsapp-button')).not.toBeNull();
     });
   }
 
   for (const url of ['/admin', '/admin/bookings']) {
-    it(`hides the site nav and WhatsApp button on ${url}`, async () => {
+    it(`hides the site nav, footer and WhatsApp button on ${url}`, async () => {
       const el = await renderAt(url);
       expect(el.querySelector('app-site-nav')).toBeNull();
+      expect(el.querySelector('app-site-footer')).toBeNull();
       expect(el.querySelector('app-whatsapp-button')).toBeNull();
     });
   }

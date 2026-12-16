@@ -63,6 +63,12 @@ describe('SiteNavComponent', () => {
     expect(getComputedStyle(link('/book')!).display).not.toBe('none');
   });
 
+  it('is exactly --nav-height tall with the menu closed, so the hero fills the rest of the screen', () => {
+    const navHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-height'));
+    expect(navHeight).toBeGreaterThan(0);
+    expect(el.querySelector('header')!.getBoundingClientRect().height).toBe(navHeight);
+  });
+
   it('has no staff sign-in link', () => {
     expect(el.querySelector('a[href^="/admin"]')).toBeNull();
   });

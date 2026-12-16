@@ -1,0 +1,17 @@
+<section class="section" aria-labelledby="moods-heading">
+  <div class="section-inner">
+    <p class="eyebrow">Your event / 03</p>
+    <h2 id="moods-heading" class="headline">One call.<br /><em>Any party.</em></h2>
+    <ul class="moods">
+      @for (mood of moods; track mood.title; let first = $first) {
+        <li class="mood" [class.featured]="first">
+          <img [src]="'placeholders/' + mood.image + '.svg'" alt="" width="600" height="700" loading="lazy" />
+          <div class="caption">
+            <h3>{{ mood.title }}</h3>
+            <p>{{ mood.text }}</p>
+          </div>
+        </li>
+      }
+    </ul>
+  </div>
+</section>

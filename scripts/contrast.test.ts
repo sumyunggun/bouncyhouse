@@ -45,6 +45,17 @@ describe('token pairs used by buttons and links', () => {
     ['--brand-pink-deep', '--surface-pink-tint', 'pink text on the pink tint'],
     ['--brand-purple', '--surface-pink-tint', 'active nav pill'],
     ['--ink', '--surface-200', 'nav link'],
+    ['--surface-200', '--brand-purple', 'hero copy and promo block body text'],
+    ['--brand-pink-soft', '--brand-purple', 'italic accent word on the hero and promo block'],
+    ['--ink-black', '--brand-pink', 'featured card, tags, sticker and soft pill on brand pink'],
+    ['--ink-black', '--surface-lavender', 'features panel and Reviews block text'],
+    ['--ink-black', '--surface-100', 'section text on the page background'],
+    ['--ink-black', '--surface-200', 'card text and pill arrow badge on white'],
+    ['--ink-black', '--surface-pink-tint', 'text on the pink tint'],
+    ['--surface-200', '--ink-black', 'marquee and footer text'],
+    ['--brand-pink-soft', '--ink-black', 'footer wordmark and link headings'],
+    ['--brand-purple', '--surface-lavender', 'purple text on the lavender block'],
+    ['--ink-black', '--brand-pink-soft', 'soft pill hover label'],
   ];
 
   for (const [text, background, use] of pairs) {
