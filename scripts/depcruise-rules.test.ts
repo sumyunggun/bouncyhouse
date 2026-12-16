@@ -71,6 +71,38 @@ describe('dependency-cruiser rules', () => {
       },
     },
     {
+      rule: 'admin-section-isolation',
+      files: {
+        ...entry('./app/admin/data/d'),
+        'src/app/admin/data/d.ts': "import '../one/one'; export const d = 1;",
+        'src/app/admin/one/one.ts': 'export const one = 1;',
+      },
+    },
+    {
+      rule: 'admin-data-imports',
+      files: {
+        ...entry('./app/admin/data/d'),
+        'src/app/admin/data/d.ts': "import '../admin-shared'; export const d = 1;",
+        'src/app/admin/admin-shared.ts': 'export const shared = 1;',
+      },
+    },
+    {
+      rule: 'pages-isolation',
+      files: {
+        ...entry('./app/pages/one/one'),
+        'src/app/pages/one/one.ts': "import '../../admin/data/d'; export const one = 1;",
+        'src/app/admin/data/d.ts': 'export const d = 1;',
+      },
+    },
+    {
+      rule: 'shared-code-no-feature-imports',
+      files: {
+        ...entry('./app/core/a'),
+        'src/app/core/a.ts': "import '../admin/data/d'; export const a = 1;",
+        'src/app/admin/data/d.ts': 'export const d = 1;',
+      },
+    },
+    {
       rule: 'admin-allowed-imports',
       files: {
         ...entry('./app/admin/one/one'),
@@ -183,7 +215,9 @@ describe('dependency-cruiser rules', () => {
       sandbox({
         ...entry('./app/admin/admin.routes', './app/pages/one/one'),
         'src/app/admin/admin.routes.ts': "import './one/one'; export const routes = [];",
-        'src/app/admin/one/one.ts': "import '../../core/a'; import '../admin-shared'; export const one = 1;",
+        'src/app/admin/one/one.ts':
+          "import '../../core/a'; import '../admin-shared'; import '../data/d'; export const one = 1;",
+        'src/app/admin/data/d.ts': "import '../../core/a'; export const d = 1;",
         'src/app/admin/admin-shared.ts': 'export const shared = 1;',
         'src/app/pages/one/one.ts': "import '../../shared/s'; export const one = 1;",
         'src/app/core/a.ts': 'export const a = 1;',

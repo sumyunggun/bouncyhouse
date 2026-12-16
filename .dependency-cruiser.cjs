@@ -16,9 +16,20 @@ module.exports = {
       name: "admin-section-isolation",
       severity: "error",
       comment:
-        "An admin section must not import another admin section. Move the shared code into src/app/admin/ (top level), src/app/core or src/app/shared, then import it from there.",
+        "An admin section must not import another admin section (src/app/admin/data/ is the exception: any section may import it). Move the shared code into src/app/admin/data/, src/app/admin/ (top level), src/app/core or src/app/shared, then import it from there.",
       from: { path: adminSection },
-      to: { path: adminSection, pathNot: "^src/app/admin/$1/" },
+      to: { path: adminSection, pathNot: ["^src/app/admin/$1/", "^src/app/admin/data/"] },
+    },
+    {
+      name: "admin-data-imports",
+      severity: "error",
+      comment:
+        "src/app/admin/data/ may import only src/app/core/** and itself. Pass section-specific values in as arguments, or move the shared code into src/app/core.",
+      from: { path: "^src/app/admin/data/" },
+      to: {
+        path: "^src/app/",
+        pathNot: ["^src/app/admin/data/", "^src/app/core/"],
+      },
     },
     {
       name: "admin-allowed-imports",

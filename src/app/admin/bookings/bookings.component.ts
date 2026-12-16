@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { AuthService } from '../../core/auth.service';
-import { AdminBookingsService, BOOKING_STATUSES, Booking, BookingStatus } from '../../core/admin-bookings.service';
+import { AdminBookingsService, BOOKING_STATUSES, Booking, BookingStatus } from '../data/admin-bookings.service';
 
 type BookingsState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; bookings: Booking[] };
 

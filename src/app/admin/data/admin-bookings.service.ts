@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { SupabaseService } from './supabase.service';
+import { SupabaseService } from '../../core/supabase.service';
 
 // A Booking as staff see it (GLOSSARY.md "Booking"). deliveryZone is null
 // for a Price On Application Booking, which has no Delivery Zone.

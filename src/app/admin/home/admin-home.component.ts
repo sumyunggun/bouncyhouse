@@ -1,12 +1,12 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
-import { AdminBookingsService, Booking } from '../../core/admin-bookings.service';
-import { AdminInquiriesService } from '../../core/admin-inquiries.service';
-import { SAMPLE_INVOICES } from '../../core/invoices.data';
-import { Quote } from '../../core/quote';
-import { QuotesService } from '../../core/quotes.service';
-import { SAMPLE_REVIEWS } from '../../core/reviews.data';
+import { AdminBookingsService, Booking } from '../data/admin-bookings.service';
+import { AdminInquiriesService } from '../data/admin-inquiries.service';
+import { SAMPLE_INVOICES } from '../data/invoices.data';
+import { Quote } from '../data/quote';
+import { QuotesService } from '../data/quotes.service';
+import { SAMPLE_REVIEWS } from '../data/reviews.data';
 import {
   bookingsWithinDays,
   openQuotes,
