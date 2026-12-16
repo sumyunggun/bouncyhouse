@@ -11,7 +11,7 @@ import { ContentComponent } from './content/content.component';
 import { ReviewsComponent } from './reviews/reviews.component';
 import { QuotesComponent } from './quotes/quotes.component';
 import { InvoicesComponent } from './invoices/invoices.component';
-import { EventsLogComponent } from './activity/events-log.component';
+import { EventsLogComponent } from './events-log/events-log.component';
 import { ADMIN_SECTIONS } from './admin-sections';
 import { sectionRoleGuard } from './section-role.guard';
 import { SignInComponent } from './sign-in/sign-in.component';
