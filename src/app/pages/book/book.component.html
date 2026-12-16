@@ -4,14 +4,13 @@
       <p class="eyebrow">Request a Booking</p>
       <h1 id="book-heading" class="headline">Book your <em>event.</em></h1>
       <p class="lede">
-        Tell us when and where. We'll confirm what's available, the delivery
-        and the deposit before anything is final.
+        Tell us when and where. We'll confirm the details with you, including
+        availability and delivery, before anything is final.
       </p>
       @if (!submitted) {
-        <p class="note deposit-note">
-          A deposit will be required to confirm your Booking — the exact amount
-          is still to be confirmed (payment provider pending), we'll let you
-          know when we reach out.
+        <p class="note">
+          Payment terms are still being decided. We'll explain them when we
+          contact you.
         </p>
       }
     </div>
@@ -19,7 +18,7 @@
     @if (submitted) {
       <p class="note success">
         Thanks! We've received your booking request and will be in touch to
-        confirm details and the deposit amount.
+        confirm the details with you.
       </p>
     } @else {
       <form class="form-card" (ngSubmit)="onSubmit()" novalidate>

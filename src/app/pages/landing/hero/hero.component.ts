@@ -19,6 +19,6 @@ export class HeroComponent {
     'Generators',
     'Tables & chairs',
     'Themed decor',
-    'Delivered & set up',
+    'Free Local delivery',
   ];
 }
