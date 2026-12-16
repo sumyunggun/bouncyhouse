@@ -2,25 +2,22 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
-import { AuthService, Role } from '../core/auth.service';
+import { Role } from '../core/auth.service';
+import { FakeSupabase } from '../core/testing/fake-supabase';
 import { routes } from '../app.routes';
 
 describe('lazy-loaded admin routes', () => {
-  async function navigateAs(roles: Role[], url: string): Promise<string> {
+  async function navigate(supabase: FakeSupabase, url: string): Promise<RouterTestingHarness> {
     TestBed.configureTestingModule({
-      providers: [
-        provideRouter(routes),
-        {
-          provide: AuthService,
-          useValue: {
-            getCurrentRoles: () => roles,
-            hasRole: (role: Role) => roles.includes(role),
-          },
-        },
-      ],
+      providers: [provideRouter(routes), supabase.provider()],
     });
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(url);
+    return harness;
+  }
+
+  async function navigateAs(roles: Role[], url: string): Promise<string> {
+    await navigate(FakeSupabase.signedInWith(roles), url);
     return TestBed.inject(Router).url;
   }
 
@@ -36,7 +33,20 @@ describe('lazy-loaded admin routes', () => {
     expect(await navigateAs(['content_writer'], '/admin/staff')).toBe('/admin');
   });
 
-  it('keeps a Staff Account with no Role out of /admin', async () => {
-    expect(await navigateAs([], '/admin/bookings')).toBe('/');
+  for (const url of ['/admin', '/admin/bookings']) {
+    it(`sends a signed-in user with no staff Role from ${url} to the no-access page`, async () => {
+      expect(await navigateAs([], url)).toBe('/admin/no-access');
+    });
+  }
+
+  it('sends a signed-out visitor opening an admin URL to the sign-in page', async () => {
+    const harness = await navigate(new FakeSupabase(), '/admin/invoices');
+    expect(TestBed.inject(Router).url).toBe('/admin/sign-in?returnUrl=%2Fadmin%2Finvoices');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Staff sign-in');
+  });
+
+  it('shows a signed-in user with no staff Role a plain no-access message', async () => {
+    const harness = await navigate(FakeSupabase.signedInWith([]), '/admin');
+    expect(harness.routeNativeElement?.textContent).toContain('No staff access');
   });
 });

@@ -50,6 +50,23 @@
   font-weight: 600;
 }
 
+.admin-sign-out {
+  margin-top: var(--space-24);
+  padding: var(--space-8) var(--space-16);
+  border: 1px solid var(--surface-200);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--surface-200);
+  font-family: var(--font-body);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  cursor: pointer;
+}
+
+.admin-sign-out:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
 .admin-content {
   flex: 1;
   padding: var(--space-32);

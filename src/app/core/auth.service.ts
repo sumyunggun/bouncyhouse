@@ -1,4 +1,6 @@
-import { Injectable } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { isAuthApiError } from '@supabase/supabase-js';
+import { SupabaseService } from './supabase.service';
 
 // Role — one of the three permission sets a Staff Account can hold
 // (see GLOSSARY.md "Role"). Mirrors db/schema/staff.ts's `role` pgEnum.
@@ -7,19 +9,114 @@ import { Injectable } from '@angular/core';
 export const ALL_ROLES = ['admin', 'content_writer', 'accounting'] as const;
 export type Role = (typeof ALL_ROLES)[number];
 
+// 'invalid-credentials' covers a wrong password and an unknown email alike,
+// so the sign-in page cannot reveal which accounts exist.
+export type SignInResult = 'ok' | 'invalid-credentials' | 'unavailable';
+
+type AuthState =
+  | { status: 'loading' }
+  | { status: 'signed-out' }
+  | { status: 'signed-in'; roles: readonly Role[] };
+
+// The signed-in Staff Account and its Roles, read from Supabase Auth and
+// the `staff_roles` table (rows as RLS returns them: only the user's own).
+// This is the one place the current Roles live; guards, the admin nav and
+// the admin home all read them from here.
 @Injectable({
   providedIn: 'root',
 })
 export class AuthService {
-  // TODO: this is a hardcoded stub. Real Role checks depend on Supabase
-  // Auth (staff_accounts/staff_roles, see db/schema/staff.ts), which this
-  // phase does not wire up. Replace with a call into the Supabase client
-  // once auth is integrated — do not treat this as a real permission check.
-  getCurrentRoles(): Role[] {
-    return ['admin'];
+  private readonly supabase = inject(SupabaseService);
+  private readonly state = signal<AuthState>({ status: 'loading' });
+  private restored: Promise<void> | null = null;
+
+  readonly signedIn = computed(() => this.state().status === 'signed-in');
+  readonly roles = computed<readonly Role[]>(() => {
+    const state = this.state();
+    return state.status === 'signed-in' ? state.roles : [];
+  });
+
+  // Resolves once any existing session (and its Roles) has been loaded,
+  // so guards never decide on the initial, not-yet-loaded state.
+  whenReady(): Promise<void> {
+    this.restored ??= this.restoreSession();
+    return this.restored;
+  }
+
+  async signIn(email: string, password: string): Promise<SignInResult> {
+    await this.whenReady();
+    let userId: string;
+    try {
+      const { data, error } = await this.supabase.client.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (error || !data.user) {
+        return isRejectedCredentials(error) ? 'invalid-credentials' : 'unavailable';
+      }
+      userId = data.user.id;
+    } catch {
+      return 'unavailable';
+    }
+    try {
+      this.state.set({ status: 'signed-in', roles: await this.loadRoles(userId) });
+      return 'ok';
+    } catch {
+      await this.signOut();
+      return 'unavailable';
+    }
+  }
+
+  async signOut(): Promise<void> {
+    await this.whenReady();
+    try {
+      await this.supabase.client.auth.signOut();
+    } finally {
+      this.state.set({ status: 'signed-out' });
+    }
   }
 
   hasRole(role: Role): boolean {
-    return this.getCurrentRoles().includes(role);
+    return this.roles().includes(role);
   }
+
+  private async restoreSession(): Promise<void> {
+    try {
+      const client = this.supabase.client;
+      client.auth.onAuthStateChange((event) => {
+        if (event === 'SIGNED_OUT') {
+          this.state.set({ status: 'signed-out' });
+        }
+      });
+      const { data } = await client.auth.getSession();
+      const session = data.session;
+      this.state.set(
+        session
+          ? { status: 'signed-in', roles: await this.loadRoles(session.user.id) }
+          : { status: 'signed-out' },
+      );
+    } catch {
+      this.state.set({ status: 'signed-out' });
+    }
+  }
+
+  private async loadRoles(userId: string): Promise<Role[]> {
+    const { data, error } = await this.supabase.client
+      .from('staff_roles')
+      .select('role')
+      .eq('staff_account_id', userId);
+    if (error) {
+      throw new Error(`Could not load staff Roles: ${error.message}`);
+    }
+    const held = new Set((data ?? []).map((row: { role: string }) => row.role));
+    return ALL_ROLES.filter((role) => held.has(role));
+  }
+}
+
+// Supabase Auth answers a bad email/password pair with a 4xx AuthApiError
+// (invalid_credentials, or email_not_confirmed for an unconfirmed account);
+// rate limiting (429), server errors and network failures are not the
+// user's credentials and are reported as unavailable instead.
+function isRejectedCredentials(error: unknown): boolean {
+  return isAuthApiError(error) && error.status >= 400 && error.status < 500 && error.status !== 429;
 }

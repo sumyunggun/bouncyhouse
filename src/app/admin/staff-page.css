@@ -1,0 +1,83 @@
+/* Shared layout for the staff pages outside the admin shell (sign-in and
+   no-access): one centred card. Design tokens from src/styles.css only. */
+
+.staff-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-32);
+  background: var(--brand-purple);
+}
+
+.staff-card {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  padding: var(--space-32);
+  background: var(--surface-200);
+  border-radius: var(--radius-lg);
+}
+
+.staff-card h1 {
+  font-size: var(--type-display-md-size);
+  line-height: var(--type-display-md-line);
+  font-weight: var(--type-display-md-weight);
+  margin: 0;
+}
+
+.staff-intro {
+  color: var(--ink-muted);
+  margin: 0;
+}
+
+.staff-card form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.staff-card label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+}
+
+.staff-card input {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-8) var(--space-12);
+  font-family: var(--font-body);
+  font-size: var(--type-body-size);
+}
+
+.staff-error {
+  margin: 0;
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-md);
+  background: var(--surface-pink-tint);
+  color: var(--brand-pink-deep);
+  font-weight: 600;
+}
+
+.staff-cta {
+  align-self: flex-start;
+  border: none;
+  border-radius: var(--radius-pill);
+  padding: var(--space-12) var(--space-24);
+  background: var(--brand-pink);
+  color: var(--surface-200);
+  font-family: var(--font-body);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  cursor: pointer;
+}
+
+.staff-cta:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
