@@ -19,40 +19,49 @@ export function hasRole(r: StaffRole): SQL {
   return sql.raw(`(select public.has_role('${r}'))`);
 }
 
-// Full read/write on the table for holders of Role r.
+// Rows that have not been deactivated. Everyone but Admin works only with
+// these: a deactivated row is hidden from the public and from other Roles.
+export function active(table: string): SQL {
+  return sql.raw(`"${table}"."is_active"`);
+}
+
+// Full read/write on the table for holders of Role r. Admin sees every row
+// and may deactivate and reactivate; any other Role sees and writes only
+// active rows.
 export function roleAll(table: string, r: StaffRole): PgPolicy {
+  const check = r === 'admin' ? hasRole(r) : sql`${hasRole(r)} and ${active(table)}`;
   return pgPolicy(`${table}_${r}_all`, {
     for: 'all',
     to: authenticatedRole,
-    using: hasRole(r),
-    withCheck: hasRole(r),
+    using: check,
+    withCheck: check,
   });
 }
 
-// Read-only access to the table for holders of Role r.
+// Read-only access to the table's active rows for holders of Role r.
 export function roleSelect(table: string, r: StaffRole): PgPolicy {
   return pgPolicy(`${table}_${r}_select`, {
     for: 'select',
     to: authenticatedRole,
-    using: hasRole(r),
+    using: sql`${hasRole(r)} and ${active(table)}`,
   });
 }
 
-// Anyone (anon or signed in) may read every row.
+// Anyone (anon or signed in) may read every active row.
 export function publicSelect(table: string): PgPolicy {
   return pgPolicy(`${table}_public_select`, {
     for: 'select',
     to: publicRoles,
-    using: sql`true`,
+    using: active(table),
   });
 }
 
-// Anyone (anon or signed in) may insert rows that pass withCheck; no
+// Anyone (anon or signed in) may insert active rows that pass withCheck; no
 // select, update or delete.
-export function publicInsert(table: string, withCheck: SQL = sql`true`): PgPolicy {
+export function publicInsert(table: string, withCheck?: SQL): PgPolicy {
   return pgPolicy(`${table}_public_insert`, {
     for: 'insert',
     to: publicRoles,
-    withCheck,
+    withCheck: withCheck ? sql`${withCheck} and ${active(table)}` : active(table),
   });
 }

@@ -15,16 +15,18 @@ Entity definitions: see [GLOSSARY.md](../GLOSSARY.md). Below is the relational s
 - **Customer** — not a stored account; captured inline on Booking/Inquiry (name, contact).
 - **Catalog Item** — `id, name, description, price, kind ('equipment' | 'bar_service')`. 8 rows (Jumping Castle, Mobile Fridge, Cabana Tent, Generator, Stretch Tent, Tables & Chairs, Themed Decorations, Bar Service), hardcoded English (no locale column — see i18n decision below).
 - **Unit** — `id, catalog_item_id, label` (e.g. "Jumping Castle #2"). One or more per Catalog Item.
-- **Booking** — `id, customer_name, customer_contact, event_date, delivery_zone_id (TBD), status, created_at`. Links to one or more Units/Bar Service sessions via a join table `booking_items (booking_id, unit_id, bar_service_session_id)`.
-- **Inquiry** — `id, customer_name, customer_contact, event_date, guest_count, note, created_at`. No items.
+- **Booking** — `id, customer_name, customer_contact, event_date, delivery_zone_id (TBD), status`. Links to one or more Units/Bar Service sessions via a join table `booking_items (booking_id, unit_id, bar_service_session_id)`.
+- **Inquiry** — `id, customer_name, customer_contact, event_date, guest_count, note`. No items.
 - **Delivery Zone** — `id, name, fee (nullable = POA)`. **Rows TBD — see §6.**
 - **Review** — `id, booking_id, text, rating?, status ('pending'|'approved'|'rejected')`. Submitted without login (e.g. via a tokenized link sent post-event), approved by Content Writer.
 - **Staff Account** — Supabase Auth user + `staff_roles (staff_account_id, role)` join table. A Staff Account can hold more than one Role.
 - **Content** — `id, section_key, value, locale` (default `'en'`). Content Writer-managed, Admin can also edit.
 - **Setting** — `id, key, value` (e.g. `whatsapp_number`). Admin-only.
-- **Quote** — `id, booking_id?, customer_name, amount, status, created_at`. Accounting-managed, can precede a firm Booking.
+- **Quote** — `id, booking_id?, customer_name, amount, status`. Accounting-managed, can precede a firm Booking.
 - **Invoice** — `id, booking_id, amount, kind ('deposit'|'balance'|'full'), status (TBD — depends on §6/payment decision, at minimum: `unpaid`, `paid`, and a manual-refund-happened state), provider_ref`.
 - **Receipt** — `id, invoice_id, paid_at, amount`.
+- **Audit columns** — every table above also carries `date_created, created_by, date_modified, modified_by, is_active` ([#29](https://github.com/sumyunggun/bouncyhouse/issues/29)). The database sets the first four itself from the signed-in user and the current time (null for a public visitor). Rows are deactivated (`is_active = false`), never deleted: hard deletes are not granted to the public or staff. Only Admin sees and reactivates inactive rows; a deactivated Staff Role or Staff Account grants nothing.
+- **Events Log** — `events_log (id, occurred_at, actor_id, actor_roles, table_name, row_id, action ('insert'|'update'|'deactivate'|'reactivate'), changes)`. Append-only; the database writes one row for every insert and update on every other table. Only Admin may read it.
 
 RLS (Supabase): enforced per Role on `staff_roles` — Admin: all tables. Content Writer: `content`, `reviews` (approve/reject only). Accounting: `quotes`, `invoices`, `receipts`. Public (anon): insert-only on `bookings`, `inquiries`, `reviews` (via tokenized link); read on `catalog_items`, `units` (availability), `content`, `delivery_zones`.
 

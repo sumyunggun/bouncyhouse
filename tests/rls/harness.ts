@@ -31,7 +31,9 @@ export const ID = {
   unitLeaf: '11000000-0000-4000-8000-000000000002',
   zone: '12000000-0000-4000-8000-000000000001',
   zoneLeaf: '12000000-0000-4000-8000-000000000002',
+  zoneNew: '12000000-0000-4000-8000-000000000003',
   content: '13000000-0000-4000-8000-000000000001',
+  contentNew: '13000000-0000-4000-8000-000000000002',
   settingWhatsapp: '14000000-0000-4000-8000-000000000001',
   settingPrivate: '14000000-0000-4000-8000-000000000002',
   booking: '20000000-0000-4000-8000-000000000001',
@@ -70,7 +72,10 @@ export interface TestDb {
   drop: () => Promise<void>;
 }
 
-export async function createTestDb(): Promise<TestDb> {
+export const MIGRATIONS = join(repoRoot, 'drizzle');
+
+// An empty database with only the Supabase stand-in applied.
+export async function createEmptyDb(): Promise<TestDb> {
   const url = adminUrl();
   const admin = postgres(url, { max: 1, onnotice: () => undefined });
   const name = `rls_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
@@ -81,8 +86,6 @@ export async function createTestDb(): Promise<TestDb> {
   const sql = postgres(dbUrl.toString(), { max: 4, onnotice: () => undefined });
 
   await sql.unsafe(readFileSync(join(import.meta.dir, 'supabase-bootstrap.sql'), 'utf8'));
-  await migrate(drizzle(sql), { migrationsFolder: join(repoRoot, 'drizzle') });
-  await seed(sql);
 
   return {
     sql,
@@ -92,6 +95,17 @@ export async function createTestDb(): Promise<TestDb> {
       await admin.end();
     },
   };
+}
+
+export async function applyMigrations(sql: Sql, migrationsFolder = MIGRATIONS): Promise<void> {
+  await migrate(drizzle(sql), { migrationsFolder });
+}
+
+export async function createTestDb(): Promise<TestDb> {
+  const db = await createEmptyDb();
+  await applyMigrations(db.sql);
+  await seed(db.sql);
+  return db;
 }
 
 async function seed(sql: Sql): Promise<void> {

@@ -1,8 +1,9 @@
 import { sql } from 'drizzle-orm';
 import { pgEnum, pgPolicy, pgTable, text, integer, uuid } from 'drizzle-orm/pg-core';
 import { authenticatedRole } from 'drizzle-orm/supabase';
+import { audited } from './audit';
 import { bookings } from './bookings';
-import { hasRole, publicRoles, roleAll } from './rls';
+import { active, hasRole, publicRoles, roleAll } from './rls';
 
 export const reviewStatus = pgEnum('review_status', ['pending', 'approved', 'rejected']);
 
@@ -23,24 +24,25 @@ export const reviews = pgTable(
     text: text('text').notNull(),
     rating: integer('rating'),
     status: reviewStatus('status').notNull().default('pending'),
+    ...audited(),
   },
   (table) => [
     pgPolicy('reviews_public_select_approved', {
       for: 'select',
       to: publicRoles,
-      using: sql`${table.status} = 'approved'`,
+      using: sql`${table.status} = 'approved' and ${active('reviews')}`,
     }),
     roleAll('reviews', 'admin'),
     pgPolicy('reviews_content_writer_select', {
       for: 'select',
       to: authenticatedRole,
-      using: hasRole('content_writer'),
+      using: sql`${hasRole('content_writer')} and ${active('reviews')}`,
     }),
     pgPolicy('reviews_content_writer_update', {
       for: 'update',
       to: authenticatedRole,
-      using: hasRole('content_writer'),
-      withCheck: hasRole('content_writer'),
+      using: sql`${hasRole('content_writer')} and ${active('reviews')}`,
+      withCheck: sql`${hasRole('content_writer')} and ${active('reviews')}`,
     }),
   ],
 ).enableRLS();

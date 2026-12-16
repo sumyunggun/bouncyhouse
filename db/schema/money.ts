@@ -1,4 +1,5 @@
 import { pgEnum, pgTable, text, numeric, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { audited } from './audit';
 import { roleAll } from './rls';
 import { bookings } from './bookings';
 
@@ -15,7 +16,7 @@ export const quotes = pgTable(
     // Plain text, not an enum: spec §2 doesn't enumerate Quote states —
     // see the same note on bookings.status in db/schema/bookings.ts.
     status: text('status').notNull().default('draft'),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
+    ...audited(),
   },
   () => [
     roleAll('quotes', 'admin'),
@@ -52,6 +53,7 @@ export const invoices = pgTable(
     kind: invoiceKind('kind').notNull(),
     status: invoiceStatus('status').notNull().default('unpaid'),
     providerRef: text('provider_ref'),
+    ...audited(),
   },
   () => [
     roleAll('invoices', 'admin'),
@@ -69,6 +71,7 @@ export const receipts = pgTable(
       .references(() => invoices.id),
     paidAt: timestamp('paid_at').notNull(),
     amount: numeric('amount', { precision: 10, scale: 2 }).notNull(),
+    ...audited(),
   },
   () => [
     roleAll('receipts', 'admin'),
