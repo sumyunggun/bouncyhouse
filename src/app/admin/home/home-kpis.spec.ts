@@ -1,6 +1,5 @@
 import {
   bookingsWithinDays,
-  openInquiries,
   openQuotes,
   pendingReviews,
   unpaidInvoices,
@@ -49,21 +48,9 @@ describe('home KPIs', () => {
     });
   });
 
-  describe('openInquiries', () => {
-    it('counts Inquiries not yet responded to', () => {
-      const result = openInquiries([
-        { customerName: 'A', messageSnippet: '', receivedDate: '2026-12-10', status: 'new' },
-        { customerName: 'B', messageSnippet: '', receivedDate: '2026-12-08', status: 'responded' },
-        { customerName: 'C', messageSnippet: '', receivedDate: '2026-12-05', status: 'new' },
-      ]);
-      expect(result).toBe(2);
-    });
-  });
-
   describe('bookingsWithinDays', () => {
     const booking = (eventDate: string) => ({
       customerName: eventDate,
-      itemsBooked: '',
       eventDate,
       status: 'confirmed',
     });
@@ -84,6 +71,11 @@ describe('home KPIs', () => {
       expect(result).toBe(2);
     });
 
+    it('leaves out cancelled Bookings', () => {
+      const cancelled = { customerName: 'x', eventDate: '2026-12-17', status: 'cancelled' };
+      expect(bookingsWithinDays([cancelled, booking('2026-12-17')], today, 7)).toBe(1);
+    });
+
     it('rolls the window across a month and year boundary', () => {
       const result = bookingsWithinDays(
         [booking('2026-12-31'), booking('2027-01-02'), booking('2027-01-03')],
@@ -98,7 +90,6 @@ describe('home KPIs', () => {
 describe('upcomingBookings', () => {
   const booking = (eventDate: string) => ({
     customerName: eventDate,
-    itemsBooked: '',
     eventDate,
     status: 'confirmed',
   });
@@ -116,5 +107,12 @@ describe('upcomingBookings', () => {
       3,
     );
     expect(result.map((row) => row.eventDate)).toEqual(['2026-12-16', '2027-01-17', '2027-01-24']);
+  });
+
+  it('leaves out cancelled Bookings', () => {
+    const cancelled = { customerName: 'x', eventDate: '2026-12-17', status: 'cancelled' };
+    expect(upcomingBookings([cancelled, booking('2026-12-18')], new Date(2026, 11, 16), 3)).toEqual([
+      booking('2026-12-18'),
+    ]);
   });
 });

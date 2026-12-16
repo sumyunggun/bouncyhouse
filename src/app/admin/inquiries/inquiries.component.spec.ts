@@ -1,22 +1,156 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { InquiriesComponent } from './inquiries.component';
+import { AuthService } from '../../core/auth.service';
+import { FakeRow, FakeSupabase } from '../../core/testing/fake-supabase';
+
+function inquiryRow(overrides: FakeRow): FakeRow {
+  return {
+    id: 'i-1',
+    customer_name: 'Refilwe Sithole',
+    customer_contact: 'refilwe@example.com',
+    event_date: '2027-03-06',
+    guest_count: 50,
+    note: 'A birthday in Rustenburg North',
+    date_created: '2026-12-10T08:15:00+00:00',
+    is_active: true,
+    ...overrides,
+  };
+}
 
 describe('InquiriesComponent', () => {
-  let fixture: ComponentFixture<InquiriesComponent>;
+  let supabase: FakeSupabase;
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
+  function seed(inquiries: FakeRow[]): void {
+    supabase = FakeSupabase.signedInWith(['admin']);
+    supabase.tables.inquiries.push(...inquiries);
+  }
+
+  async function create(): Promise<ComponentFixture<InquiriesComponent>> {
+    TestBed.configureTestingModule({
       imports: [InquiriesComponent],
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(InquiriesComponent);
+      providers: [supabase.provider()],
+    });
+    await TestBed.inject(AuthService).whenReady();
+    const fixture = TestBed.createComponent(InquiriesComponent);
     fixture.detectChanges();
+    return fixture;
+  }
+
+  async function render(): Promise<ComponentFixture<InquiriesComponent>> {
+    const fixture = await create();
+    await settle(fixture);
+    return fixture;
+  }
+
+  async function settle(fixture: ComponentFixture<InquiriesComponent>): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function text(fixture: ComponentFixture<InquiriesComponent>): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  function button(fixture: ComponentFixture<InquiriesComponent>, label: string): HTMLButtonElement | undefined {
+    return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
+      (candidate) => candidate.textContent?.trim() === label,
+    );
+  }
+
+  it('shows Admin the active Inquiries submitted on the storefront, newest first', async () => {
+    seed([
+      inquiryRow({ id: 'i-2', customer_name: 'Pieter van Zyl', date_created: '2026-12-08T09:00:00+00:00', guest_count: null, note: null }),
+      inquiryRow({ id: 'i-1' }),
+    ]);
+    const fixture = await render();
+
+    const rows = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr'));
+    expect(rows.map((row) => row.querySelector('td')?.textContent?.trim())).toEqual([
+      'Refilwe Sithole',
+      'Pieter van Zyl',
+    ]);
+    for (const expected of ['refilwe@example.com', '2027-03-06', '50', 'A birthday in Rustenburg North', '2026-12-10']) {
+      expect(rows[0].textContent).toContain(expected);
+    }
   });
 
-  it('lists each sample Inquiry with its customer name', () => {
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Refilwe Sithole');
-    expect(text).toContain('Pieter van Zyl');
+  it('hides Inactive Inquiries from the normal view', async () => {
+    seed([inquiryRow({}), inquiryRow({ id: 'i-2', customer_name: 'Retired Row', is_active: false })]);
+    const fixture = await render();
+    expect(text(fixture)).toContain('Refilwe Sithole');
+    expect(text(fixture)).not.toContain('Retired Row');
+  });
+
+  it('says the Inquiries are loading until they arrive', async () => {
+    seed([inquiryRow({})]);
+    const fixture = await create();
+    expect(text(fixture)).toContain('Loading inquiries');
+    await settle(fixture);
+    expect(text(fixture)).not.toContain('Loading inquiries');
+    expect(text(fixture)).toContain('Refilwe Sithole');
+  });
+
+  it('says so when there are no Inquiries yet', async () => {
+    seed([]);
+    const fixture = await render();
+    expect(text(fixture)).toContain('No inquiries yet.');
+    expect((fixture.nativeElement as HTMLElement).querySelector('table')).toBeNull();
+  });
+
+  it('reports a failed load and loads again on Try again', async () => {
+    seed([inquiryRow({})]);
+    supabase.failingTables.add('inquiries');
+    const fixture = await render();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent).toContain(
+      'Could not load inquiries',
+    );
+
+    supabase.failingTables.delete('inquiries');
+    button(fixture, 'Try again')?.click();
+    await settle(fixture);
+    expect(text(fixture)).toContain('Refilwe Sithole');
+  });
+
+  it('deactivates an Inquiry, which then leaves the normal view', async () => {
+    seed([inquiryRow({})]);
+    const fixture = await render();
+    button(fixture, 'Deactivate')?.click();
+    await settle(fixture);
+    expect(text(fixture)).toContain('No inquiries yet.');
+
+    TestBed.resetTestingModule();
+    const reopened = await render();
+    expect(text(reopened)).not.toContain('Refilwe Sithole');
+  });
+
+  it('shows Inactive Inquiries on request and reactivates one', async () => {
+    seed([inquiryRow({ customer_name: 'Retired Row', is_active: false })]);
+    const fixture = await render();
+    const toggle = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event('change'));
+    await settle(fixture);
+    expect(text(fixture)).toContain('Retired Row');
+    expect(text(fixture)).toContain('Inactive');
+
+    button(fixture, 'Reactivate')?.click();
+    await settle(fixture);
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event('change'));
+    await settle(fixture);
+    expect(text(fixture)).toContain('Retired Row');
+  });
+
+  it('reports a deactivation that did not save and keeps the Inquiry', async () => {
+    seed([inquiryRow({})]);
+    const fixture = await render();
+    supabase.failingTables.add('inquiries');
+    button(fixture, 'Deactivate')?.click();
+    await settle(fixture);
+    expect((fixture.nativeElement as HTMLElement).querySelector('tbody [role="alert"]')?.textContent).toContain(
+      'Could not deactivate',
+    );
+    expect(text(fixture)).toContain('Refilwe Sithole');
   });
 });

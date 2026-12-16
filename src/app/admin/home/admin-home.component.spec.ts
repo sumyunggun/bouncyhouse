@@ -1,21 +1,69 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { AdminHomeComponent } from './admin-home.component';
 import { AuthService, Role } from '../../core/auth.service';
-import { FakeSupabase } from '../../core/testing/fake-supabase';
+import { FakeRow, FakeSupabase } from '../../core/testing/fake-supabase';
 
 describe('AdminHomeComponent', () => {
-  async function render(roles: Role[]): Promise<HTMLElement> {
+  function futureDate(daysAhead: number): string {
+    const date = new Date();
+    date.setDate(date.getDate() + daysAhead);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  }
+
+  function bookingRow(id: string, name: string, daysAhead: number, overrides: FakeRow = {}): FakeRow {
+    return {
+      id,
+      customer_name: name,
+      customer_contact: `${id}@example.com`,
+      event_date: futureDate(daysAhead),
+      status: 'confirmed',
+      is_active: true,
+      delivery_zone_id: null,
+      ...overrides,
+    };
+  }
+
+  function inquiryRow(id: string, overrides: FakeRow = {}): FakeRow {
+    return {
+      id,
+      customer_name: id,
+      customer_contact: 'x@example.com',
+      event_date: futureDate(30),
+      guest_count: null,
+      note: null,
+      date_created: '2026-12-10T08:15:00+00:00',
+      is_active: true,
+      ...overrides,
+    };
+  }
+
+  let supabase: FakeSupabase;
+
+  async function create(roles: Role[]): Promise<ComponentFixture<AdminHomeComponent>> {
+    supabase ??= FakeSupabase.signedInWith(roles);
     TestBed.configureTestingModule({
       imports: [AdminHomeComponent],
-      providers: [provideRouter([]), FakeSupabase.signedInWith(roles).provider()],
+      providers: [provideRouter([]), supabase.provider()],
     });
     await TestBed.inject(AuthService).whenReady();
     const fixture = TestBed.createComponent(AdminHomeComponent);
     fixture.detectChanges();
+    return fixture;
+  }
+
+  async function render(roles: Role[]): Promise<HTMLElement> {
+    const fixture = await create(roles);
+    await fixture.whenStable();
+    fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
+
+  beforeEach(() => {
+    supabase = undefined as unknown as FakeSupabase;
+  });
 
   function renderedPanels(root: HTMLElement): (string | null)[] {
     return Array.from(root.querySelectorAll('[data-panel]')).map((panel) =>
@@ -28,7 +76,7 @@ describe('AdminHomeComponent', () => {
     expect(renderedPanels(root)).toEqual(['admin']);
     const text = root.textContent ?? '';
     expect(text).toContain('Unpaid invoices');
-    expect(text).toContain('Open inquiries');
+    expect(text).toContain('Inquiries received');
   });
 
   it('renders only the Accounting panel for Accounting', async () => {
@@ -78,5 +126,74 @@ describe('AdminHomeComponent', () => {
     await TestBed.inject(AuthService).signIn('acc@example.com', 'right-pass');
     fixture.detectChanges();
     expect(renderedPanels(fixture.nativeElement)).toEqual(['accounting']);
+  });
+
+  describe('Admin summary from the database', () => {
+    function kpi(root: HTMLElement, label: string): string | undefined {
+      return Array.from(root.querySelectorAll('.kpi'))
+        .find((card) => card.textContent?.includes(label))
+        ?.querySelector('.kpi-value')?.textContent?.trim();
+    }
+
+    it('counts real Bookings in the next 7 days and active Inquiries', async () => {
+      supabase = FakeSupabase.signedInWith(['admin']);
+      supabase.tables.bookings.push(
+        bookingRow('b1', 'Thabo Nkosi', 2),
+        bookingRow('b2', 'Lerato Mahlangu', 5),
+        bookingRow('b3', 'Far Away', 40),
+        bookingRow('b4', 'Cancelled One', 3, { status: 'cancelled' }),
+        bookingRow('b5', 'Retired One', 3, { is_active: false }),
+      );
+      supabase.tables.inquiries.push(inquiryRow('i1'), inquiryRow('i2'), inquiryRow('i3', { is_active: false }));
+      const root = await render(['admin']);
+
+      expect(kpi(root, 'Bookings in the next 7 days')).toBe('2');
+      expect(kpi(root, 'Inquiries received')).toBe('2');
+      const upcoming = root.textContent ?? '';
+      expect(upcoming).toContain('Thabo Nkosi');
+      expect(upcoming).toContain('Far Away');
+      expect(upcoming).not.toContain('Cancelled One');
+      expect(upcoming).not.toContain('Retired One');
+      expect(upcoming).not.toContain('Naledi Mokoena');
+    });
+
+    it('says there are no upcoming bookings when there are none', async () => {
+      const root = await render(['admin']);
+      expect(kpi(root, 'Bookings in the next 7 days')).toBe('0');
+      expect(root.textContent).toContain('No upcoming bookings.');
+    });
+
+    it('says the summary is loading until it arrives', async () => {
+      const fixture = await create(['admin']);
+      expect(fixture.nativeElement.textContent).toContain('Loading the business summary');
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).not.toContain('Loading the business summary');
+    });
+
+    it('reports a failed read and reads again on Try again', async () => {
+      supabase = FakeSupabase.signedInWith(['admin']);
+      supabase.tables.inquiries.push(inquiryRow('i1'));
+      supabase.failingTables.add('inquiries');
+      const fixture = await create(['admin']);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain('Could not load the business summary');
+
+      supabase.failingTables.delete('inquiries');
+      root.querySelector<HTMLButtonElement>('[role="alert"] button')?.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(kpi(root, 'Inquiries received')).toBe('1');
+    });
+
+    it('reads no Bookings or Inquiries for a Staff Account that is not Admin', async () => {
+      supabase = FakeSupabase.signedInWith(['accounting']);
+      supabase.failingTables.add('bookings');
+      supabase.failingTables.add('inquiries');
+      const root = await render(['accounting']);
+      expect(root.querySelector('[role="alert"]')).toBeNull();
+    });
   });
 });

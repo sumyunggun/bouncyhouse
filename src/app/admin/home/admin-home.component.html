@@ -6,44 +6,54 @@
       @case ('admin') {
         <section class="home-panel" data-panel="admin" aria-labelledby="home-panel-admin">
           <h2 id="home-panel-admin">Business summary</h2>
-          <div class="kpi-row">
-            <a class="kpi" routerLink="/admin/bookings">
-              <span class="kpi-value">{{ bookingsThisWeek }}</span>
-              <span class="kpi-label">Bookings in the next 7 days</span>
-            </a>
-            <a class="kpi" routerLink="/admin/inquiries">
-              <span class="kpi-value">{{ openInquiries }}</span>
-              <span class="kpi-label">Open inquiries</span>
-            </a>
-            <a class="kpi" routerLink="/admin/invoices">
-              <span class="kpi-value">{{ unpaidInvoices.rows.length }}</span>
-              <span class="kpi-label">Unpaid invoices (R{{ unpaidInvoices.total }})</span>
-            </a>
-          </div>
-          <h3>Upcoming bookings</h3>
-          @if (upcomingBookings.length > 0) {
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>Customer</th>
-                  <th>Catalog Items booked</th>
-                  <th>Event date</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (booking of upcomingBookings; track booking.customerName) {
-                  <tr>
-                    <td>{{ booking.customerName }}</td>
-                    <td>{{ booking.itemsBooked }}</td>
-                    <td>{{ booking.eventDate }}</td>
-                    <td><span class="admin-status">{{ booking.status }}</span></td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+          @let summary = adminSummary();
+          @if (summary.status === 'loading') {
+            <p class="home-empty" role="status">Loading the business summary…</p>
+          } @else if (summary.status === 'error') {
+            <div class="home-error" role="alert">
+              <p>Could not load the business summary. Check your connection and try again.</p>
+              <button type="button" (click)="loadAdminSummary()">Try again</button>
+            </div>
           } @else {
-            <p class="home-empty">No upcoming bookings.</p>
+            <div class="kpi-row">
+              <a class="kpi" routerLink="/admin/bookings">
+                <span class="kpi-value">{{ summary.bookingsThisWeek }}</span>
+                <span class="kpi-label">Bookings in the next 7 days</span>
+              </a>
+              <a class="kpi" routerLink="/admin/inquiries">
+                <span class="kpi-value">{{ summary.inquiries }}</span>
+                <span class="kpi-label">Inquiries received</span>
+              </a>
+              <a class="kpi" routerLink="/admin/invoices">
+                <span class="kpi-value">{{ unpaidInvoices.rows.length }}</span>
+                <span class="kpi-label">Unpaid invoices (R{{ unpaidInvoices.total }})</span>
+              </a>
+            </div>
+            <h3>Upcoming bookings</h3>
+            @if (summary.upcomingBookings.length > 0) {
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>Customer</th>
+                    <th>Delivery Zone</th>
+                    <th>Event date</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (booking of summary.upcomingBookings; track booking.id) {
+                    <tr>
+                      <td>{{ booking.customerName }}</td>
+                      <td>{{ booking.deliveryZone ?? 'POA' }}</td>
+                      <td>{{ booking.eventDate }}</td>
+                      <td><span class="admin-status">{{ booking.status }}</span></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            } @else {
+              <p class="home-empty">No upcoming bookings.</p>
+            }
           }
           <a class="home-more" routerLink="/admin/bookings">All bookings</a>
         </section>
