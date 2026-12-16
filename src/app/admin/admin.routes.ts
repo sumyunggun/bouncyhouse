@@ -11,6 +11,7 @@ import { ContentComponent } from './content/content.component';
 import { ReviewsComponent } from './reviews/reviews.component';
 import { QuotesComponent } from './quotes/quotes.component';
 import { InvoicesComponent } from './invoices/invoices.component';
+import { EventsLogComponent } from './activity/events-log.component';
 import { ADMIN_SECTIONS } from './admin-sections';
 import { sectionRoleGuard } from './section-role.guard';
 import { SignInComponent } from './sign-in/sign-in.component';
@@ -28,6 +29,7 @@ const ADMIN_SECTION_COMPONENTS: Record<(typeof ADMIN_SECTIONS)[number]['path'], 
   inquiries: InquiriesComponent,
   staff: StaffComponent,
   settings: SettingsComponent,
+  'events-log': EventsLogComponent,
   content: ContentComponent,
   reviews: ReviewsComponent,
   quotes: QuotesComponent,

@@ -1,0 +1,71 @@
+@import '../admin-shared.css';
+
+.events-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-16);
+  margin-bottom: var(--space-24);
+}
+
+.events-filter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.events-filter label {
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  color: var(--ink-muted);
+}
+
+.events-filter select,
+.events-filter input {
+  font-family: var(--font-body);
+  font-size: var(--type-body-size);
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-200);
+  color: var(--ink);
+}
+
+.events-message {
+  margin-bottom: var(--space-16);
+}
+
+.event-detail > td {
+  background: var(--surface-100);
+}
+
+.event-changes {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.event-changes th,
+.event-changes td {
+  text-align: left;
+  vertical-align: top;
+  padding: var(--space-4) var(--space-12);
+  font-size: var(--type-caption-size);
+  overflow-wrap: anywhere;
+}
+
+.event-changes thead th {
+  color: var(--ink-muted);
+  font-weight: var(--type-label-weight);
+}
+
+.events-more {
+  margin-top: var(--space-16);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

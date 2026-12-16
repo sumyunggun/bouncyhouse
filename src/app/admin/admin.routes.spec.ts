@@ -33,6 +33,16 @@ describe('lazy-loaded admin routes', () => {
     expect(await navigateAs(['content_writer'], '/admin/staff')).toBe('/admin');
   });
 
+  it('opens the Events Log for an Admin', async () => {
+    expect(await navigateAs(['admin'], '/admin/events-log')).toBe('/admin/events-log');
+  });
+
+  for (const roles of [['content_writer'], ['accounting'], ['content_writer', 'accounting']] as Role[][]) {
+    it(`redirects ${roles.join(' + ')} from the Events Log to the admin Home`, async () => {
+      expect(await navigateAs(roles, '/admin/events-log')).toBe('/admin');
+    });
+  }
+
   for (const url of ['/admin', '/admin/bookings']) {
     it(`sends a signed-in user with no staff Role from ${url} to the no-access page`, async () => {
       expect(await navigateAs([], url)).toBe('/admin/no-access');
