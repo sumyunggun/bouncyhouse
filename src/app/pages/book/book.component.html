@@ -7,7 +7,7 @@
         Tell us when and where. We'll confirm the details with you, including
         availability and delivery, before anything is final.
       </p>
-      @if (!submitted) {
+      @if (!submitted()) {
         <p class="note">
           Payment terms are still being decided. We'll explain them when we
           contact you.
@@ -15,61 +15,141 @@
       }
     </div>
 
-    @if (submitted) {
+    @if (submitted()) {
       <p class="note success">
         Thanks! We've received your booking request and will be in touch to
         confirm the details with you.
       </p>
+    } @else if (draft.isEmpty()) {
+      <div class="form-card">
+        <h2 class="step-title">Pick what you need first</h2>
+        <p class="step-copy">
+          A booking starts from the catalog: add the items you'd like, then
+          come back here to choose your date and delivery zone.
+        </p>
+        <a routerLink="/products" class="pill pill-primary">Browse the catalog</a>
+      </div>
     } @else {
-      <form class="form-card" (ngSubmit)="onSubmit()" novalidate>
-        <label>
-          Your name
-          <input name="customerName" [(ngModel)]="form.customerName" type="text" />
-        </label>
-        @if (errors['customerName']) {
-          <p class="field-error">{{ errors['customerName'] }}</p>
-        }
+      <form class="form-card" (ngSubmit)="step.key === 'review' ? submit() : next()" novalidate>
+        <ol class="steps" aria-label="Booking steps">
+          @for (each of steps; track each.key; let i = $index) {
+            <li [class.current]="i === stepIndex()" [class.done]="i < stepIndex()" [attr.aria-current]="i === stepIndex() ? 'step' : null">
+              {{ each.title }}
+            </li>
+          }
+        </ol>
 
-        <label>
-          Phone or email
-          <input name="customerContact" [(ngModel)]="form.customerContact" type="text" />
-        </label>
-        @if (errors['customerContact']) {
-          <p class="field-error">{{ errors['customerContact'] }}</p>
-        }
+        <h2 class="step-title">Step {{ stepIndex() + 1 }} of {{ steps.length }}: {{ step.title }}</h2>
 
-        <label>
-          Event date
-          <input name="eventDate" [(ngModel)]="form.eventDate" type="date" />
-        </label>
-        @if (errors['eventDate']) {
-          <p class="field-error">{{ errors['eventDate'] }}</p>
-        }
+        @switch (step.key) {
+          @case ('date') {
+            <label>
+              Event date
+              <input
+                name="eventDate"
+                type="date"
+                [ngModel]="draft.eventDate()"
+                (ngModelChange)="draft.eventDate.set($event)"
+              />
+            </label>
+            @if (errors()['eventDate']) {
+              <p class="field-error">{{ errors()['eventDate'] }}</p>
+            }
+          }
+          @case ('zone') {
+            @if (zonesLoadError()) {
+              <p class="field-error">Could not load delivery zones right now. Please try again shortly.</p>
+            } @else {
+              <label>
+                Delivery zone
+                <select
+                  name="deliveryZoneId"
+                  [ngModel]="draft.deliveryZone()?.id ?? ''"
+                  (ngModelChange)="chooseZone($event)"
+                >
+                  <option value="" disabled>Choose a zone</option>
+                  @for (zone of zones(); track zone.id) {
+                    <option [value]="zone.id">
+                      {{ zone.name }}{{ zone.fee === null ? ' (price on application)' : ' (R' + zone.fee + ')' }}
+                    </option>
+                  }
+                </select>
+              </label>
+            }
+            @if (errors()['deliveryZoneId']) {
+              <p class="field-error">{{ errors()['deliveryZoneId'] }}</p>
+            }
+          }
+          @case ('contact') {
+            <label>
+              Your name
+              <input name="customerName" [(ngModel)]="contact.customerName" type="text" autocomplete="name" />
+            </label>
+            @if (errors()['customerName']) {
+              <p class="field-error">{{ errors()['customerName'] }}</p>
+            }
 
-        @if (zonesLoadError) {
-          <p class="field-error">{{ zonesLoadError }}</p>
-        } @else {
-          <label>
-            Delivery zone
-            <select name="deliveryZoneId" [(ngModel)]="form.deliveryZoneId">
-              <option value="" disabled>Choose a zone</option>
-              @for (zone of deliveryZones; track zone.id) {
-                <option [value]="zone.id">
-                  {{ zone.name }}{{ zone.fee === null ? ' (price on application)' : ' (R' + zone.fee + ')' }}
-                </option>
+            <label>
+              Phone or email
+              <input name="customerContact" [(ngModel)]="contact.customerContact" type="text" autocomplete="tel" />
+            </label>
+            @if (errors()['customerContact']) {
+              <p class="field-error">{{ errors()['customerContact'] }}</p>
+            }
+
+            <label>
+              Email for your confirmation (optional)
+              <input name="customerEmail" [(ngModel)]="contact.customerEmail" type="email" autocomplete="email" />
+            </label>
+            @if (errors()['customerEmail']) {
+              <p class="field-error">{{ errors()['customerEmail'] }}</p>
+            }
+          }
+          @case ('review') {
+            <ul class="summary-lines">
+              @for (line of draft.lines(); track line.item.id) {
+                <li>
+                  <span>{{ line.item.name }} × {{ line.quantity }}</span>
+                  <span>{{ line.item.price * line.quantity | currency: 'ZAR ' : 'symbol' : '1.0-0' }}</span>
+                </li>
               }
-            </select>
-          </label>
-        }
-        @if (errors['deliveryZoneId']) {
-          <p class="field-error">{{ errors['deliveryZoneId'] }}</p>
+            </ul>
+            <dl class="summary">
+              <div><dt>Event date</dt><dd>{{ draft.eventDate() }}</dd></div>
+              <div>
+                <dt>Delivery</dt>
+                <dd>
+                  {{ draft.deliveryZone()?.name }}:
+                  @if (draft.deliveryPoa()) {
+                    price on application
+                  } @else {
+                    {{ draft.deliveryZone()?.fee | currency: 'ZAR ' : 'symbol' : '1.0-0' }}
+                  }
+                </dd>
+              </div>
+              <div><dt>Name</dt><dd>{{ contact.customerName }}</dd></div>
+              <div><dt>Contact</dt><dd>{{ contact.customerContact }}</dd></div>
+              @if (contact.customerEmail.trim()) {
+                <div><dt>Email</dt><dd>{{ contact.customerEmail }}</dd></div>
+              }
+              <div class="total"><dt>Total</dt><dd>{{ draft.total() | currency: 'ZAR ' : 'symbol' : '1.0-0' }}</dd></div>
+            </dl>
+            @if (submitError()) {
+              <p class="field-error" role="alert">{{ submitError() }}</p>
+            }
+          }
         }
 
-        @if (submitError) {
-          <p class="field-error">{{ submitError }}</p>
-        }
-
-        <button type="submit" class="pill pill-primary">Submit Booking</button>
+        <div class="step-actions">
+          @if (stepIndex() > 0) {
+            <button type="button" class="pill pill-secondary" (click)="back()">Back</button>
+          }
+          @if (step.key === 'review') {
+            <button type="submit" class="pill pill-primary" [disabled]="submitting()">Submit Booking</button>
+          } @else {
+            <button type="submit" class="pill pill-primary">Next</button>
+          }
+        </div>
       </form>
     }
   </div>

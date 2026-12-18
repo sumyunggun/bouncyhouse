@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { FakeRow, FakeSupabase } from '../../core/testing/fake-supabase';
 import { ProductsComponent } from './products.component';
+import { BookingDraftService } from '../../core/booking-draft.service';
 
 const ITEMS: FakeRow[] = [
   { id: '1', name: 'Bar Service', description: 'A staffed bartender.', price: '1200.00', kind: 'bar_service' },
@@ -31,7 +32,116 @@ describe('ProductsComponent', () => {
     el = fixture.nativeElement;
   }
 
-  const catalog = () => new FakeSupabase().withRows('catalog_items', ITEMS);
+  const ZONES: FakeRow[] = [
+    { id: 'z-local', name: 'Local', fee: '0.00' },
+    { id: 'z-regional', name: 'Regional', fee: '350.00' },
+    { id: 'z-far', name: 'Far away', fee: null },
+  ];
+
+  const catalog = () => new FakeSupabase().withRows('catalog_items', ITEMS).withRows('delivery_zones', ZONES);
+
+  async function settle() {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function sidebar(): HTMLElement {
+    return el.querySelector('app-booking-sidebar') as HTMLElement;
+  }
+
+  function sidebarLines(): string[] {
+    return [...sidebar().querySelectorAll('li')].map((li) => li.querySelector('.line-name')?.textContent?.trim() ?? '');
+  }
+
+  function total(): string {
+    return sidebar().querySelector('.total')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  }
+
+  async function add(name: string) {
+    const card = [...el.querySelectorAll('app-catalog-item-card')].find(
+      (candidate) => candidate.querySelector('h3')?.textContent?.trim() === name,
+    );
+    (card?.querySelector('button.action') as HTMLButtonElement).click();
+    await settle();
+  }
+
+  async function chooseZone(name: string) {
+    const select = sidebar().querySelector('select') as HTMLSelectElement;
+    const option = [...select.options].find((candidate) => candidate.textContent?.includes(name))!;
+    select.value = option.value;
+    select.dispatchEvent(new Event('change'));
+    await settle();
+  }
+
+  function continueLink(): HTMLAnchorElement | null {
+    return sidebar().querySelector('a[href="/book"]');
+  }
+
+  describe('building a Booking in the sidebar', () => {
+    it('starts with nothing picked and no way to continue', async () => {
+      await render(catalog());
+      expect(sidebar().textContent).toContain('Nothing picked yet');
+      expect(total()).toContain('0');
+      expect(continueLink()).toBeNull();
+    });
+
+    it('adds a Catalog Item from its card and shows the running total', async () => {
+      await render(catalog());
+      await add('Generator');
+      expect(sidebarLines()).toEqual(['Generator × 1']);
+      expect(total()).toContain('500');
+      expect(continueLink()?.textContent).toContain('Continue');
+    });
+
+    it('counts the same item added again and adds it to the total', async () => {
+      await render(catalog());
+      await add('Generator');
+      await add('Bar Service');
+      await add('Generator');
+      expect(sidebarLines()).toEqual(['Generator × 2', 'Bar Service × 1']);
+      expect(total()).toContain('2,200');
+    });
+
+    it('removes items from the sidebar', async () => {
+      await render(catalog());
+      await add('Generator');
+      await add('Bar Service');
+      (sidebar().querySelector('button[aria-label="Remove one Generator"]') as HTMLButtonElement).click();
+      await settle();
+      expect(sidebarLines()).toEqual(['Bar Service × 1']);
+      expect(total()).toContain('1,200');
+
+      (sidebar().querySelector('button[aria-label="Remove one Bar Service"]') as HTMLButtonElement).click();
+      await settle();
+      expect(sidebarLines()).toEqual([]);
+      expect(continueLink()).toBeNull();
+    });
+
+    it('adds the Delivery Zone fee to the total', async () => {
+      await render(catalog());
+      await add('Generator');
+      await chooseZone('Regional');
+      expect(total()).toContain('850');
+    });
+
+    it('says delivery to a Price On Application zone is quoted separately', async () => {
+      await render(catalog());
+      await add('Generator');
+      await chooseZone('Far away');
+      expect(sidebar().textContent).toContain('Price on application');
+      expect(total()).toContain('500');
+    });
+
+    it('shows and keeps the event date', async () => {
+      await render(catalog());
+      const input = sidebar().querySelector('input[type="date"]') as HTMLInputElement;
+      input.value = '2027-01-17';
+      input.dispatchEvent(new Event('input'));
+      await settle();
+      expect(TestBed.inject(BookingDraftService).eventDate()).toBe('2027-01-17');
+    });
+  });
 
   it('shows every Catalog Item as a fixed-size card in the card grid', async () => {
     await render(catalog());

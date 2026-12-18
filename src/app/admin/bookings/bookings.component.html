@@ -27,6 +27,7 @@
         <tr>
           <th>Customer</th>
           <th>Contact</th>
+          <th>Items</th>
           <th>Event date</th>
           <th>Delivery Zone</th>
           <th>Status</th>
@@ -39,7 +40,23 @@
         @for (booking of current.bookings; track booking.id) {
           <tr [class.inactive]="!booking.isActive">
             <td>{{ booking.customerName }}</td>
-            <td>{{ booking.customerContact }}</td>
+            <td>
+              {{ booking.customerContact }}
+              @if (booking.customerEmail) {
+                <span class="admin-email">{{ booking.customerEmail }}</span>
+              }
+            </td>
+            <td>
+              @if (booking.items.length === 0) {
+                <span class="admin-note">No items</span>
+              } @else {
+                <ul class="booking-items">
+                  @for (item of booking.items; track $index) {
+                    <li>{{ item.name }} × {{ item.quantity }}</li>
+                  }
+                </ul>
+              }
+            </td>
             <td>{{ booking.eventDate }}</td>
             <td>{{ booking.deliveryZone ?? 'POA' }}</td>
             <td>

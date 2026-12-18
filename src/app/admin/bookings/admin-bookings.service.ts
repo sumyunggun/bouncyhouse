@@ -1,16 +1,25 @@
 import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from '../../core/supabase.service';
 
+// A Catalog Item on a Booking, and how many the Customer asked for.
+export interface BookingItem {
+  name: string;
+  quantity: number;
+}
+
 // A Booking as staff see it (GLOSSARY.md "Booking"). deliveryZone is null
-// for a Price On Application Booking, which has no Delivery Zone.
+// for a Price On Application Booking, which has no Delivery Zone. items
+// are its active items, by Catalog Item name.
 export interface Booking {
   id: string;
   customerName: string;
   customerContact: string;
+  customerEmail: string | null;
   eventDate: string;
   deliveryZone: string | null;
   status: string;
   isActive: boolean;
+  items: BookingItem[];
 }
 
 // The statuses Admin moves a Booking through. Every public Booking starts
@@ -23,14 +32,17 @@ interface BookingRecord {
   id: string;
   customer_name: string;
   customer_contact: string;
+  customer_email: string | null;
   event_date: string;
   status: string;
   is_active: boolean;
   delivery_zones: { name: string } | null;
+  booking_items: { quantity: number; is_active: boolean; catalog_items: { name: string } | null }[];
 }
 
 const BOOKING_COLUMNS =
-  'id, customer_name, customer_contact, event_date, status, is_active, delivery_zones(name)';
+  'id, customer_name, customer_contact, customer_email, event_date, status, is_active, delivery_zones(name), ' +
+  'booking_items(quantity, is_active, catalog_items(name))';
 
 // Reads and changes Bookings for the admin Bookings section and the admin
 // home. RLS decides what each Role gets: Admin reads every Booking and
@@ -88,9 +100,14 @@ function toBooking(record: BookingRecord): Booking {
     id: record.id,
     customerName: record.customer_name,
     customerContact: record.customer_contact,
+    customerEmail: record.customer_email,
     eventDate: record.event_date,
     deliveryZone: record.delivery_zones?.name ?? null,
     status: record.status,
     isActive: record.is_active,
+    items: record.booking_items
+      .filter((item) => item.is_active)
+      .map((item) => ({ name: item.catalog_items?.name ?? 'Unknown item', quantity: item.quantity }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
   };
 }

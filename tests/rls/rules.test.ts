@@ -340,7 +340,7 @@ describe('held_roles()', () => {
 });
 
 describe('anon booking flow', () => {
-  test('inserts a booking without reading it back, as BookingService does', async () => {
+  test('inserts a booking without reading it back', async () => {
     const count = await as(db.sql, 'anon', async (tx) => {
       await tx`insert into bookings (customer_name, customer_contact, event_date, delivery_zone_id)
                values ('Web Customer', '+27444444444', '2027-06-06', ${ID.zone})`;

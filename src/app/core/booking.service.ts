@@ -1,22 +1,42 @@
 import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from './supabase.service';
-import { BookingFormInput } from './booking-form-validation';
 
-// Inserts a Booking (public/anon insert-only per docs/spec.md §2 RLS).
-// No payment collection here — deposit amount is "to be confirmed" until
-// wayfinder #4 (payment provider) resolves.
+// A Catalog Item the Customer picked, and how many.
+export interface BookingLine {
+  catalogItemId: string;
+  quantity: number;
+}
+
+// What the booking wizard submits. customerEmail is optional: blank means
+// none.
+export interface BookingSubmission {
+  customerName: string;
+  customerContact: string;
+  customerEmail: string;
+  eventDate: string;
+  deliveryZoneId: string;
+  items: BookingLine[];
+}
+
+// Submits a Booking and its items through the database's submit_booking()
+// (drizzle/0014), which saves them together or not at all. The public
+// cannot read the Booking back (docs/spec.md §2). No payment is collected
+// here.
 @Injectable({
   providedIn: 'root',
 })
 export class BookingService {
   private readonly supabaseService = inject(SupabaseService);
 
-  async create(input: BookingFormInput): Promise<void> {
-    const { error } = await this.supabaseService.client.from('bookings').insert({
-      customer_name: input.customerName,
-      customer_contact: input.customerContact,
-      event_date: input.eventDate,
-      delivery_zone_id: input.deliveryZoneId,
+  async submit(booking: BookingSubmission): Promise<void> {
+    const email = booking.customerEmail.trim();
+    const { error } = await this.supabaseService.client.rpc('submit_booking', {
+      customer_name: booking.customerName.trim(),
+      customer_contact: booking.customerContact.trim(),
+      customer_email: email === '' ? null : email,
+      event_date: booking.eventDate,
+      delivery_zone_id: booking.deliveryZoneId,
+      items: booking.items.map((item) => ({ catalog_item_id: item.catalogItemId, quantity: item.quantity })),
     });
 
     if (error) {

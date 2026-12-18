@@ -15,7 +15,9 @@ import { SupabaseService } from '../supabase.service';
 // credentials fail the way Supabase Auth does (AuthApiError, status 400,
 // code 'invalid_credentials'). The `held_roles` function answers as
 // drizzle/0011 does: active assignments, on an active Staff Account, of
-// Roles active in `roles`; row-level security uses the same answer. A
+// Roles active in `roles`; row-level security uses the same answer. The
+// `submit_booking` function saves a Booking and its items as drizzle/0014
+// does: all of them under the caller's insert rights, or none. A
 // failed sign-out request clears the stored session only
 // with scope 'local', as auth-js does.
 export interface FakeStaffAccount {
@@ -30,6 +32,7 @@ export interface FakeStaffAccount {
 export type FakeRow = Record<string, unknown>;
 export type FakeTable =
   | 'bookings'
+  | 'booking_items'
   | 'inquiries'
   | 'delivery_zones'
   | 'quotes'
@@ -59,6 +62,7 @@ export class FakeSupabase {
   // Rows of every modelled table but staff_roles, by table name.
   readonly tables: Record<FakeTable, FakeRow[]> = {
     bookings: [],
+    booking_items: [],
     inquiries: [],
     delivery_zones: [],
     quotes: [],
@@ -224,7 +228,7 @@ export class FakeSupabase {
       },
     },
     from: (table: string) => new FakeQuery(this, table),
-    rpc: (name: string) => this.callFunction(name),
+    rpc: (name: string, args: FakeRow = {}) => this.callFunction(name, args),
   };
 
   provider() {
@@ -234,7 +238,10 @@ export class FakeSupabase {
     };
   }
 
-  private async callFunction(name: string): Promise<FakeResult> {
+  private async callFunction(name: string, args: FakeRow): Promise<FakeResult> {
+    if (name === 'submit_booking') {
+      return this.submitBooking(args);
+    }
     if (name !== 'held_roles') {
       throw new Error(`FakeSupabase does not model function ${name}`);
     }
@@ -246,6 +253,60 @@ export class FakeSupabase {
     return this.session
       ? { data: [...this.heldRoles()], error: null }
       : { data: null, error: { message: `permission denied for function ${name}`, code: '42501' } };
+  }
+
+  // One transaction: the Booking and every item are checked before any is
+  // stored, so a failure stores nothing.
+  private async submitBooking(args: FakeRow): Promise<FakeResult> {
+    await delay();
+    if (this.failingTables.has('bookings') || this.failingTables.has('booking_items')) {
+      return { data: null, error: CONNECTION_LOST };
+    }
+    const items = args['items'];
+    if (!Array.isArray(items) || items.length === 0) {
+      return { data: null, error: { message: 'a Booking needs at least one item', code: '23514' } };
+    }
+    const bookingId = `bookings-${this.nextId++}`;
+    const booking = Object.fromEntries(Object.entries(args).filter(([key]) => key !== 'items'));
+    const lines = (items as FakeRow[]).map((item) => ({
+      booking_id: bookingId,
+      catalog_item_id: item['catalog_item_id'] ?? null,
+      quantity: item['quantity'] ?? null,
+    }));
+    const refused = this.refuseInsert('bookings', [booking]) ?? this.refuseInsert('booking_items', lines);
+    if (refused) {
+      return { data: null, error: refused };
+    }
+    this.seed('bookings', { ...booking, id: bookingId });
+    for (const line of lines) {
+      this.seed('booking_items', line);
+    }
+    return { data: null, error: null };
+  }
+
+  // Why the database would refuse to insert these rows into the table, as
+  // the caller: its insert policies, not-null columns and checks. Null
+  // when it would accept them.
+  refuseInsert(table: string, values: FakeRow[]): FakeResult['error'] {
+    const access = accessOf(table);
+    const policyAllows = (value: FakeRow) =>
+      holds(this.heldRoles(), access.seeAll) || (access.insertWhere?.(value, this) ?? true);
+    if (!this.mayWrite(table, 'insert') || !values.every(policyAllows)) {
+      return { message: `new row violates row-level security policy for table "${table}"`, code: '42501' };
+    }
+    const missing = values.flatMap((value) => (access.notNull ?? []).filter((column) => value[column] == null));
+    if (missing.length > 0) {
+      return {
+        message: `null value in column "${missing[0]}" of relation "${table}" violates not-null constraint`,
+        code: '23502',
+      };
+    }
+    for (const [name, holdsFor] of Object.entries(access.checks ?? {})) {
+      if (!values.every(holdsFor)) {
+        return { message: `new row for relation "${table}" violates check constraint "${name}"`, code: '23514' };
+      }
+    }
+    return null;
   }
 
   // The rows of a modelled table. staff_roles is derived from the Staff
@@ -319,9 +380,13 @@ interface TableAccess {
   own?: { column: string; where: (row: FakeRow, roles: readonly Role[]) => boolean };
   insert: Who;
   update: Who;
+  // Narrows the rows an insert policy lets anyone but seeAll Roles add.
+  insertWhere?: (row: FakeRow, db: FakeSupabase) => boolean;
   // Columns an insert must give a value, as the table's not-null
   // constraints require.
   notNull?: readonly string[];
+  // The table's check constraints, by name.
+  checks?: Record<string, (row: FakeRow) => boolean>;
 }
 
 // Who may read, insert and update each modelled table, as
@@ -330,7 +395,24 @@ interface TableAccess {
 // insert the policies deny raises an RLS violation; an update they deny
 // affects no rows and raises no error.
 const TABLE_ACCESS: Record<string, TableAccess> = {
-  bookings: { seeAll: ['admin'], seeActive: ['accounting'], insert: 'anyone', update: ['admin'] },
+  bookings: {
+    seeAll: ['admin'],
+    seeActive: ['accounting'],
+    insert: 'anyone',
+    update: ['admin'],
+    notNull: ['customer_name', 'customer_contact', 'event_date'],
+  },
+  // Anyone may add items for active Catalog Items only.
+  booking_items: {
+    seeAll: ['admin'],
+    seeActive: ['accounting'],
+    insert: 'anyone',
+    insertWhere: (row, db) =>
+      db.rows('catalog_items').some((item) => item['id'] === row['catalog_item_id'] && item['is_active'] === true),
+    update: ['admin'],
+    notNull: ['booking_id', 'catalog_item_id', 'quantity'],
+    checks: { booking_items_quantity_positive: (row) => Number(row['quantity']) > 0 },
+  },
   inquiries: { seeAll: ['admin'], seeActive: [], insert: 'anyone', update: ['admin'] },
   delivery_zones: { seeAll: ['admin'], seeActive: 'anyone', insert: ['admin'], update: ['admin'] },
   quotes: {
@@ -400,6 +482,8 @@ const TABLE_ACCESS: Record<string, TableAccess> = {
 
 // Column values the database fills in when an insert leaves them out.
 const COLUMN_DEFAULTS: Record<string, FakeRow> = {
+  bookings: { customer_email: null, delivery_zone_id: null, status: 'pending' },
+  booking_items: { unit_id: null, bar_service_session_id: null },
   quotes: { booking_id: null, status: 'draft' },
   reviews: { rating: null, status: 'pending' },
 };
@@ -412,6 +496,14 @@ const KEYED_BY_COLUMN = new Set(['settings', 'roles']);
 // on bookings resolves bookings.delivery_zone_id.
 const EMBEDS: Record<string, Record<string, string>> = {
   bookings: { delivery_zones: 'delivery_zone_id' },
+  booking_items: { catalog_items: 'catalog_item_id' },
+};
+
+// Foreign keys pointing back at a table, which embed as a list of the
+// referencing rows, e.g. 'booking_items(quantity)' on bookings lists the
+// items whose booking_id is the booking's id.
+const LIST_EMBEDS: Record<string, Record<string, string>> = {
+  bookings: { booking_items: 'booking_id' },
 };
 
 function accessOf(table: string): TableAccess {
@@ -543,19 +635,10 @@ class FakeQuery implements PromiseLike<FakeResult> {
     };
     let rows: FakeRow[];
     if (this.write?.kind === 'insert') {
-      if (!db.mayWrite(table, 'insert')) {
-        return denied;
-      }
       const values = Array.isArray(this.write.values) ? this.write.values : [this.write.values];
-      const missing = values.flatMap((value) => (TABLE_ACCESS[table].notNull ?? []).filter((column) => value[column] == null));
-      if (missing.length > 0) {
-        return {
-          data: null,
-          error: {
-            message: `null value in column "${missing[0]}" of relation "${table}" violates not-null constraint`,
-            code: '23502',
-          },
-        };
+      const refused = db.refuseInsert(table, values);
+      if (refused) {
+        return { data: null, error: refused };
       }
       rows = values.map((value) => db.seed(table, value));
     } else if (this.write?.kind === 'upsert') {
@@ -649,6 +732,14 @@ function project(db: FakeSupabase, table: string, row: FakeRow, columns: string)
       continue;
     }
     const [, target, targetColumns] = embed;
+    const backKey = LIST_EMBEDS[table]?.[target];
+    if (backKey) {
+      result[target] = db
+        .visibleRows(target)
+        .filter((candidate) => candidate[backKey] === row['id'])
+        .map((candidate) => project(db, target, candidate, targetColumns));
+      continue;
+    }
     const foreignKey = EMBEDS[table]?.[target];
     if (!foreignKey) {
       throw new Error(`FakeSupabase does not model the embed ${table} -> ${target}`);

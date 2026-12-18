@@ -78,6 +78,23 @@ describe('CatalogItemCardComponent', () => {
     expect(cards[0].querySelector(`#${describedBy}`)?.textContent?.trim()).toBe('Generator');
   });
 
+  it('offers to add the item to the Booking instead where the page lets Customers pick items', () => {
+    const picked: CatalogItem[] = [];
+    const single = TestBed.createComponent(CatalogItemCardComponent);
+    single.componentRef.setInput('item', SHORT);
+    single.componentRef.setInput('addable', true);
+    single.componentInstance.add.subscribe((item: CatalogItem) => picked.push(item));
+    single.detectChanges();
+    const root = single.nativeElement as HTMLElement;
+
+    expect(root.querySelector('a.action')).toBeNull();
+    const button = root.querySelector('button.action') as HTMLButtonElement;
+    expect(button.getAttribute('aria-label')).toBe('Add to booking');
+    expect(root.querySelector(`#${button.getAttribute('aria-describedby')}`)?.textContent?.trim()).toBe('Generator');
+    button.click();
+    expect(picked).toEqual([SHORT]);
+  });
+
   it('features the Bar Service card only', () => {
     expect(cards[0].querySelector('article')?.classList).not.toContain('featured');
     expect(cards[1].querySelector('article')?.classList).toContain('featured');

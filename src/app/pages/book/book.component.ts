@@ -1,67 +1,118 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { CurrencyPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import {
-  BookingFormInput,
-  FormErrors,
-  validateBookingForm,
-} from '../../core/booking-form-validation';
+import { RouterLink } from '@angular/router';
+import { FormErrors, validateBookingForm } from '../../core/booking-form-validation';
+import { BookingDraftService } from '../../core/booking-draft.service';
 import { BookingService } from '../../core/booking.service';
 import { DeliveryZoneService } from '../../core/delivery-zone.service';
 import { DeliveryZone } from '../../core/delivery-zone.model';
 
-// Single-step booking form — the stepper wizard from docs/spec.md §3 is
-// deferred to a later phase (wayfinder #9). Captures the Booking row's own
-// columns only; Unit/Bar Service item selection (booking_items) is part of
-// the deferred Products-page cart work, not this form.
+type Step = 'date' | 'zone' | 'contact' | 'review';
+
+const STEPS: { key: Step; title: string; fields: string[] }[] = [
+  { key: 'date', title: 'Event date', fields: ['eventDate'] },
+  { key: 'zone', title: 'Delivery zone', fields: ['deliveryZoneId'] },
+  { key: 'contact', title: 'Contact details', fields: ['customerName', 'customerContact', 'customerEmail'] },
+  { key: 'review', title: 'Check and submit', fields: [] },
+];
+
+// The booking wizard (docs/spec.md §3): completes the Booking built on the
+// products page, one step at a time (date, zone, contact details, then
+// submit). The event date and Delivery Zone are the draft's, so they carry
+// over from the sidebar and back to it.
 @Component({
   selector: 'app-book',
   standalone: true,
-  imports: [FormsModule],
+  imports: [CurrencyPipe, FormsModule, RouterLink],
   templateUrl: './book.component.html',
   styleUrl: './book.component.css',
 })
 export class BookComponent implements OnInit {
   private readonly deliveryZoneService = inject(DeliveryZoneService);
   private readonly bookingService = inject(BookingService);
+  readonly draft = inject(BookingDraftService);
 
-  deliveryZones: DeliveryZone[] = [];
-  zonesLoadError: string | null = null;
+  readonly steps = STEPS;
+  readonly stepIndex = signal(0);
+  readonly zones = signal<DeliveryZone[]>([]);
+  readonly zonesLoadError = signal(false);
+  readonly errors = signal<FormErrors>({});
+  readonly submitError = signal<string | null>(null);
+  readonly submitting = signal(false);
+  readonly submitted = signal(false);
 
-  form: BookingFormInput = {
+  contact = {
     customerName: '',
     customerContact: '',
-    eventDate: '',
-    deliveryZoneId: '',
+    customerEmail: '',
   };
-
-  errors: FormErrors = {};
-  submitError: string | null = null;
-  submitted = false;
 
   ngOnInit(): void {
     this.deliveryZoneService
       .getAll()
-      .then((zones) => {
-        this.deliveryZones = zones;
-      })
-      .catch(() => {
-        this.zonesLoadError = 'Could not load delivery zones right now — please try again shortly.';
-      });
+      .then((zones) => this.zones.set(zones))
+      .catch(() => this.zonesLoadError.set(true));
   }
 
-  async onSubmit(): Promise<void> {
-    this.submitError = null;
-    this.errors = validateBookingForm(this.form);
+  get step(): (typeof STEPS)[number] {
+    return STEPS[this.stepIndex()];
+  }
 
-    if (Object.keys(this.errors).length > 0) {
+  chooseZone(id: string): void {
+    this.draft.deliveryZone.set(this.zones().find((zone) => zone.id === id) ?? null);
+  }
+
+  next(): void {
+    const stepErrors = Object.fromEntries(
+      Object.entries(this.validate()).filter(([field]) => this.step.fields.includes(field)),
+    );
+    this.errors.set(stepErrors);
+    if (Object.keys(stepErrors).length === 0) {
+      this.stepIndex.update((index) => index + 1);
+    }
+  }
+
+  back(): void {
+    this.errors.set({});
+    this.submitError.set(null);
+    this.stepIndex.update((index) => Math.max(0, index - 1));
+  }
+
+  async submit(): Promise<void> {
+    if (this.submitting()) {
+      return;
+    }
+    this.submitError.set(null);
+    const firstInvalid = STEPS.findIndex((step) => step.fields.some((field) => field in this.validate()));
+    if (firstInvalid !== -1) {
+      this.stepIndex.set(firstInvalid);
+      this.next();
       return;
     }
 
+    this.submitting.set(true);
     try {
-      await this.bookingService.create(this.form);
-      this.submitted = true;
+      await this.bookingService.submit({
+        ...this.contact,
+        eventDate: this.draft.eventDate(),
+        deliveryZoneId: this.draft.deliveryZone()?.id ?? '',
+        items: this.draft.lines().map((line) => ({ catalogItemId: line.item.id, quantity: line.quantity })),
+      });
+      this.draft.clear();
+      this.submitted.set(true);
     } catch {
-      this.submitError = 'Something went wrong submitting your booking — please try again.';
+      this.submitError.set('Something went wrong submitting your booking. Please try again.');
+    } finally {
+      this.submitting.set(false);
     }
+  }
+
+  private validate(): FormErrors {
+    return validateBookingForm({
+      ...this.contact,
+      eventDate: this.draft.eventDate(),
+      deliveryZoneId: this.draft.deliveryZone()?.id ?? '',
+    });
   }
 }

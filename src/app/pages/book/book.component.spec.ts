@@ -1,23 +1,219 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-
+import { provideRouter } from '@angular/router';
+import { BookingDraftService } from '../../core/booking-draft.service';
+import { CatalogItem } from '../../core/catalog-item.model';
+import { FakeSupabase } from '../../core/testing/fake-supabase';
 import { BookComponent } from './book.component';
 
-describe('BookComponent', () => {
-  let component: BookComponent;
+describe('BookComponent (booking wizard)', () => {
+  let supabase: FakeSupabase;
   let fixture: ComponentFixture<BookComponent>;
+  let el: HTMLElement;
+  let castle: CatalogItem;
+  let bar: CatalogItem;
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [BookComponent]
-    })
-    .compileComponents();
-
-    fixture = TestBed.createComponent(BookComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
+  beforeEach(() => {
+    supabase = new FakeSupabase();
+    const castleRow = supabase.seed('catalog_items', { name: 'Jumping Castle', price: '500.00', kind: 'equipment' });
+    const barRow = supabase.seed('catalog_items', { name: 'Bar Service', price: '1200.00', kind: 'bar_service' });
+    castle = { id: castleRow['id'] as string, name: 'Jumping Castle', description: null, price: 500, kind: 'equipment' };
+    bar = { id: barRow['id'] as string, name: 'Bar Service', description: null, price: 1200, kind: 'bar_service' };
+    supabase.withRows('delivery_zones', [
+      { id: 'z-local', name: 'Local', fee: '0.00' },
+      { id: 'z-regional', name: 'Regional', fee: '350.00' },
+    ]);
+    TestBed.configureTestingModule({
+      imports: [BookComponent],
+      providers: [provideRouter([]), supabase.provider()],
+    });
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  function draft(): BookingDraftService {
+    return TestBed.inject(BookingDraftService);
+  }
+
+  async function render(): Promise<void> {
+    fixture = TestBed.createComponent(BookComponent);
+    el = fixture.nativeElement;
+    await settle();
+  }
+
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function step(): string {
+    return el.querySelector('.form-card h2')?.textContent?.trim() ?? '';
+  }
+
+  async function press(label: string): Promise<void> {
+    const button = [...el.querySelectorAll('button')].find((candidate) => candidate.textContent?.trim() === label);
+    if (!button) {
+      throw new Error(`no ${label} button on step ${step()}`);
+    }
+    button.click();
+    await settle();
+  }
+
+  async function type(name: string, value: string): Promise<void> {
+    const input = el.querySelector(`[name="${name}"]`) as HTMLInputElement | HTMLSelectElement;
+    input.value = value;
+    input.dispatchEvent(new Event(input instanceof HTMLSelectElement ? 'change' : 'input'));
+    await settle();
+  }
+
+  function errors(): string[] {
+    return [...el.querySelectorAll('.field-error')].map((error) => error.textContent?.trim() ?? '');
+  }
+
+  // Picks items as the products page does, then opens the wizard.
+  async function startWith(items: CatalogItem[]): Promise<void> {
+    for (const item of items) {
+      draft().add(item);
+    }
+    await render();
+  }
+
+  async function fillEveryStep(email = ''): Promise<void> {
+    await type('eventDate', '2099-01-17');
+    await press('Next');
+    await type('deliveryZoneId', 'z-regional');
+    await press('Next');
+    await type('customerName', 'Naledi Mokoena');
+    await type('customerContact', '+27 82 000 0001');
+    await type('customerEmail', email);
+    await press('Next');
+  }
+
+  it('sends a Customer with nothing picked to the catalog first', async () => {
+    await render();
+    expect(el.textContent).toContain('Pick what you need first');
+    expect(el.querySelector('a[href="/products"]')).not.toBeNull();
+    expect(el.querySelector('form')).toBeNull();
+  });
+
+  it('walks through date, zone, contact details and submit in order', async () => {
+    await startWith([castle]);
+    expect(step()).toContain('Event date');
+    await type('eventDate', '2099-01-17');
+    await press('Next');
+    expect(step()).toContain('Delivery zone');
+    await type('deliveryZoneId', 'z-local');
+    await press('Next');
+    expect(step()).toContain('Contact details');
+    await type('customerName', 'Naledi Mokoena');
+    await type('customerContact', '+27 82 000 0001');
+    await press('Next');
+    expect(step()).toContain('Check and submit');
+  });
+
+  it('starts from the date and zone already chosen in the sidebar', async () => {
+    draft().eventDate.set('2099-01-17');
+    draft().deliveryZone.set({ id: 'z-regional', name: 'Regional', fee: 350 });
+    await startWith([castle]);
+    expect((el.querySelector('[name="eventDate"]') as HTMLInputElement).value).toBe('2099-01-17');
+    await press('Next');
+    expect((el.querySelector('[name="deliveryZoneId"]') as HTMLSelectElement).value).toBe('z-regional');
+  });
+
+  it('does not move on until the step is complete', async () => {
+    await startWith([castle]);
+    await press('Next');
+    expect(step()).toContain('Event date');
+    expect(errors()).toEqual(['Event date must be today or later.']);
+
+    await type('eventDate', '2099-01-17');
+    await press('Next');
+    await press('Next');
+    expect(step()).toContain('Delivery zone');
+    expect(errors()).toEqual(['Please choose a delivery zone.']);
+
+    await type('deliveryZoneId', 'z-local');
+    await press('Next');
+    await press('Next');
+    expect(step()).toContain('Contact details');
+    expect(errors()).toEqual([
+      'Please enter your name.',
+      'Please enter a phone number or email so we can reach you.',
+    ]);
+  });
+
+  it('takes an optional email address, but not a mistyped one', async () => {
+    await startWith([castle]);
+    await fillEveryStep('naledi@');
+    expect(step()).toContain('Contact details');
+    expect(errors()).toEqual(['Please enter a valid email address, or leave it blank.']);
+
+    await type('customerEmail', '');
+    await press('Next');
+    expect(step()).toContain('Check and submit');
+  });
+
+  it('goes back a step keeping what was entered', async () => {
+    await startWith([castle]);
+    await type('eventDate', '2099-01-17');
+    await press('Next');
+    await press('Back');
+    expect(step()).toContain('Event date');
+    expect((el.querySelector('[name="eventDate"]') as HTMLInputElement).value).toBe('2099-01-17');
+  });
+
+  it('shows the items, date, zone and total before submitting', async () => {
+    await startWith([castle, castle, bar]);
+    await fillEveryStep();
+    const summary = el.querySelector('.form-card')?.textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(summary).toContain('Jumping Castle × 2');
+    expect(summary).toContain('Bar Service × 1');
+    expect(summary).toContain('2099-01-17');
+    expect(summary).toContain('Regional');
+    expect(summary).toContain('2,550');
+    expect(summary).toContain('Naledi Mokoena');
+  });
+
+  it('saves the Booking with its items, thanks the Customer and empties the draft', async () => {
+    await startWith([castle, castle, bar]);
+    await fillEveryStep('naledi@example.com');
+    await press('Submit Booking');
+
+    expect(el.textContent).toContain("We've received your booking request");
+    expect(draft().isEmpty()).toBeTrue();
+    const [booking, ...others] = supabase.tables.bookings;
+    expect(others).toEqual([]);
+    expect(booking).toEqual(
+      jasmine.objectContaining({
+        customer_name: 'Naledi Mokoena',
+        customer_contact: '+27 82 000 0001',
+        customer_email: 'naledi@example.com',
+        event_date: '2099-01-17',
+        delivery_zone_id: 'z-regional',
+        status: 'pending',
+      }),
+    );
+    expect(
+      supabase.tables.booking_items.map((item) => [item['booking_id'], item['catalog_item_id'], item['quantity']]),
+    ).toEqual([
+      [booking['id'], castle.id, 2],
+      [booking['id'], bar.id, 1],
+    ]);
+  });
+
+  it('keeps everything and saves nothing when the submission fails', async () => {
+    await startWith([castle]);
+    await fillEveryStep();
+    supabase.failingTables.add('booking_items');
+    await press('Submit Booking');
+
+    expect(errors()).toEqual(['Something went wrong submitting your booking. Please try again.']);
+    expect(step()).toContain('Check and submit');
+    expect(draft().lines()).toEqual([{ item: castle, quantity: 1 }]);
+    expect(supabase.tables.bookings).toEqual([]);
+    expect(supabase.tables.booking_items).toEqual([]);
+
+    supabase.failingTables.delete('booking_items');
+    await press('Submit Booking');
+    expect(el.textContent).toContain("We've received your booking request");
+    expect(supabase.tables.bookings.length).toBe(1);
   });
 });
