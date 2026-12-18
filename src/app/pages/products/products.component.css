@@ -2,16 +2,56 @@
   border-top: none;
 }
 
+/* Room for three fixed-size cards beside the sidebar on wide screens. */
+.products-inner {
+  max-width: 1400px;
+}
+
 .lede {
   margin-left: auto;
   margin-right: auto;
   text-align: center;
 }
 
-.lede a {
-  color: var(--brand-pink-deep);
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+  gap: var(--space-32);
+}
+
+.catalog {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+.sidebar {
+  position: sticky;
+  top: calc(var(--nav-height) + var(--space-24));
+  grid-column: 2;
+}
+
+.card-grid {
+  grid-template-columns: repeat(auto-fill, var(--card-width, 320px));
 }
 
 .error {
   color: var(--brand-pink-deep);
+}
+
+/* Narrow screens: the sidebar sits above the catalog. */
+@media (max-width: 860px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .catalog,
+  .sidebar {
+    grid-row: auto;
+    grid-column: 1;
+  }
+
+  .sidebar {
+    position: static;
+  }
 }

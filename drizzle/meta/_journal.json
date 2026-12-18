@@ -96,8 +96,57 @@
     {
       "idx": 13,
       "version": "7",
-      "when": 1797594542241,
-      "tag": "0013_hot_black_tarantula",
+      "when": 1797594564731,
+      "tag": "0013_booking_items_catalog_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797594576880,
+      "tag": "0014_submit_booking",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797595612674,
+      "tag": "0015_bookings_only_via_submit_booking",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797595657773,
+      "tag": "0016_submit_booking_via_flag",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797596508998,
+      "tag": "0017_booking_item_units",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797596516689,
+      "tag": "0018_booking_item_units_grants_triggers",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797596625662,
+      "tag": "0019_submit_booking_price_idempotency_units",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797596700000,
+      "tag": "0020_hot_black_tarantula",
       "breakpoints": true
     }
   ]

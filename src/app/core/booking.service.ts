@@ -1,22 +1,47 @@
 import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from './supabase.service';
-import { BookingFormInput } from './booking-form-validation';
 
-// Inserts a Booking (public/anon insert-only per docs/spec.md §2 RLS).
-// No payment collection here — deposit amount is "to be confirmed" until
-// wayfinder #4 (payment provider) resolves.
+// A Catalog Item the Customer picked, and how many.
+export interface BookingLine {
+  catalogItemId: string;
+  quantity: number;
+}
+
+// What the booking wizard submits. customerEmail is optional: blank means
+// none. idempotencyKey is made once by the wizard when the Customer
+// reaches its last step (BookComponent), so a retry of the same attempt
+// (a lost response, a double-click) never makes a second Booking.
+export interface BookingSubmission {
+  customerName: string;
+  customerContact: string;
+  customerEmail: string;
+  eventDate: string;
+  deliveryZoneId: string;
+  items: BookingLine[];
+  idempotencyKey: string;
+}
+
+// Submits a Booking and its items through the database's submit_booking()
+// (drizzle/0019), which saves them together or not at all, snapshots each
+// item's price, claims a free Unit per item where the Catalog Item has
+// any (issue #36), and is idempotent on idempotencyKey. The public cannot
+// read the Booking back (docs/spec.md §2). No payment is collected here.
 @Injectable({
   providedIn: 'root',
 })
 export class BookingService {
   private readonly supabaseService = inject(SupabaseService);
 
-  async create(input: BookingFormInput): Promise<void> {
-    const { error } = await this.supabaseService.client.from('bookings').insert({
-      customer_name: input.customerName,
-      customer_contact: input.customerContact,
-      event_date: input.eventDate,
-      delivery_zone_id: input.deliveryZoneId,
+  async submit(booking: BookingSubmission): Promise<void> {
+    const email = booking.customerEmail.trim();
+    const { error } = await this.supabaseService.client.rpc('submit_booking', {
+      customer_name: booking.customerName.trim(),
+      customer_contact: booking.customerContact.trim(),
+      customer_email: email === '' ? null : email,
+      event_date: booking.eventDate,
+      delivery_zone_id: booking.deliveryZoneId,
+      items: booking.items.map((item) => ({ catalog_item_id: item.catalogItemId, quantity: item.quantity })),
+      idempotency_key: booking.idempotencyKey,
     });
 
     if (error) {

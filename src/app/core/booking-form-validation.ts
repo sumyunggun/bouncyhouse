@@ -44,12 +44,22 @@ function validateContactDetails(input: ContactDetails): FormErrors {
   return errors;
 }
 
+// Something@something.something with no spaces: enough to catch a typo,
+// not a full address check.
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// customerEmail is optional: blank means none.
 export interface BookingFormInput extends ContactDetails {
+  customerEmail: string;
   deliveryZoneId: string;
 }
 
 export function validateBookingForm(input: BookingFormInput): FormErrors {
   const errors = validateContactDetails(input);
+
+  if (!isBlank(input.customerEmail) && !EMAIL.test(input.customerEmail.trim())) {
+    errors['customerEmail'] = 'Please enter a valid email address, or leave it blank.';
+  }
 
   if (isBlank(input.deliveryZoneId)) {
     errors['deliveryZoneId'] = 'Please choose a delivery zone.';

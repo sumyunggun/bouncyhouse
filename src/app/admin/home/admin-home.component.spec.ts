@@ -215,13 +215,13 @@ describe('AdminHomeComponent', () => {
 
     it('counts real Bookings in the next 7 days and active Inquiries', async () => {
       supabase = FakeSupabase.signedInWith(['admin']);
-      supabase.tables.bookings.push(
+      supabase.withRows('bookings', [
         bookingRow('b1', 'Thabo Nkosi', 2),
         bookingRow('b2', 'Lerato Mahlangu', 5),
         bookingRow('b3', 'Far Away', 40),
         bookingRow('b4', 'Cancelled One', 3, { status: 'cancelled' }),
         bookingRow('b5', 'Retired One', 3, { is_active: false }),
-      );
+      ]);
       supabase.tables.inquiries.push(
         inquiryRow('i1'),
         inquiryRow('i2', { status: 'replied' }),

@@ -75,8 +75,10 @@
   border-radius: var(--radius-pill);
   background: var(--surface-200);
   color: var(--ink-black);
+  font-family: var(--font-body);
   font-size: 18px;
   text-decoration: none;
+  cursor: pointer;
 }
 
 .action:hover {

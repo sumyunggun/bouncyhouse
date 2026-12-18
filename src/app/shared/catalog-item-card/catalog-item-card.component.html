@@ -2,7 +2,11 @@
   <div class="media">
     <img [src]="image" alt="" width="400" height="400" loading="lazy" />
     <span class="tag">{{ kindLabel }}</span>
-    <a routerLink="/book" class="action" aria-label="Request a Booking" [attr.aria-describedby]="nameId">→</a>
+    @if (addable) {
+      <button type="button" class="action" aria-label="Add to booking" [attr.aria-describedby]="nameId" (click)="add.emit(item)">+</button>
+    } @else {
+      <a routerLink="/book" class="action" aria-label="Request a Booking" [attr.aria-describedby]="nameId">→</a>
+    }
   </div>
   <div class="info">
     <h3 class="name" [id]="nameId" [title]="item.name">{{ item.name }}</h3>

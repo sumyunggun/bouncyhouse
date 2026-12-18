@@ -1,5 +1,5 @@
 {
-  "id": "f21c7317-9bfb-4e24-8b07-517381bb0850",
+  "id": "dc715c8f-9427-4bb8-99a5-7ca706991423",
   "prevId": "3e62d4cf-d7b6-4f9b-87e5-40cd8d933de1",
   "version": "7",
   "dialect": "postgresql",
@@ -303,6 +303,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "catalog_item_id": {
+          "name": "catalog_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
         "unit_id": {
           "name": "unit_id",
           "type": "uuid",
@@ -363,6 +375,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "booking_items_catalog_item_id_catalog_items_id_fk": {
+          "name": "booking_items_catalog_item_id_catalog_items_id_fk",
+          "tableFrom": "booking_items",
+          "tableTo": "catalog_items",
+          "columnsFrom": [
+            "catalog_item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "booking_items_unit_id_units_id_fk": {
           "name": "booking_items_unit_id_units_id_fk",
           "tableFrom": "booking_items",
@@ -388,7 +413,7 @@
             "anon",
             "authenticated"
           ],
-          "withCheck": "\"booking_items\".\"is_active\""
+          "withCheck": "exists (select 1 from \"catalog_items\" where \"catalog_items\".\"id\" = \"booking_items\".\"catalog_item_id\" and \"catalog_items\".\"is_active\") and \"booking_items\".\"is_active\""
         },
         "booking_items_admin_all": {
           "name": "booking_items_admin_all",
@@ -410,7 +435,12 @@
           "using": "(select public.has_role('accounting')) and \"booking_items\".\"is_active\""
         }
       },
-      "checkConstraints": {},
+      "checkConstraints": {
+        "booking_items_quantity_positive": {
+          "name": "booking_items_quantity_positive",
+          "value": "\"booking_items\".\"quantity\" > 0"
+        }
+      },
       "isRLSEnabled": true
     },
     "public.bookings": {
@@ -435,6 +465,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "customer_email": {
+          "name": "customer_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "event_date": {
           "name": "event_date",
@@ -581,14 +617,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "status": {
-          "name": "status",
-          "type": "inquiry_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'new'"
-        },
         "date_created": {
           "name": "date_created",
           "type": "timestamp with time zone",
@@ -635,7 +663,7 @@
             "anon",
             "authenticated"
           ],
-          "withCheck": "\"inquiries\".\"status\" = 'new' and \"inquiries\".\"is_active\""
+          "withCheck": "\"inquiries\".\"is_active\""
         },
         "inquiries_admin_all": {
           "name": "inquiries_admin_all",
@@ -1698,15 +1726,6 @@
       "values": [
         "equipment",
         "bar_service"
-      ]
-    },
-    "public.inquiry_status": {
-      "name": "inquiry_status",
-      "schema": "public",
-      "values": [
-        "new",
-        "replied",
-        "closed"
       ]
     },
     "public.review_status": {

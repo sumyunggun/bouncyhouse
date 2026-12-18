@@ -1,23 +1,29 @@
 <section class="section products" aria-labelledby="products-heading">
-  <div class="section-inner">
+  <div class="section-inner products-inner">
     <p class="eyebrow headline-centered">The catalog</p>
     <h1 id="products-heading" class="headline headline-centered">See what we <em>hire.</em></h1>
     <p class="lede">
-      Everything we hire out. Ready to book? Send us your date and delivery zone
-      on the <a routerLink="/book">booking form</a>, and we'll confirm the
-      details with you.
+      Pick what you need with each item's + button. Your booking builds up
+      alongside, with the running total. We'll confirm availability and
+      delivery with you before anything is final.
     </p>
 
-    @if (loadError) {
-      <p class="error">{{ loadError }}</p>
-    } @else if (items.length === 0) {
-      <p>Loading our catalog…</p>
-    } @else {
-      <div class="card-grid">
-        @for (item of items; track item.id) {
-          <app-catalog-item-card [item]="item" />
+    <div class="layout">
+      <app-booking-sidebar class="sidebar" />
+
+      <div class="catalog">
+        @if (loadError) {
+          <p class="error">{{ loadError }}</p>
+        } @else if (items.length === 0) {
+          <p>Loading our catalog…</p>
+        } @else {
+          <div class="card-grid">
+            @for (item of items; track item.id) {
+              <app-catalog-item-card [item]="item" [addable]="true" (add)="draft.add($event)" />
+            }
+          </div>
         }
       </div>
-    }
+    </div>
   </div>
 </section>

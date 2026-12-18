@@ -1,7 +1,5 @@
 import { Routes } from '@angular/router';
 import { LandingComponent } from './pages/landing/landing.component';
-import { ProductsComponent } from './pages/products/products.component';
-import { BookComponent } from './pages/book/book.component';
 import { InquireComponent } from './pages/inquire/inquire.component';
 
 // Public routes (docs/spec.md §3) + the admin area (docs/spec.md §4), whose
@@ -10,11 +8,16 @@ import { InquireComponent } from './pages/inquire/inquire.component';
 // worker this phase) — see each for its TODO.
 //
 // The admin area (src/app/admin/admin.routes.ts) loads as its own chunk,
-// so storefront visitors never download staff code.
+// so storefront visitors never download staff code. The products page and
+// booking wizard load as their own chunks too, keeping the landing page's
+// first download small.
 export const routes: Routes = [
   { path: '', component: LandingComponent },
-  { path: 'products', component: ProductsComponent },
-  { path: 'book', component: BookComponent },
+  {
+    path: 'products',
+    loadComponent: () => import('./pages/products/products.component').then((m) => m.ProductsComponent),
+  },
+  { path: 'book', loadComponent: () => import('./pages/book/book.component').then((m) => m.BookComponent) },
   { path: 'inquire', component: InquireComponent },
   {
     path: 'admin',

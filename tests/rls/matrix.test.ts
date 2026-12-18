@@ -113,8 +113,10 @@ const RULES: Record<string, TableRules> = {
     setActive: (tx, isActive) => tx`update reviews set is_active = ${isActive} where id = ${ID.reviewRejected}`,
   },
   bookings: {
+    // Only submit_booking() may create a Booking now (drizzle/0015): a
+    // direct insert is denied for everyone but Admin, pending or not.
     select: { ...everyone('none'), admin: 'all', accounting: 'all', multi: 'all' },
-    insert: PUBLIC_INSERT,
+    insert: ADMIN,
     update: ADMIN,
     doInsert: (tx) =>
       tx`insert into bookings (customer_name, customer_contact, event_date) values ('New', '+27000', '2027-05-05')`,
@@ -123,13 +125,26 @@ const RULES: Record<string, TableRules> = {
     setActive: (tx, isActive) => tx`update bookings set is_active = ${isActive} where id = ${ID.bookingLeaf}`,
   },
   booking_items: {
+    // Same as bookings: only submit_booking() may create one now.
     select: { ...everyone('none'), admin: 'all', accounting: 'all', multi: 'all' },
-    insert: PUBLIC_INSERT,
+    insert: ADMIN,
     update: ADMIN,
-    doInsert: (tx) => tx`insert into booking_items (booking_id, unit_id) values (${ID.booking}, ${ID.unitLeaf})`,
+    doInsert: (tx) => tx`insert into booking_items (booking_id, catalog_item_id, quantity) values (${ID.booking}, ${ID.catalogItem}, 1)`,
     doUpdate: (tx) => tx`update booking_items set unit_id = unit_id where id = ${ID.bookingItem}`,
     doDelete: (tx) => tx`delete from booking_items where id = ${ID.bookingItem}`,
     setActive: (tx, isActive) => tx`update booking_items set is_active = ${isActive} where id = ${ID.bookingItem}`,
+  },
+  booking_item_units: {
+    // Same as bookings/booking_items: only submit_booking() may create
+    // one (issue #36).
+    select: { ...everyone('none'), admin: 'all', accounting: 'all', multi: 'all' },
+    insert: ADMIN,
+    update: ADMIN,
+    doInsert: (tx) =>
+      tx`insert into booking_item_units (booking_item_id, unit_id, event_date) values (${ID.bookingItem}, ${ID.unitLeaf}, '2029-06-01')`,
+    doUpdate: (tx) => tx`update booking_item_units set unit_id = unit_id where id = ${ID.bookingItemUnit}`,
+    doDelete: (tx) => tx`delete from booking_item_units where id = ${ID.bookingItemUnit}`,
+    setActive: (tx, isActive) => tx`update booking_item_units set is_active = ${isActive} where id = ${ID.bookingItemUnit}`,
   },
   inquiries: {
     select: { ...everyone('none'), admin: 'all' },
@@ -254,6 +269,7 @@ const ANON_GRANTS: Record<string, Operation[]> = {
   settings: ['select'],
   bookings: ['insert'],
   booking_items: ['insert'],
+  booking_item_units: ['insert'],
   inquiries: ['insert'],
 };
 
