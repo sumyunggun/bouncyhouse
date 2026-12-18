@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
-import { routes } from '../../app.routes';
+import { ADMIN_ROUTES } from '../admin.routes';
 import { AuthService, Role } from '../../core/auth.service';
 import { FakeSupabase } from '../../core/testing/fake-supabase';
 import { WhatsappNumberService } from '../../core/whatsapp-number.service';
@@ -210,7 +210,7 @@ describe('SettingsComponent', () => {
     for (const roles of [['content_writer'], ['accounting'], ['content_writer', 'accounting']] as Role[][]) {
       it(`keeps ${roles.join(' + ')} out of /admin/settings`, async () => {
         TestBed.configureTestingModule({
-          providers: [provideRouter(routes), FakeSupabase.signedInWith(roles).provider()],
+          providers: [provideRouter([{ path: 'admin', children: ADMIN_ROUTES }]), FakeSupabase.signedInWith(roles).provider()],
         });
         const harness = await RouterTestingHarness.create();
         await harness.navigateByUrl('/admin/settings');

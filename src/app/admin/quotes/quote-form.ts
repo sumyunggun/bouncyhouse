@@ -1,4 +1,4 @@
-import { QuoteInput } from './quote';
+import { QuoteInput } from '../data/quote';
 
 // The Quote form's raw values, as the inputs hold them. bookingId is ''
 // for a Quote that stands alone.

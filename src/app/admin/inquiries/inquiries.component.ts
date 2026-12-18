@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { AdminInquiriesService, Inquiry } from './admin-inquiries.service';
+import { AdminInquiriesService, Inquiry } from '../data/admin-inquiries.service';
 
 type InquiriesState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; inquiries: Inquiry[] };
 

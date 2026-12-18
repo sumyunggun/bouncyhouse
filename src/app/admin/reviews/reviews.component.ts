@@ -1,5 +1,5 @@
 import { Component } from '@angular/core';
-import { ReviewRow, SAMPLE_REVIEWS } from './reviews.data';
+import { ReviewRow, SAMPLE_REVIEWS } from '../data/reviews.data';
 
 // Approve/Reject are stubbed — no Supabase mutation yet this phase. Each
 // instance works on its own copy of the sample rows so the shared module

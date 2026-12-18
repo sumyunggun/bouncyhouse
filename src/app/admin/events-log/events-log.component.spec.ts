@@ -61,6 +61,12 @@ describe('EventsLogComponent', () => {
     );
   }
 
+  function changeRows(page: HTMLElement): (string | undefined)[][] {
+    return Array.from(page.querySelectorAll('.event-changes tbody tr')).map((row) =>
+      Array.from(row.querySelectorAll('th, td')).map((cell) => cell.textContent?.trim()),
+    );
+  }
+
   it('lists events newest first with actor, action, table, row and Johannesburg time', async () => {
     const page = await open([
       event({ id: 1, occurred_at: '2026-12-14T21:30:05+00:00', action: 'insert', table_name: 'bookings', row_id: { id: 'b-17' } }),
@@ -88,10 +94,7 @@ describe('EventsLogComponent', () => {
     page.querySelector<HTMLButtonElement>('tr.event button')?.click();
     await settle();
 
-    const changes = Array.from(page.querySelectorAll('.event-changes tbody tr')).map((row) =>
-      Array.from(row.querySelectorAll('th, td')).map((cell) => cell.textContent?.trim()),
-    );
-    expect(changes).toEqual([
+    expect(changeRows(page)).toEqual([
       ['status', 'pending', 'confirmed'],
       ['notes', 'null', 'Gate code 4411'],
     ]);
@@ -105,10 +108,7 @@ describe('EventsLogComponent', () => {
     page.querySelector<HTMLButtonElement>('tr.event button')?.click();
     await settle();
 
-    const changes = Array.from(page.querySelectorAll('.event-changes tbody tr')).map((row) =>
-      Array.from(row.querySelectorAll('th, td')).map((cell) => cell.textContent?.trim()),
-    );
-    expect(changes).toEqual([
+    expect(changeRows(page)).toEqual([
       ['id', '', 'b-17'],
       ['customer_name', '', 'Alex Sample'],
       ['is_active', '', 'true'],

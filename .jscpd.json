@@ -1,0 +1,11 @@
+{
+  "path": ["src", "scripts"],
+  "format": ["typescript", "markup"],
+  "minTokens": 60,
+  "minLines": 5,
+  "gitignore": true,
+  "reporters": ["console", "json"],
+  "output": "./.jscpd-report",
+  "threshold": 0.8,
+  "absolute": false
+}

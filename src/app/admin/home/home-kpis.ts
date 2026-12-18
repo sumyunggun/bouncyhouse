@@ -1,6 +1,6 @@
-import { InvoiceRow } from '../invoices/invoices.data';
-import { Quote } from '../quotes/quote';
-import { ReviewRow } from '../reviews/reviews.data';
+import { InvoiceRow } from '../data/invoices.data';
+import { Quote } from '../data/quote';
+import { ReviewRow } from '../data/reviews.data';
 
 export interface RowsAndTotal<T> {
   rows: T[];
