@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { check, integer, pgTable, text, date, uuid } from 'drizzle-orm/pg-core';
 import { audited } from './audit';
-import { publicInsert, roleAll, roleSelect } from './rls';
+import { publicInsert, roleAll, roleSelect, submittingBooking } from './rls';
 import { deliveryZones } from './delivery-zones';
 import { catalogItems, units } from './catalog';
 
@@ -24,9 +24,12 @@ export const bookings = pgTable(
     status: text('status').notNull().default('pending'),
     ...audited(),
   },
-  // Public submissions always start as pending; only Admin sets other states.
+  // Public submissions always start as pending, and can only be made
+  // through submit_booking() (drizzle/0015): direct inserts, even a
+  // pending one, are no longer accepted from the public. Only Admin can
+  // insert directly, and may set any status.
   (table) => [
-    publicInsert('bookings', sql`${table.status} = 'pending'`),
+    publicInsert('bookings', sql`${submittingBooking()} and ${table.status} = 'pending'`),
     roleAll('bookings', 'admin'),
     roleSelect('bookings', 'accounting'),
   ],
@@ -43,7 +46,8 @@ export const bookings = pgTable(
 // The public submits a Booking and its items together through
 // submit_booking() (drizzle/0014), so a failed item never leaves a Booking
 // without its items. The public may only add items for active Catalog
-// Items.
+// Items, and, like bookings, only through submit_booking() — direct
+// inserts are no longer accepted from the public (drizzle/0015).
 export const bookingItems = pgTable(
   'booking_items',
   {
@@ -63,7 +67,7 @@ export const bookingItems = pgTable(
     check('booking_items_quantity_positive', sql`${table.quantity} > 0`),
     publicInsert(
       'booking_items',
-      sql`exists (select 1 from "catalog_items" where "catalog_items"."id" = ${table.catalogItemId} and "catalog_items"."is_active")`,
+      sql`${submittingBooking()} and exists (select 1 from "catalog_items" where "catalog_items"."id" = ${table.catalogItemId} and "catalog_items"."is_active")`,
     ),
     roleAll('booking_items', 'admin'),
     roleSelect('booking_items', 'accounting'),

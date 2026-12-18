@@ -340,42 +340,33 @@ describe('held_roles()', () => {
 });
 
 describe('anon booking flow', () => {
-  test('inserts a booking without reading it back', async () => {
-    const count = await as(db.sql, 'anon', async (tx) => {
-      await tx`insert into bookings (customer_name, customer_contact, event_date, delivery_zone_id)
-               values ('Web Customer', '+27444444444', '2027-06-06', ${ID.zone})`;
-      await tx.unsafe('reset role');
-      const [row] = await tx`select count(*)::int as n from bookings where customer_name = 'Web Customer'`;
-      return row['n'];
-    });
-    expect(count).toBe(1);
-  });
-
-  test('cannot read back the row it inserted (insert ... returning)', async () => {
+  // Only submit_booking() may create a Booking or a Booking Item now
+  // (drizzle/0015); a direct insert, pending status or not, is rejected
+  // even though anon still holds the INSERT grant on both tables (the
+  // grant lets submit_booking()'s own insert, run under anon's rights,
+  // through — see 'submitting a Booking with its items' below).
+  test('cannot insert a booking directly, even a pending one', async () => {
     const err = await errorOf(
       as(
         db.sql,
         'anon',
-        (tx) => tx`insert into bookings (customer_name, customer_contact, event_date)
-                   values ('Web Customer', '+27444444444', '2027-06-06') returning id`,
+        (tx) => tx`insert into bookings (customer_name, customer_contact, event_date, delivery_zone_id)
+                   values ('Web Customer', '+27444444444', '2027-06-06', ${ID.zone})`,
       ),
     );
-    expect(err.message).toContain('permission denied for table bookings');
+    expect(err.message).toContain('violates row-level security policy for table "bookings"');
   });
 
-  test('inserts a booking with a client-generated id, then its items', async () => {
-    const bookingId = crypto.randomUUID();
-    const items = await as(db.sql, 'anon', async (tx) => {
-      await tx`insert into bookings (id, customer_name, customer_contact, event_date)
-               values (${bookingId}, 'Web Customer', '+27444444444', '2027-06-06')`;
-      await tx`insert into booking_items (booking_id, catalog_item_id, quantity) values (${bookingId}, ${ID.catalogItem}, 2)`;
-      await tx.unsafe('reset role');
-      return (await tx`select catalog_item_id, quantity from booking_items where booking_id = ${bookingId}`).map((r) => [
-        r['catalog_item_id'],
-        r['quantity'],
-      ]);
-    });
-    expect(items).toEqual([[ID.catalogItem, 2]]);
+  test('cannot insert a booking item directly either, even for an active Catalog Item', async () => {
+    const err = await errorOf(
+      as(
+        db.sql,
+        'anon',
+        (tx) => tx`insert into booking_items (booking_id, catalog_item_id, quantity)
+                   values (${ID.booking}, ${ID.catalogItem}, 2)`,
+      ),
+    );
+    expect(err.message).toContain('violates row-level security policy for table "booking_items"');
   });
 
   test('inserts an inquiry', async () => {
@@ -556,9 +547,13 @@ describe('public bookings start as pending', () => {
     expect(row['column_default']).toBe(`'pending'::text`);
   });
 
+  // Direct inserts are rejected for every non-Admin actor now, pending
+  // status or not — only submit_booking() may create a Booking
+  // (drizzle/0015).
   for (const actor of ['anon', 'nonstaff', 'accounting', 'writer'] as const) {
-    test(`${actor} may insert a booking with status pending`, async () => {
-      await as(db.sql, actor, insertWithStatus('pending'));
+    test(`${actor} cannot insert a booking directly, even with status pending`, async () => {
+      const err = await errorOf(as(db.sql, actor, insertWithStatus('pending')));
+      expect(err.message).toContain('violates row-level security policy');
     });
 
     test(`${actor} cannot insert a booking with status confirmed`, async () => {
