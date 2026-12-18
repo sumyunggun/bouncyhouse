@@ -402,6 +402,7 @@ const TABLE_ACCESS: Record<string, TableAccess> = {
 const COLUMN_DEFAULTS: Record<string, FakeRow> = {
   quotes: { booking_id: null, status: 'draft' },
   reviews: { rating: null, status: 'pending' },
+  inquiries: { status: 'new' },
 };
 
 // Tables identified by a natural key, whose rows carry no generated id or

@@ -13,6 +13,7 @@ function inquiryRow(overrides: FakeRow): FakeRow {
     guest_count: 50,
     note: 'A birthday in Rustenburg North',
     date_created: '2026-12-10T08:15:00+00:00',
+    status: 'new',
     is_active: true,
     ...overrides,
   };
@@ -56,6 +57,20 @@ describe('InquiriesComponent', () => {
     return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
       (candidate) => candidate.textContent?.trim() === label,
     );
+  }
+
+  function rowStatusSelect(
+    fixture: ComponentFixture<InquiriesComponent>,
+    customerName: string,
+  ): HTMLSelectElement | undefined {
+    const row = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr')).find(
+      (candidate) => candidate.textContent?.includes(customerName),
+    );
+    return row?.querySelector('select') ?? undefined;
+  }
+
+  function filterSelect(fixture: ComponentFixture<InquiriesComponent>): HTMLSelectElement {
+    return (fixture.nativeElement as HTMLElement).querySelector('.status-filter select')!;
   }
 
   it('shows Admin the active Inquiries submitted on the storefront, newest first', async () => {
@@ -152,5 +167,62 @@ describe('InquiriesComponent', () => {
       'Could not deactivate',
     );
     expect(text(fixture)).toContain('Refilwe Sithole');
+  });
+
+  it('shows New Inquiries first, newest first within each status', async () => {
+    seed([
+      inquiryRow({
+        id: 'i-replied',
+        customer_name: 'Replied Row',
+        date_created: '2026-12-12T08:15:00+00:00',
+        status: 'replied',
+      }),
+      inquiryRow({ id: 'i-new-older', customer_name: 'Older New', date_created: '2026-12-09T08:15:00+00:00' }),
+      inquiryRow({ id: 'i-new-newer', customer_name: 'Newer New', date_created: '2026-12-11T08:15:00+00:00' }),
+    ]);
+    const fixture = await render();
+    const rows = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr'));
+    expect(rows.map((row) => row.querySelector('td')?.textContent?.trim())).toEqual([
+      'Newer New',
+      'Older New',
+      'Replied Row',
+    ]);
+  });
+
+  it('changes an Inquiry status from the row', async () => {
+    seed([inquiryRow({})]);
+    const fixture = await render();
+    const select = rowStatusSelect(fixture, 'Refilwe Sithole')!;
+    select.value = 'replied';
+    select.dispatchEvent(new Event('change'));
+    await settle(fixture);
+    expect(supabase.tables.inquiries[0]['status']).toBe('replied');
+  });
+
+  it('reports a status change that did not save and keeps the old status', async () => {
+    seed([inquiryRow({})]);
+    const fixture = await render();
+    supabase.failingTables.add('inquiries');
+    const select = rowStatusSelect(fixture, 'Refilwe Sithole')!;
+    select.value = 'replied';
+    select.dispatchEvent(new Event('change'));
+    await settle(fixture);
+    expect((fixture.nativeElement as HTMLElement).querySelector('tbody [role="alert"]')?.textContent).toContain(
+      'Could not change',
+    );
+  });
+
+  it('filters the Inquiries list by status', async () => {
+    seed([
+      inquiryRow({ id: 'i-new', customer_name: 'New Row' }),
+      inquiryRow({ id: 'i-replied', customer_name: 'Replied Row', status: 'replied' }),
+    ]);
+    const fixture = await render();
+    const select = filterSelect(fixture);
+    select.value = 'replied';
+    select.dispatchEvent(new Event('change'));
+    await settle(fixture);
+    expect(text(fixture)).toContain('Replied Row');
+    expect(text(fixture)).not.toContain('New Row');
   });
 });

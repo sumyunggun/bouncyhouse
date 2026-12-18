@@ -425,3 +425,40 @@ describe('public bookings start as pending', () => {
     await as(db.sql, 'admin', insertWithStatus('confirmed'));
   });
 });
+
+describe('public inquiries start as new', () => {
+  const insertWithStatus = (status: string) => (tx: Tx) =>
+    tx`insert into inquiries (customer_name, customer_contact, event_date, status)
+       values ('Web Customer', '+27444444444', '2027-06-06', ${status})`;
+
+  test('the inquiries.status column defaults to new', async () => {
+    const [row] = await db.sql`
+      select column_default from information_schema.columns
+      where table_schema = 'public' and table_name = 'inquiries' and column_name = 'status'`;
+    expect(row['column_default']).toBe(`'new'::inquiry_status`);
+  });
+
+  for (const actor of ['anon', 'nonstaff', 'accounting', 'writer'] as const) {
+    test(`${actor} may insert an inquiry with status new`, async () => {
+      await as(db.sql, actor, insertWithStatus('new'));
+    });
+
+    test(`${actor} cannot insert an inquiry with status replied`, async () => {
+      const err = await errorOf(as(db.sql, actor, insertWithStatus('replied')));
+      expect(err.message).toContain('violates row-level security policy');
+    });
+  }
+
+  test('admin may insert an inquiry with any status', async () => {
+    await as(db.sql, 'admin', insertWithStatus('closed'));
+  });
+
+  test('admin may change an inquiry status', async () => {
+    const status = await as(db.sql, 'admin', async (tx) => {
+      await tx`update inquiries set status = 'replied' where id = ${ID.inquiry}`;
+      const [row] = await tx`select status from inquiries where id = ${ID.inquiry}`;
+      return row['status'];
+    });
+    expect(status).toBe('replied');
+  });
+});

@@ -1,5 +1,6 @@
 import {
   bookingsWithinDays,
+  openInquiries,
   openQuotes,
   pendingReviews,
   unpaidInvoices,
@@ -45,6 +46,21 @@ describe('home KPIs', () => {
         { reviewerName: 'D', rating: 3, snippet: '', status: 'pending' },
       ]);
       expect(result.map((review) => review.reviewerName)).toEqual(['A', 'D']);
+    });
+  });
+
+  describe('openInquiries', () => {
+    it('counts New and Replied Inquiries, not Closed ones', () => {
+      const result = openInquiries([
+        { customerName: 'A', status: 'new' },
+        { customerName: 'B', status: 'replied' },
+        { customerName: 'C', status: 'closed' },
+      ]);
+      expect(result.map((inquiry) => inquiry.customerName)).toEqual(['A', 'B']);
+    });
+
+    it('is empty for no Inquiries', () => {
+      expect(openInquiries([])).toEqual([]);
     });
   });
 

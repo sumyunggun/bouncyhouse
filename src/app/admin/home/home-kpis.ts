@@ -31,6 +31,16 @@ export function pendingReviews<T extends ReviewRow>(reviews: readonly T[]): T[] 
   return reviews.filter((review) => review.status === 'pending');
 }
 
+// What the home needs of an Inquiry: only its status.
+interface StatusedInquiry {
+  status: string;
+}
+
+// Active Inquiries not yet Closed (issue #51): New or Replied.
+export function openInquiries<T extends StatusedInquiry>(inquiries: readonly T[]): T[] {
+  return inquiries.filter((inquiry) => inquiry.status !== 'closed');
+}
+
 function toIsoDate(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');

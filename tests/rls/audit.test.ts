@@ -252,6 +252,21 @@ describe('the events log records every change', () => {
     ]);
   });
 
+  test('an Inquiry status change is recorded', async () => {
+    const events = await logged('admin', (tx) => tx`update inquiries set status = 'replied' where id = ${ID.inquiry}`);
+    expect(events).toEqual([
+      {
+        actor_id: ID.admin,
+        actor_roles: ['admin'],
+        table_name: 'inquiries',
+        row_id: { id: ID.inquiry },
+        action: 'update',
+        changes: { status: { old: 'new', new: 'replied' } },
+        now: true,
+      },
+    ]);
+  });
+
   test('Admin deactivating then reactivating a row records deactivate and reactivate', async () => {
     const events = await logged('admin', async (tx) => {
       await tx`update units set is_active = false where id = ${ID.unitLeaf}`;
