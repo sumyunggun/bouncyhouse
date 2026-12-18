@@ -35,6 +35,7 @@ describe('AdminHomeComponent', () => {
       guest_count: null,
       note: null,
       date_created: '2026-12-10T08:15:00+00:00',
+      status: 'new',
       is_active: true,
       ...overrides,
     };
@@ -76,7 +77,7 @@ describe('AdminHomeComponent', () => {
     expect(renderedPanels(root)).toEqual(['admin']);
     const text = root.textContent ?? '';
     expect(text).toContain('Unpaid invoices');
-    expect(text).toContain('Inquiries received');
+    expect(text).toContain('Open inquiries');
   });
 
   it('renders only the Accounting panel for Accounting', async () => {
@@ -221,11 +222,16 @@ describe('AdminHomeComponent', () => {
         bookingRow('b4', 'Cancelled One', 3, { status: 'cancelled' }),
         bookingRow('b5', 'Retired One', 3, { is_active: false }),
       );
-      supabase.tables.inquiries.push(inquiryRow('i1'), inquiryRow('i2'), inquiryRow('i3', { is_active: false }));
+      supabase.tables.inquiries.push(
+        inquiryRow('i1'),
+        inquiryRow('i2', { status: 'replied' }),
+        inquiryRow('i3', { is_active: false }),
+        inquiryRow('i4', { status: 'closed' }),
+      );
       const root = await render(['admin']);
 
       expect(kpi(root, 'Bookings in the next 7 days')).toBe('2');
-      expect(kpi(root, 'Inquiries received')).toBe('2');
+      expect(kpi(root, 'Open inquiries')).toBe('2');
       const upcoming = root.textContent ?? '';
       expect(upcoming).toContain('Thabo Nkosi');
       expect(upcoming).toContain('Far Away');
@@ -262,7 +268,7 @@ describe('AdminHomeComponent', () => {
       root.querySelector<HTMLButtonElement>('[role="alert"] button')?.click();
       await fixture.whenStable();
       fixture.detectChanges();
-      expect(kpi(root, 'Inquiries received')).toBe('1');
+      expect(kpi(root, 'Open inquiries')).toBe('1');
     });
 
     it('reads no Bookings or Inquiries for a Staff Account that is not Admin', async () => {

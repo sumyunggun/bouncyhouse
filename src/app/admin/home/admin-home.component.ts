@@ -9,6 +9,7 @@ import { QuotesService } from '../quotes/quotes.service';
 import { SAMPLE_REVIEWS } from '../reviews/reviews.data';
 import {
   bookingsWithinDays,
+  openInquiries,
   openQuotes,
   pendingReviews,
   unpaidInvoices,
@@ -19,7 +20,7 @@ import { panelsForRoles } from './home-panels';
 type AdminSummaryState =
   | { status: 'loading' }
   | { status: 'error' }
-  | { status: 'ready'; bookingsThisWeek: number; upcomingBookings: Booking[]; inquiries: number };
+  | { status: 'ready'; bookingsThisWeek: number; upcomingBookings: Booking[]; openInquiries: number };
 
 
 type QuotesState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; quotes: Quote[] };
@@ -82,7 +83,7 @@ export class AdminHomeComponent {
         status: 'ready',
         bookingsThisWeek: bookingsWithinDays(bookings, this.today, 7),
         upcomingBookings: upcomingBookings(bookings, this.today, 3),
-        inquiries: inquiries.length,
+        openInquiries: openInquiries(inquiries).length,
       });
     } catch {
       this.adminSummary.set({ status: 'error' });
