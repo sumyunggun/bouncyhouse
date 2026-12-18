@@ -1,86 +1,97 @@
+/* Light bar with a 1px rule: links left, wordmark centred, the booking
+   pill right. Its height is --nav-height so the hero can fill the rest of
+   the first screen. */
 .site-header {
-  background: var(--surface-200);
-  border-bottom: 1px solid var(--border);
+  background: var(--surface-100);
+  color: var(--ink-black);
+  border-bottom: var(--rule);
 }
 
 .site-nav {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  grid-template-areas: 'links brand cta';
   align-items: center;
-  gap: var(--space-12) var(--space-8);
-  padding: var(--space-12) var(--space-32);
+  gap: var(--space-16);
+  box-sizing: border-box;
+  min-height: calc(var(--nav-height) - 1px);
+  padding: 0 var(--gutter);
 }
 
 .brand {
-  margin-right: auto;
+  grid-area: brand;
   font-family: var(--font-display);
-  font-size: var(--type-display-md-size);
-  line-height: var(--type-display-md-line);
-  font-weight: var(--type-display-xl-weight);
-  color: var(--brand-purple);
+  font-stretch: var(--font-display-stretch);
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink-black);
   text-decoration: none;
 }
 
+.brand em {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+}
+
 .links {
+  grid-area: links;
   display: flex;
   align-items: center;
-  gap: var(--space-8);
+  gap: var(--space-24);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* Every clickable action is a pill (docs/spec.md §6), nav links included. */
-.links a,
-.cta-primary,
-.menu-toggle {
+.links a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  box-sizing: border-box;
-  border-radius: var(--radius-pill);
-  padding: 0 var(--space-16);
-  font-family: var(--font-body);
   font-size: var(--type-label-size);
-  font-weight: var(--type-label-weight);
+  font-weight: 500;
+  color: var(--ink-black);
   text-decoration: none;
-}
-
-.links a {
-  color: var(--ink);
 }
 
 .links a:hover,
 .links a.active {
-  background: var(--surface-pink-tint);
-  color: var(--brand-purple);
+  text-decoration: underline;
+  text-underline-offset: 6px;
 }
 
 .cta-primary {
-  justify-content: center;
-  padding: 0 var(--space-24);
-  background: var(--brand-pink-deep);
-  color: var(--surface-200);
+  grid-area: cta;
+  justify-self: end;
+  min-height: 44px;
 }
 
-.cta-primary:hover,
 .cta-primary.active {
   background: var(--brand-purple);
+  color: var(--surface-200);
 }
 
 .links a:focus-visible,
 .brand:focus-visible,
-.cta-primary:focus-visible,
 .menu-toggle:focus-visible {
-  outline: 2px solid var(--brand-purple);
+  outline: 2px solid var(--ink-black);
   outline-offset: 2px;
 }
 
 .menu-toggle {
   display: none;
-  border: 1px solid var(--brand-purple);
+  grid-area: toggle;
+  min-height: 44px;
+  padding: 0 var(--space-16);
+  border: var(--rule);
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--brand-purple);
+  color: var(--ink-black);
+  font-family: var(--font-body);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
   cursor: pointer;
 }
 
@@ -88,34 +99,31 @@
    second; the opened link list spans the full width below them. */
 @media (max-width: 720px) {
   .site-nav {
-    display: grid;
     grid-template-columns: auto 1fr;
-    gap: var(--space-12);
+    grid-template-areas:
+      'brand brand'
+      'toggle cta';
+    gap: var(--space-8) var(--space-12);
     padding: var(--space-12) var(--space-16);
   }
 
   .brand {
-    grid-column: 1 / -1;
     justify-self: start;
   }
 
   .menu-toggle {
     display: inline-flex;
-    grid-row: 2;
-    grid-column: 1;
+    align-items: center;
   }
 
-  .cta-primary {
-    grid-row: 2;
-    grid-column: 2;
-  }
-
+  /* An implicit third row, so the closed list adds no row gap and the bar
+     stays at --nav-height. */
   .links {
     display: none;
-    grid-row: 3;
-    grid-column: 1 / -1;
+    grid-area: 3 / 1 / 4 / -1;
     flex-direction: column;
     align-items: stretch;
+    gap: 0;
     padding-bottom: var(--space-8);
   }
 
@@ -126,5 +134,6 @@
   .links a {
     display: flex;
     width: 100%;
+    border-top: var(--rule);
   }
 }

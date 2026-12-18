@@ -55,6 +55,7 @@ Generated from the YAML. Do not edit by hand.
 | `storefront-inquiry` | `/inquire` | public | in-progress |
 | `storefront-catalog` | - | public | in-progress |
 | `site-nav` | - | public | in-progress |
+| `site-footer` | - | public | live |
 | `whatsapp-button` | - | public, admin | in-progress |
 | `auth-sign-in` | `/admin/sign-in`, `/admin/no-access` | public | live |
 | `supabase-client` | - | public | live |

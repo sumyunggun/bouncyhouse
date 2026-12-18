@@ -1,0 +1,33 @@
+<section class="hero">
+  <div class="copy block-dark">
+    <p class="eyebrow">Event hire · North West, South Africa</p>
+    <h1 class="headline">Bouncy castles, bars &amp; everything <em>in between.</em></h1>
+    <p class="lede">
+      Jumping castles, tents, a mobile fridge, generators, decor and a staffed
+      bar. Send us your date and delivery zone, and we'll confirm the details
+      with you.
+    </p>
+    <div class="ctas">
+      <a routerLink="/book" class="pill pill-primary">Request a Booking</a>
+      <a routerLink="/inquire" class="pill pill-secondary">Ask a question</a>
+    </div>
+  </div>
+
+  <div class="photo fill-photo">
+    <img src="placeholders/hero.svg" alt="" width="800" height="900" />
+  </div>
+
+  <div class="sticker" aria-hidden="true">
+    <span>Free<br />Local<br />delivery</span>
+  </div>
+
+  <div class="ticker" aria-hidden="true">
+    <div class="track">
+      @for (pass of [0, 1]; track pass) {
+        @for (item of tickerItems; track item) {
+          <span class="item">{{ item }}</span>
+        }
+      }
+    </div>
+  </div>
+</section>

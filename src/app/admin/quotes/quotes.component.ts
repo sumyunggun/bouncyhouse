@@ -11,6 +11,8 @@ type ListState =
 
 interface FormState {
   editing: Quote | null;
+  // The customer name as last filled in from a Booking; null once typed.
+  filledName: string | null;
   values: QuoteFormValues;
   errors: QuoteFormErrors;
   saveError: string | null;
@@ -83,12 +85,13 @@ export class QuotesComponent implements OnInit {
   }
 
   openNew(): void {
-    this.form.set({ editing: null, values: { ...BLANK_VALUES }, errors: {}, saveError: null, saving: false });
+    this.form.set({ editing: null, filledName: null, values: { ...BLANK_VALUES }, errors: {}, saveError: null, saving: false });
   }
 
   openEdit(quote: Quote): void {
     this.form.set({
       editing: quote,
+      filledName: null,
       values: {
         bookingId: quote.bookingId ?? '',
         customerName: quote.customerName,
@@ -111,13 +114,15 @@ export class QuotesComponent implements OnInit {
       return;
     }
     const values = { ...state.values, [field]: value };
+    let filledName = field === 'customerName' ? null : state.filledName;
     if (field === 'bookingId') {
       const booking = this.bookings().find((candidate) => candidate.id === value);
-      if (booking) {
-        values.customerName = booking.customerName;
+      const name = values.customerName;
+      if (booking && (name.trim() === '' || name === filledName)) {
+        values.customerName = filledName = booking.customerName;
       }
     }
-    this.form.set({ ...state, values });
+    this.form.set({ ...state, values, filledName });
   }
 
   async save(): Promise<void> {

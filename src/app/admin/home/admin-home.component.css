@@ -58,6 +58,13 @@
   color: var(--ink-muted);
 }
 
+.home-panel caption {
+  text-align: left;
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+  margin-bottom: var(--space-8);
+}
+
 .home-empty {
   color: var(--ink-muted);
 }

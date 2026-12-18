@@ -13,10 +13,13 @@ function token(name: string): string {
   return hex;
 }
 
-// Storefront stylesheets: the global tokens plus public pages and shared components.
-const storefrontCss = ['src/styles.css', 'src/app/pages/**/*.css', 'src/app/shared/**/*.css'].flatMap((pattern) =>
-  pattern.includes('*') ? [...new Glob(pattern).scanSync({ cwd: root })] : [pattern],
-);
+// Storefront stylesheets (global tokens, public pages, shared components) and the admin area.
+const checkedCss = [
+  'src/styles.css',
+  'src/app/pages/**/*.css',
+  'src/app/shared/**/*.css',
+  'src/app/admin/**/*.css',
+].flatMap((pattern) => (pattern.includes('*') ? [...new Glob(pattern).scanSync({ cwd: root })] : [pattern]));
 
 describe('contrastRatio', () => {
   test('is 21 for black on white and 1 for a colour on itself', () => {
@@ -42,6 +45,17 @@ describe('token pairs used by buttons and links', () => {
     ['--brand-pink-deep', '--surface-pink-tint', 'pink text on the pink tint'],
     ['--brand-purple', '--surface-pink-tint', 'active nav pill'],
     ['--ink', '--surface-200', 'nav link'],
+    ['--surface-200', '--brand-purple', 'hero copy and promo block body text'],
+    ['--brand-pink-soft', '--brand-purple', 'italic accent word on the hero and promo block'],
+    ['--ink-black', '--brand-pink', 'featured card, tags, sticker and soft pill on brand pink'],
+    ['--ink-black', '--surface-lavender', 'features panel and Reviews block text'],
+    ['--ink-black', '--surface-100', 'section text on the page background'],
+    ['--ink-black', '--surface-200', 'card text and pill arrow badge on white'],
+    ['--ink-black', '--surface-pink-tint', 'text on the pink tint'],
+    ['--surface-200', '--ink-black', 'marquee and footer text'],
+    ['--brand-pink-soft', '--ink-black', 'footer wordmark and link headings'],
+    ['--brand-purple', '--surface-lavender', 'purple text on the lavender block'],
+    ['--ink-black', '--brand-pink-soft', 'soft pill hover label'],
   ];
 
   for (const [text, background, use] of pairs) {
@@ -51,12 +65,13 @@ describe('token pairs used by buttons and links', () => {
   }
 });
 
-describe('storefront stylesheets', () => {
+describe('storefront and admin stylesheets', () => {
   test('are found', () => {
-    expect(storefrontCss).toContain('src/app/shared/site-nav/site-nav.component.css');
+    expect(checkedCss).toContain('src/app/shared/site-nav/site-nav.component.css');
+    expect(checkedCss).toContain('src/app/admin/admin-shell/admin-shell.component.css');
   });
 
-  for (const file of storefrontCss) {
+  for (const file of checkedCss) {
     const css = readFileSync(join(root, file), 'utf8');
 
     test(`${file}: every token text-on-fill pair meets AA for normal text`, () => {

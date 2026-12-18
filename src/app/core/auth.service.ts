@@ -18,9 +18,9 @@ type AuthState =
   | { status: 'signed-in'; userId: string; roles: readonly Role[] };
 
 // The signed-in Staff Account and its Roles, read from Supabase Auth and
-// the user's own rows of the `staff_roles` table (filtered by their user
-// id; RLS lets an Admin read other Staff Accounts' rows too). Roles are
-// taken exactly as returned. This is the one place the current Roles live; guards, the admin nav and
+// the database's held_roles() function (drizzle/0011), which leaves out
+// inactive assignments, deactivated Roles and deactivated Staff Accounts.
+// This is the one place the current Roles live; guards, the admin nav and
 // the admin home all read them from here.
 @Injectable({
   providedIn: 'root',
@@ -120,21 +120,18 @@ export class AuthService {
   private async adopt(userId: string): Promise<void> {
     this.loadingRolesFor = userId;
     try {
-      this.state.set({ status: 'signed-in', userId, roles: await this.loadRoles(userId) });
+      this.state.set({ status: 'signed-in', userId, roles: await this.loadRoles() });
     } finally {
       this.loadingRolesFor = null;
     }
   }
 
-  private async loadRoles(userId: string): Promise<Role[]> {
-    const { data, error } = await this.supabase.client
-      .from('staff_roles')
-      .select('role')
-      .eq('staff_account_id', userId);
+  private async loadRoles(): Promise<Role[]> {
+    const { data, error } = await this.supabase.client.rpc('held_roles');
     if (error) {
       throw new Error(`Could not load staff Roles: ${error.message}`);
     }
-    const held = new Set((data ?? []).map((row: { role: string }) => row.role));
+    const held = new Set<string>(data ?? []);
     return ALL_ROLES.filter((role) => held.has(role));
   }
 }

@@ -1,15 +1,32 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { BarServiceComponent } from './bar-service/bar-service.component';
+import { HeroComponent } from './hero/hero.component';
+import { HowItWorksComponent } from './how-it-works/how-it-works.component';
+import { MoodsComponent } from './moods/moods.component';
+import { PromoComponent } from './promo/promo.component';
+import { ReviewsComponent } from './reviews/reviews.component';
+import { WhyUsComponent } from './why-us/why-us.component';
 import { CatalogItemCardComponent } from '../../shared/catalog-item-card/catalog-item-card.component';
 import { CatalogService } from '../../core/catalog.service';
 import { CatalogItem } from '../../core/catalog-item.model';
 
-const FEATURED_COUNT = 4;
+const FEATURED_COUNT = 6;
 
 @Component({
   selector: 'app-landing',
   standalone: true,
-  imports: [RouterLink, CatalogItemCardComponent],
+  imports: [
+    RouterLink,
+    HeroComponent,
+    CatalogItemCardComponent,
+    WhyUsComponent,
+    MoodsComponent,
+    BarServiceComponent,
+    ReviewsComponent,
+    HowItWorksComponent,
+    PromoComponent,
+  ],
   templateUrl: './landing.component.html',
   styleUrl: './landing.component.css',
 })

@@ -7,20 +7,22 @@ export type WhatsappNumberSaveResult = 'saved' | 'invalid' | 'failed';
 // The business WhatsApp number, a Setting only Admin changes (docs/spec.md
 // §5). The storefront reads it with one small query, once per session,
 // without waiting on it: `number` stays null (button hidden) until the
-// read returns, and for good if there is no active number or the read
-// fails. Admin saves through here too, so the cached number stays current.
+// read returns, and for good if there is no active number. A failed read is
+// not kept: the next load() reads again. Admin saves through here too, so the cached number stays current.
 @Injectable({
   providedIn: 'root',
 })
 export class WhatsappNumberService {
   private readonly supabase = inject(SupabaseService);
   private readonly current = signal<string | null>(null);
-  private loaded: Promise<void> | null = null;
+  private loaded: Promise<boolean> | null = null;
   private saves = 0;
 
   readonly number = this.current.asReadonly();
 
-  load(): Promise<void> {
+  // Resolves false when the number could not be read, which says nothing
+  // about whether one is stored.
+  load(): Promise<boolean> {
     this.loaded ??= this.read();
     return this.loaded;
   }
@@ -44,17 +46,27 @@ export class WhatsappNumberService {
     }
     this.saves++;
     this.current.set(cleared ? null : number);
-    this.loaded = Promise.resolve();
+    this.loaded = Promise.resolve(true);
     return 'saved';
   }
 
   // A save made while the read is in flight wins over the read's answer.
-  private async read(): Promise<void> {
+  private async read(): Promise<boolean> {
     const savesBefore = this.saves;
-    const number = await this.fetchNumber().catch(() => null);
+    let number: string | null;
+    try {
+      number = await this.fetchNumber();
+    } catch {
+      if (this.saves !== savesBefore) {
+        return true;
+      }
+      this.loaded = null;
+      return false;
+    }
     if (this.saves === savesBefore) {
       this.current.set(number);
     }
+    return true;
   }
 
   // An Admin's session also sees inactive settings, so filter on is_active.
@@ -65,6 +77,9 @@ export class WhatsappNumberService {
       .eq('key', WHATSAPP_NUMBER_KEY)
       .eq('is_active', true)
       .maybeSingle<{ value: string }>();
-    return error || !data ? null : normaliseWhatsappNumber(data.value);
+    if (error) {
+      throw new Error(`Failed to load the WhatsApp number: ${error.message}`);
+    }
+    return data ? normaliseWhatsappNumber(data.value) : null;
   }
 }

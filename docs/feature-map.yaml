@@ -24,18 +24,23 @@ features:
     roles: [public]
     owns:
       - src/app/pages/landing/**
+      - src/app/core/review.model.ts
+      - src/app/core/review.service.ts
+      - src/app/core/review.service.spec.ts
     tables:
-      read: [catalog_items]
+      read: [catalog_items, reviews]
       written: []
     behaviour:
       - Shows a hero with a "Request a Booking" link to /book and a "Just ask a question" link to /inquire.
       - Shows a Delivery Zone blurb saying Local delivery is free and further areas are Price On Application.
       - Shows the first four active Catalog Items, sorted by name, as cards with a "See details" label, and a link to /products.
       - Shows a loading line until the Catalog loads, and an error line if the read fails.
+      - Shows approved, active Reviews, newest first, read through ReviewService.
       - All hero and blurb text is fixed in the template; it does not read the content table yet.
-    notes: Being redesigned on branch more_cowbell-redesign. The behaviour above is the current code.
+    notes: Redesigned in the storefront redesign (PR #52).
     tests:
       - src/app/pages/landing/landing.component.spec.ts
+      - src/app/core/review.service.spec.ts
     screenshots:
       - docs/screenshots/brand-contrast/after-home-desktop-1280.png
       - docs/screenshots/brand-contrast/after-home-mobile-390-closed.png
@@ -127,6 +132,8 @@ features:
       - src/app/core/catalog.service.spec.ts
       - src/app/core/catalog-item.model.ts
       - src/app/shared/catalog-item-card/**
+      - src/app/shared/placeholder-image.ts
+      - src/app/shared/placeholder-image.spec.ts
     tables:
       read: [catalog_items]
       written: []
@@ -135,10 +142,12 @@ features:
       - It rejects with a readable error when Supabase returns one.
       - The card shows a Catalog Item's name, description and price in rand, and a button labelled by the page that uses it (default "Add").
       - The card emits the item when its button is clicked.
-    notes: The card is being redesigned on branch more_cowbell-redesign. The behaviour above is the current code.
+      - The card shows a placeholder SVG picked by the Catalog Item's name, falling back to a generic drawing for names with none of their own.
+    notes: Redesigned in the storefront redesign (PR #52).
     tests:
       - src/app/core/catalog.service.spec.ts
       - src/app/shared/catalog-item-card/catalog-item-card.component.spec.ts
+      - src/app/shared/placeholder-image.spec.ts
     screenshots: []
     tickets: [35]
     status: in-progress
@@ -166,6 +175,26 @@ features:
       - docs/screenshots/navbar/after-landing-mobile-open.png
     tickets: []
     status: in-progress
+
+  - id: site-footer
+    name: Storefront footer
+    routes: []
+    roles: [public]
+    owns:
+      - src/app/shared/site-footer/**
+    tables:
+      read: []
+      written: []
+    behaviour:
+      - Shown on every public page (the app shell decides).
+      - Links the wordmark home, Products, "Request a Booking" and "Ask a question"; there is no staff sign-in link.
+      - Carries a delivery note that local delivery is free and further-out pricing is confirmed with the customer.
+      - Shows the current year in the copyright line.
+    tests:
+      - src/app/shared/site-footer/site-footer.component.spec.ts
+    screenshots: []
+    tickets: []
+    status: live
 
   - id: whatsapp-button
     name: WhatsApp button and number
@@ -447,7 +476,7 @@ features:
     routes: ['/admin/events-log']
     roles: [admin]
     owns:
-      - src/app/admin/activity/**
+      - src/app/admin/events-log/**
     tables:
       read: [events_log, staff_accounts]
       written: []
@@ -459,7 +488,7 @@ features:
       - Filters by person, table and a date range of whole Johannesburg days; filters stay when loading older events.
       - Read only; the Events Log cannot be altered.
     tests:
-      - src/app/admin/activity/events-log.component.spec.ts
+      - src/app/admin/events-log/events-log.component.spec.ts
     screenshots:
       - docs/screenshots/t45/events-list.png
       - docs/screenshots/t45/events-filtered.png
