@@ -16,6 +16,8 @@ shared:
   - drizzle.config.ts
   - netlify.toml
   - .github/workflows/ci.yml
+  - src/app/core/booking-draft.service.ts
+  - src/app/core/booking-draft.service.spec.ts
 
 features:
   - id: storefront-landing

@@ -1,5 +1,5 @@
 {
-  "id": "f21c7317-9bfb-4e24-8b07-517381bb0850",
+  "id": "1e40919f-4fc9-4c07-a95f-db733e4fa2bf",
   "prevId": "84c61c9c-1966-4a1c-a130-56fbae8f8810",
   "version": "7",
   "dialect": "postgresql",
@@ -286,6 +286,142 @@
       "checkConstraints": {},
       "isRLSEnabled": true
     },
+    "public.booking_item_units": {
+      "name": "booking_item_units",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "booking_item_id": {
+          "name": "booking_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unit_id": {
+          "name": "unit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_date": {
+          "name": "event_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date_created": {
+          "name": "date_created",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "date_modified": {
+          "name": "date_modified",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "modified_by": {
+          "name": "modified_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "booking_item_units_booking_item_id_booking_items_id_fk": {
+          "name": "booking_item_units_booking_item_id_booking_items_id_fk",
+          "tableFrom": "booking_item_units",
+          "tableTo": "booking_items",
+          "columnsFrom": [
+            "booking_item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "booking_item_units_unit_id_units_id_fk": {
+          "name": "booking_item_units_unit_id_units_id_fk",
+          "tableFrom": "booking_item_units",
+          "tableTo": "units",
+          "columnsFrom": [
+            "unit_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "booking_item_units_unit_event_date": {
+          "name": "booking_item_units_unit_event_date",
+          "nullsNotDistinct": false,
+          "columns": [
+            "unit_id",
+            "event_date"
+          ]
+        }
+      },
+      "policies": {
+        "booking_item_units_public_insert": {
+          "name": "booking_item_units_public_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "anon",
+            "authenticated"
+          ],
+          "withCheck": "coalesce(current_setting('app.submitting_booking', true), '') = 'on' and exists (select 1 from \"units\" where \"units\".\"id\" = \"booking_item_units\".\"unit_id\" and \"units\".\"is_active\") and \"booking_item_units\".\"is_active\""
+        },
+        "booking_item_units_admin_all": {
+          "name": "booking_item_units_admin_all",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "authenticated"
+          ],
+          "using": "(select public.has_role('admin'))",
+          "withCheck": "(select public.has_role('admin'))"
+        },
+        "booking_item_units_accounting_select": {
+          "name": "booking_item_units_accounting_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "(select public.has_role('accounting')) and \"booking_item_units\".\"is_active\""
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
     "public.booking_items": {
       "name": "booking_items",
       "schema": "",
@@ -303,9 +439,27 @@
           "primaryKey": false,
           "notNull": true
         },
+        "catalog_item_id": {
+          "name": "catalog_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
         "unit_id": {
           "name": "unit_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unit_price": {
+          "name": "unit_price",
+          "type": "numeric(10, 2)",
           "primaryKey": false,
           "notNull": false
         },
@@ -363,6 +517,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "booking_items_catalog_item_id_catalog_items_id_fk": {
+          "name": "booking_items_catalog_item_id_catalog_items_id_fk",
+          "tableFrom": "booking_items",
+          "tableTo": "catalog_items",
+          "columnsFrom": [
+            "catalog_item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "booking_items_unit_id_units_id_fk": {
           "name": "booking_items_unit_id_units_id_fk",
           "tableFrom": "booking_items",
@@ -388,7 +555,7 @@
             "anon",
             "authenticated"
           ],
-          "withCheck": "\"booking_items\".\"is_active\""
+          "withCheck": "coalesce(current_setting('app.submitting_booking', true), '') = 'on' and exists (select 1 from \"catalog_items\" where \"catalog_items\".\"id\" = \"booking_items\".\"catalog_item_id\" and \"catalog_items\".\"is_active\") and \"booking_items\".\"is_active\""
         },
         "booking_items_admin_all": {
           "name": "booking_items_admin_all",
@@ -410,7 +577,12 @@
           "using": "(select public.has_role('accounting')) and \"booking_items\".\"is_active\""
         }
       },
-      "checkConstraints": {},
+      "checkConstraints": {
+        "booking_items_quantity_positive": {
+          "name": "booking_items_quantity_positive",
+          "value": "\"booking_items\".\"quantity\" > 0"
+        }
+      },
       "isRLSEnabled": true
     },
     "public.bookings": {
@@ -436,6 +608,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "customer_email": {
+          "name": "customer_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "event_date": {
           "name": "event_date",
           "type": "date",
@@ -454,6 +632,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'pending'"
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "date_created": {
           "name": "date_created",
@@ -505,7 +689,15 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "bookings_idempotency_key_unique": {
+          "name": "bookings_idempotency_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "idempotency_key"
+          ]
+        }
+      },
       "policies": {
         "bookings_public_insert": {
           "name": "bookings_public_insert",
@@ -515,7 +707,7 @@
             "anon",
             "authenticated"
           ],
-          "withCheck": "\"bookings\".\"status\" = 'pending' and \"bookings\".\"is_active\""
+          "withCheck": "coalesce(current_setting('app.submitting_booking', true), '') = 'on' and \"bookings\".\"status\" = 'pending' and \"bookings\".\"is_active\""
         },
         "bookings_admin_all": {
           "name": "bookings_admin_all",

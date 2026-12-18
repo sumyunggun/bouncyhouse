@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { AdminBookingsService, Booking } from './admin-bookings.service';
+import { AdminBookingsService, Booking } from '../data/admin-bookings.service';
 import { BookingService, BookingSubmission } from '../../core/booking.service';
 import { FakeSupabase } from '../../core/testing/fake-supabase';
 
