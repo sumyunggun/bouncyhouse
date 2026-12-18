@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { ID, as, createTestDb, errorOf, type TestDb, type Tx } from './harness';
+import { ID, as, asSuperuser, createTestDb, errorOf, type TestDb, type Tx } from './harness';
 
 // Row- and column-level detail the matrix only counts: which rows each
 // actor sees, the Content Writer's status-only review updates, staff
@@ -368,11 +368,14 @@ describe('anon booking flow', () => {
     const items = await as(db.sql, 'anon', async (tx) => {
       await tx`insert into bookings (id, customer_name, customer_contact, event_date)
                values (${bookingId}, 'Web Customer', '+27444444444', '2027-06-06')`;
-      await tx`insert into booking_items (booking_id, unit_id) values (${bookingId}, ${ID.unitLeaf})`;
+      await tx`insert into booking_items (booking_id, catalog_item_id, quantity) values (${bookingId}, ${ID.catalogItem}, 2)`;
       await tx.unsafe('reset role');
-      return (await tx`select unit_id from booking_items where booking_id = ${bookingId}`).map((r) => r['unit_id']);
+      return (await tx`select catalog_item_id, quantity from booking_items where booking_id = ${bookingId}`).map((r) => [
+        r['catalog_item_id'],
+        r['quantity'],
+      ]);
     });
-    expect(items).toEqual([ID.unitLeaf]);
+    expect(items).toEqual([[ID.catalogItem, 2]]);
   });
 
   test('inserts an inquiry', async () => {
@@ -396,6 +399,149 @@ describe('anon booking flow', () => {
       expect(err.message).toContain(`permission denied for table ${table}`);
     });
   }
+});
+
+describe('submitting a Booking with its items (submit_booking)', () => {
+  const submit = (tx: Tx, name: string, items: unknown, email: string | null = null) =>
+    tx`select public.submit_booking(
+         customer_name => ${name},
+         customer_contact => '+27555555555',
+         customer_email => ${email},
+         event_date => '2027-08-08',
+         delivery_zone_id => ${ID.zone},
+         items => ${JSON.stringify(items)}::jsonb
+       ) as result`;
+
+  // What the database holds for the named customer's Bookings, read as the
+  // superuser from inside the actor's transaction.
+  async function saved(tx: Tx, name: string) {
+    return asSuperuser(tx, async () => {
+      const bookings = await tx`
+        select id, status, customer_email, delivery_zone_id, event_date::text as event_date
+        from bookings where customer_name = ${name}`;
+      const items = await tx`
+        select bi.catalog_item_id, bi.quantity
+        from booking_items bi join bookings b on b.id = bi.booking_id
+        where b.customer_name = ${name}
+        order by bi.quantity`;
+      return { bookings, items: items.map((r) => ({ catalog_item_id: r['catalog_item_id'], quantity: r['quantity'] })) };
+    });
+  }
+
+  // Runs a submission that must fail, rolling back to before it so the
+  // transaction can still be read, and returns the error it raised.
+  async function rejected(tx: Tx, name: string, items: unknown): Promise<Error> {
+    await tx`savepoint before_submit`;
+    const err = await errorOf(submit(tx, name, items));
+    await tx`rollback to savepoint before_submit`;
+    return err;
+  }
+
+  for (const actor of ['anon', 'nonstaff'] as const) {
+    test(`${actor} saves a pending Booking and all its items in one call`, async () => {
+      const result = await as(db.sql, actor, async (tx) => {
+        await submit(tx, 'Wizard Customer', [
+          { catalog_item_id: ID.catalogItem, quantity: 2 },
+          { catalog_item_id: ID.catalogItemLeaf, quantity: 1 },
+        ], 'wizard@example.test');
+        return saved(tx, 'Wizard Customer');
+      });
+      expect(result.bookings.length).toBe(1);
+      expect(result.bookings[0]['status']).toBe('pending');
+      expect(result.bookings[0]['customer_email']).toBe('wizard@example.test');
+      expect(result.bookings[0]['delivery_zone_id']).toBe(ID.zone);
+      expect(result.bookings[0]['event_date']).toBe('2027-08-08');
+      expect(result.items).toEqual([
+        { catalog_item_id: ID.catalogItemLeaf, quantity: 1 },
+        { catalog_item_id: ID.catalogItem, quantity: 2 },
+      ]);
+    });
+  }
+
+  test('the email address is optional', async () => {
+    const result = await as(db.sql, 'anon', async (tx) => {
+      await submit(tx, 'No Email', [{ catalog_item_id: ID.catalogItem, quantity: 1 }]);
+      return saved(tx, 'No Email');
+    });
+    expect(result.bookings.map((b) => b['customer_email'])).toEqual([null]);
+  });
+
+  test('gives the public nothing back to read', async () => {
+    const [row] = await db.sql`
+      select pg_get_function_result(p.oid) as returns
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.proname = 'submit_booking'`;
+    expect(row['returns']).toBe('void');
+  });
+
+  test('the public still cannot read the Booking or its items back after submitting', async () => {
+    const visible = await as(db.sql, 'nonstaff', async (tx) => {
+      await submit(tx, 'Wizard Customer', [{ catalog_item_id: ID.catalogItem, quantity: 1 }]);
+      return {
+        bookings: (await tx`select id from bookings`).length,
+        items: (await tx`select id from booking_items`).length,
+      };
+    });
+    expect(visible).toEqual({ bookings: 0, items: 0 });
+  });
+
+  const failures: [string, unknown][] = [
+    ['an item that is not in the catalog', [
+      { catalog_item_id: ID.catalogItem, quantity: 1 },
+      { catalog_item_id: '10000000-0000-4000-8000-0000000000ff', quantity: 1 },
+    ]],
+    ['an item with a quantity below one', [
+      { catalog_item_id: ID.catalogItem, quantity: 1 },
+      { catalog_item_id: ID.catalogItemLeaf, quantity: 0 },
+    ]],
+    ['an item with no quantity', [{ catalog_item_id: ID.catalogItem }]],
+    ['no items at all', []],
+    ['items that are not a list', { catalog_item_id: ID.catalogItem, quantity: 1 }],
+  ];
+
+  for (const [failure, items] of failures) {
+    test(`a submission with ${failure} is rejected and leaves no Booking behind`, async () => {
+      const result = await as(db.sql, 'anon', async (tx) => {
+        await rejected(tx, 'Partial Customer', items);
+        return saved(tx, 'Partial Customer');
+      });
+      expect(result).toEqual({ bookings: [], items: [] } as never);
+    });
+  }
+
+  test('an inactive Catalog Item cannot be booked, and the Booking is not saved', async () => {
+    const result = await as(db.sql, 'anon', async (tx) => {
+      await asSuperuser(tx, () => tx`update catalog_items set is_active = false where id = ${ID.catalogItemLeaf}`);
+      const err = await rejected(tx, 'Partial Customer', [
+        { catalog_item_id: ID.catalogItem, quantity: 1 },
+        { catalog_item_id: ID.catalogItemLeaf, quantity: 1 },
+      ]);
+      return { message: err.message, ...(await saved(tx, 'Partial Customer')) };
+    });
+    expect(result.message).toContain('violates row-level security policy for table "booking_items"');
+    expect(result.bookings).toEqual([] as never);
+  });
+
+  test('anon may not insert an item for an inactive Catalog Item directly either', async () => {
+    const err = await errorOf(
+      as(db.sql, 'anon', async (tx) => {
+        await asSuperuser(tx, () => tx`update catalog_items set is_active = false where id = ${ID.catalogItemLeaf}`);
+        return tx`insert into booking_items (booking_id, catalog_item_id, quantity)
+                  values (${ID.booking}, ${ID.catalogItemLeaf}, 1)`;
+      }),
+    );
+    expect(err.message).toContain('violates row-level security policy');
+  });
+
+  test('anon and signed-in users may call it; nobody gets more than their own insert rights', async () => {
+    const [row] = await db.sql`
+      select has_function_privilege('anon', p.oid, 'execute') as anon,
+             has_function_privilege('authenticated', p.oid, 'execute') as authenticated,
+             p.prosecdef as security_definer
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.proname = 'submit_booking'`;
+    expect(row).toEqual({ anon: true, authenticated: true, security_definer: false });
+  });
 });
 
 describe('public bookings start as pending', () => {

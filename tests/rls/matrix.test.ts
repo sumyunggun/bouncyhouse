@@ -126,7 +126,7 @@ const RULES: Record<string, TableRules> = {
     select: { ...everyone('none'), admin: 'all', accounting: 'all', multi: 'all' },
     insert: PUBLIC_INSERT,
     update: ADMIN,
-    doInsert: (tx) => tx`insert into booking_items (booking_id, unit_id) values (${ID.booking}, ${ID.unitLeaf})`,
+    doInsert: (tx) => tx`insert into booking_items (booking_id, catalog_item_id, quantity) values (${ID.booking}, ${ID.catalogItem}, 1)`,
     doUpdate: (tx) => tx`update booking_items set unit_id = unit_id where id = ${ID.bookingItem}`,
     doDelete: (tx) => tx`delete from booking_items where id = ${ID.bookingItem}`,
     setActive: (tx, isActive) => tx`update booking_items set is_active = ${isActive} where id = ${ID.bookingItem}`,

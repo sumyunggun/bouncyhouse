@@ -139,8 +139,8 @@ async function seed(sql: Sql): Promise<void> {
     await tx`insert into bookings (id, customer_name, customer_contact, event_date, delivery_zone_id) values
       (${ID.booking}, 'Customer One', '+27111111111', '2027-01-10', ${ID.zone}),
       (${ID.bookingLeaf}, 'Customer Two', '+27222222222', '2027-02-10', null)`;
-    await tx`insert into booking_items (id, booking_id, unit_id) values
-      (${ID.bookingItem}, ${ID.booking}, ${ID.unit})`;
+    await tx`insert into booking_items (id, booking_id, catalog_item_id, quantity, unit_id) values
+      (${ID.bookingItem}, ${ID.booking}, ${ID.catalogItem}, 1, ${ID.unit})`;
     await tx`insert into inquiries (id, customer_name, customer_contact, event_date) values
       (${ID.inquiry}, 'Prospect', '+27333333333', '2027-03-10')`;
     await tx`insert into reviews (id, booking_id, text, rating, status) values

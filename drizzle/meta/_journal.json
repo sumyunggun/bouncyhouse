@@ -92,6 +92,20 @@
       "when": 1797383066541,
       "tag": "0012_staff_roles_self_select_held_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797594564731,
+      "tag": "0013_booking_items_catalog_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797594576880,
+      "tag": "0014_submit_booking",
+      "breakpoints": true
     }
   ]
 }
