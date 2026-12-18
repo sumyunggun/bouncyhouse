@@ -23,7 +23,7 @@ describe('row-level security is on', () => {
       select c.relname, c.relrowsecurity
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where n.nspname = 'public' and c.relkind = 'r'`;
-    expect(rows.length).toBe(16);
+    expect(rows.length).toBe(17);
     expect(rows.filter((r) => !r['relrowsecurity']).map((r) => r['relname'])).toEqual([]);
   });
 
@@ -31,8 +31,8 @@ describe('row-level security is on', () => {
 
 describe('table grants', () => {
   const TABLES = [
-    'booking_items', 'bookings', 'catalog_items', 'content', 'delivery_zones', 'inquiries', 'invoices',
-    'quotes', 'receipts', 'reviews', 'roles', 'settings', 'staff_accounts', 'staff_roles', 'units',
+    'booking_item_units', 'booking_items', 'bookings', 'catalog_items', 'content', 'delivery_zones', 'inquiries',
+    'invoices', 'quotes', 'receipts', 'reviews', 'roles', 'settings', 'staff_accounts', 'staff_roles', 'units',
   ];
 
   // Every privilege a role holds on each public table, from the table ACLs.
@@ -58,6 +58,7 @@ describe('table grants', () => {
       settings: ['SELECT'],
       bookings: ['INSERT'],
       booking_items: ['INSERT'],
+      booking_item_units: ['INSERT'],
       inquiries: ['INSERT'],
     });
   });
@@ -393,14 +394,22 @@ describe('anon booking flow', () => {
 });
 
 describe('submitting a Booking with its items (submit_booking)', () => {
-  const submit = (tx: Tx, name: string, items: unknown, email: string | null = null) =>
+  const submit = (
+    tx: Tx,
+    name: string,
+    items: unknown,
+    email: string | null = null,
+    eventDate = '2027-08-08',
+    idempotencyKey: string | null = null,
+  ) =>
     tx`select public.submit_booking(
          customer_name => ${name},
          customer_contact => '+27555555555',
          customer_email => ${email},
-         event_date => '2027-08-08',
+         event_date => ${eventDate}::date,
          delivery_zone_id => ${ID.zone},
-         items => ${JSON.stringify(items)}::jsonb
+         items => ${JSON.stringify(items)}::jsonb,
+         idempotency_key => ${idempotencyKey}
        ) as result`;
 
   // What the database holds for the named customer's Bookings, read as the
@@ -532,6 +541,184 @@ describe('submitting a Booking with its items (submit_booking)', () => {
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and p.proname = 'submit_booking'`;
     expect(row).toEqual({ anon: true, authenticated: true, security_definer: false });
+  });
+});
+
+describe('submit_booking: price snapshot, idempotency and per-Unit allocation (issue #36)', () => {
+  const submit = (tx: Tx, name: string, items: unknown, eventDate: string, idempotencyKey: string | null = null) =>
+    tx`select public.submit_booking(
+         customer_name => ${name},
+         customer_contact => '+27555555555',
+         customer_email => null,
+         event_date => ${eventDate}::date,
+         delivery_zone_id => ${ID.zone},
+         items => ${JSON.stringify(items)}::jsonb,
+         idempotency_key => ${idempotencyKey}
+       ) as result`;
+
+  // Each item's Catalog Item price, quantity, and the Unit ids it was
+  // assigned (null for a line whose Catalog Item has no Units at all).
+  async function savedItems(tx: Tx, name: string) {
+    return asSuperuser(
+      tx,
+      () => tx`
+        select bi.catalog_item_id, bi.quantity, bi.unit_price::text as unit_price,
+          (select array_agg(biu.unit_id order by biu.unit_id)
+           from booking_item_units biu where biu.booking_item_id = bi.id) as unit_ids
+        from booking_items bi join bookings b on b.id = bi.booking_id
+        where b.customer_name = ${name}
+        order by bi.catalog_item_id`,
+    );
+  }
+
+  async function bookingCount(tx: Tx, name: string): Promise<number> {
+    return asSuperuser(tx, async () => {
+      const [row] = await tx`select count(*)::int as n from bookings where customer_name = ${name}`;
+      return row['n'] as number;
+    });
+  }
+
+  // Commits a Unit as already assigned for a date, bypassing submit_booking
+  // entirely (as the superuser, outside any `as()` transaction, so it is
+  // still there for a later, separate `as()` call to see) — ground truth
+  // for a test to submit against, standing in for an earlier Booking.
+  async function preClaim(unitId: string, eventDate: string): Promise<void> {
+    await db.sql.begin(
+      (tx) =>
+        tx`insert into booking_item_units (booking_item_id, unit_id, event_date)
+           values (${ID.bookingItem}, ${unitId}, ${eventDate})`,
+    );
+  }
+
+  test('snapshots each item at the Catalog Item price current at submission', async () => {
+    const items = await as(db.sql, 'anon', async (tx) => {
+      await submit(
+        tx,
+        'Price Snapshot Customer',
+        [
+          { catalog_item_id: ID.catalogItem, quantity: 1 },
+          { catalog_item_id: ID.catalogItemLeaf, quantity: 1 },
+        ],
+        '2029-01-01',
+      );
+      return savedItems(tx, 'Price Snapshot Customer');
+    });
+    expect(items.map((r) => [r['catalog_item_id'], r['unit_price']])).toEqual([
+      [ID.catalogItem, '500.00'],
+      [ID.catalogItemLeaf, '300.00'],
+    ]);
+  });
+
+  test('claims one free Unit per quantity for a Catalog Item that has Units', async () => {
+    const items = await as(db.sql, 'anon', async (tx) => {
+      await submit(tx, 'Allocation Customer', [{ catalog_item_id: ID.catalogItem, quantity: 2 }], '2029-01-02');
+      return savedItems(tx, 'Allocation Customer');
+    });
+    expect(items.length).toBe(1);
+    expect(items[0]['unit_ids']).toEqual([ID.unit, ID.unitLeaf].sort());
+  });
+
+  test('a Catalog Item with no Units yet is still bookable, with no Unit assigned', async () => {
+    const items = await as(db.sql, 'anon', async (tx) => {
+      await submit(tx, 'No Units Customer', [{ catalog_item_id: ID.catalogItemLeaf, quantity: 3 }], '2029-01-03');
+      return savedItems(tx, 'No Units Customer');
+    });
+    expect(items.length).toBe(1);
+    expect(items[0]['quantity']).toBe(3);
+    expect(items[0]['unit_ids']).toBeNull();
+  });
+
+  test('refuses a submission needing more Units than exist at all, leaving no Booking behind', async () => {
+    const result = await as(db.sql, 'anon', async (tx) => {
+      await tx`savepoint before_submit`;
+      const err = await errorOf(submit(tx, 'Too Many Customer', [{ catalog_item_id: ID.catalogItem, quantity: 3 }], '2029-01-04'));
+      await tx`rollback to savepoint before_submit`;
+      return { message: err.message, count: await bookingCount(tx, 'Too Many Customer') };
+    });
+    expect(result.message).toContain('Not enough available for that date');
+    expect(result.count).toBe(0);
+  });
+
+  test('refuses a submission that would double-book a Unit already assigned for that date', async () => {
+    const eventDate = '2029-01-05';
+    await preClaim(ID.unit, eventDate); // one of catalogItem's two Units is already taken for this date
+
+    const result = await as(db.sql, 'anon', async (tx) => {
+      await tx`savepoint before_submit`;
+      const err = await errorOf(
+        submit(tx, 'Double Book Customer', [{ catalog_item_id: ID.catalogItem, quantity: 2 }], eventDate),
+      );
+      await tx`rollback to savepoint before_submit`;
+      return { message: err.message, count: await bookingCount(tx, 'Double Book Customer') };
+    });
+    expect(result.message).toContain('Not enough available for that date');
+    expect(result.count).toBe(0);
+  });
+
+  test('a repeat submission with the same idempotency key is a no-op, not a second Booking', async () => {
+    const key = crypto.randomUUID();
+    const count = await as(db.sql, 'anon', async (tx) => {
+      const line = [{ catalog_item_id: ID.catalogItem, quantity: 1 }];
+      await submit(tx, 'Idempotent Customer', line, '2029-01-06', key);
+      await submit(tx, 'Idempotent Customer', line, '2029-01-06', key);
+      return bookingCount(tx, 'Idempotent Customer');
+    });
+    expect(count).toBe(1);
+  });
+
+  // A real concurrent race (two submissions fired together) is at the
+  // mercy of how fast the round trips happen to interleave, which makes
+  // for a flaky test. Instead, this holds the exact lock
+  // claim_units_for_date() would hold on the last free Unit (FOR UPDATE,
+  // same row, same uncommitted transaction a genuine concurrent
+  // submission would still be inside), proving the SKIP LOCKED path
+  // itself refuses a submission that arrives while it is held, and that
+  // the Unit is free again the moment the lock goes away.
+  test('a concurrent hold on the last free Unit refuses a submission; releasing it frees the Unit again', async () => {
+    const eventDate = '2029-01-07';
+    await preClaim(ID.unit, eventDate); // leaves exactly one Unit (unitLeaf) free for this date
+
+    const holder = await db.sql.reserve();
+    await holder`begin`;
+    await holder`select id from units where id = ${ID.unitLeaf} for update`;
+
+    try {
+      const result = await as(db.sql, 'anon', async (tx) => {
+        await tx`savepoint before_submit`;
+        const err = await errorOf(submit(tx, 'Racer', [{ catalog_item_id: ID.catalogItem, quantity: 1 }], eventDate));
+        await tx`rollback to savepoint before_submit`;
+        return { message: err.message, count: await bookingCount(tx, 'Racer') };
+      });
+      expect(result.message).toContain('Not enough available for that date');
+      expect(result.count).toBe(0);
+    } finally {
+      await holder`rollback`;
+      holder.release();
+    }
+
+    const afterRelease = await as(db.sql, 'anon', async (tx) => {
+      await submit(tx, 'Racer Two', [{ catalog_item_id: ID.catalogItem, quantity: 1 }], eventDate);
+      return bookingCount(tx, 'Racer Two');
+    });
+    expect(afterRelease).toBe(1);
+  });
+
+  // EXECUTE must reach anon/authenticated directly, not just through
+  // submit_booking: it is SECURITY INVOKER, so a nested call still runs
+  // under the original caller's own privileges, which must include
+  // EXECUTE on whatever it calls. The trade-off that comes with that,
+  // same as held_roles()/has_role() already accept: the public could call
+  // this directly too, and (unlike those) learn which Unit ids are busy
+  // for a date — not who booked them, and no more than units' own public
+  // SELECT already shows about what exists.
+  test('claim_units_for_date is SECURITY DEFINER, granted the same way submit_booking is', async () => {
+    const [row] = await db.sql`
+      select has_function_privilege('anon', p.oid, 'execute') as anon,
+             has_function_privilege('authenticated', p.oid, 'execute') as authenticated,
+             p.prosecdef as security_definer
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.proname = 'claim_units_for_date'`;
+    expect(row).toEqual({ anon: true, authenticated: true, security_definer: true });
   });
 });
 

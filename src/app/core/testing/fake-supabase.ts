@@ -256,7 +256,10 @@ export class FakeSupabase {
   }
 
   // One transaction: the Booking and every item are checked before any is
-  // stored, so a failure stores nothing.
+  // stored, so a failure stores nothing. A retry of an already-submitted
+  // idempotency_key (drizzle/0019) reports success without storing a
+  // second Booking. Each item's unit_price is snapshotted from the
+  // Catalog Item's current price, as submit_booking() does.
   private async submitBooking(args: FakeRow): Promise<FakeResult> {
     await delay();
     if (this.failingTables.has('bookings') || this.failingTables.has('booking_items')) {
@@ -266,12 +269,21 @@ export class FakeSupabase {
     if (!Array.isArray(items) || items.length === 0) {
       return { data: null, error: { message: 'a Booking needs at least one item', code: '23514' } };
     }
+    const idempotencyKey = args['idempotency_key'] ?? null;
+    if (
+      idempotencyKey !== null &&
+      this.tables.bookings.some((row) => row['idempotency_key'] === idempotencyKey)
+    ) {
+      return { data: null, error: null };
+    }
     const bookingId = `bookings-${this.nextId++}`;
     const booking = Object.fromEntries(Object.entries(args).filter(([key]) => key !== 'items'));
     const lines = (items as FakeRow[]).map((item) => ({
       booking_id: bookingId,
       catalog_item_id: item['catalog_item_id'] ?? null,
       quantity: item['quantity'] ?? null,
+      unit_price:
+        this.tables.catalog_items.find((row) => row['id'] === item['catalog_item_id'])?.['price'] ?? null,
     }));
     const refused = this.refuseInsert('bookings', [booking]) ?? this.refuseInsert('booking_items', lines);
     if (refused) {
@@ -482,8 +494,8 @@ const TABLE_ACCESS: Record<string, TableAccess> = {
 
 // Column values the database fills in when an insert leaves them out.
 const COLUMN_DEFAULTS: Record<string, FakeRow> = {
-  bookings: { customer_email: null, delivery_zone_id: null, status: 'pending' },
-  booking_items: { unit_id: null, bar_service_session_id: null },
+  bookings: { customer_email: null, delivery_zone_id: null, status: 'pending', idempotency_key: null },
+  booking_items: { unit_id: null, unit_price: null, bar_service_session_id: null },
   quotes: { booking_id: null, status: 'draft' },
   reviews: { rating: null, status: 'pending' },
 };

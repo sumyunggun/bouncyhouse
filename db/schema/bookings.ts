@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, integer, pgTable, text, date, uuid } from 'drizzle-orm/pg-core';
+import { check, integer, numeric, pgTable, text, date, unique, uuid } from 'drizzle-orm/pg-core';
 import { audited } from './audit';
 import { publicInsert, roleAll, roleSelect, submittingBooking } from './rls';
 import { deliveryZones } from './delivery-zones';
@@ -22,6 +22,12 @@ export const bookings = pgTable(
     // Plain text, not an enum: the only decided state is 'pending', which
     // every public Booking starts in (docs/spec.md §2). No others are fixed.
     status: text('status').notNull().default('pending'),
+    // The booking wizard's own key (drizzle/0019), made once per attempt
+    // to submit; a retry sent with the same key is a no-op, not a second
+    // Booking. Null for a Booking Admin creates directly. Plain
+    // .unique() is enough: Postgres lets a unique column hold any number
+    // of nulls.
+    idempotencyKey: uuid('idempotency_key').unique(),
     ...audited(),
   },
   // Public submissions always start as pending, and can only be made
@@ -60,6 +66,11 @@ export const bookingItems = pgTable(
       .references(() => catalogItems.id),
     quantity: integer('quantity').notNull(),
     unitId: uuid('unit_id').references(() => units.id),
+    // The Catalog Item's price at submission time (drizzle/0019), so a
+    // later price change in the Catalog (admin Inventory) never changes
+    // what an existing Booking is shown or was charged for. Null for a
+    // Booking Item Admin creates directly.
+    unitPrice: numeric('unit_price', { precision: 10, scale: 2 }),
     barServiceSessionId: uuid('bar_service_session_id'),
     ...audited(),
   },
@@ -71,5 +82,36 @@ export const bookingItems = pgTable(
     ),
     roleAll('booking_items', 'admin'),
     roleSelect('booking_items', 'accounting'),
+  ],
+).enableRLS();
+
+// booking_item_units — which specific Units a Booking Item's Catalog Item
+// was actually assigned, one row per Unit claimed (GLOSSARY.md "Unit").
+// submit_booking() (drizzle/0019) claims free Units for the Booking's
+// event_date itself, inside its own transaction, so a Unit is never
+// double-booked for the same date (issue #36): event_date is copied from
+// the Booking onto each row so the uniqueness below can be enforced here,
+// per Unit per date, rather than by a cross-table check.
+export const bookingItemUnits = pgTable(
+  'booking_item_units',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    bookingItemId: uuid('booking_item_id')
+      .notNull()
+      .references(() => bookingItems.id),
+    unitId: uuid('unit_id')
+      .notNull()
+      .references(() => units.id),
+    eventDate: date('event_date').notNull(),
+    ...audited(),
+  },
+  (table) => [
+    unique('booking_item_units_unit_event_date').on(table.unitId, table.eventDate),
+    publicInsert(
+      'booking_item_units',
+      sql`${submittingBooking()} and exists (select 1 from "units" where "units"."id" = ${table.unitId} and "units"."is_active")`,
+    ),
+    roleAll('booking_item_units', 'admin'),
+    roleSelect('booking_item_units', 'accounting'),
   ],
 ).enableRLS();

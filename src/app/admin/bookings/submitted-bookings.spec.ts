@@ -32,6 +32,7 @@ describe('a submitted Booking', () => {
         { catalogItemId: castle, quantity: 2 },
         { catalogItemId: generator, quantity: 1 },
       ],
+      idempotencyKey: crypto.randomUUID(),
       ...overrides,
     };
   }
@@ -58,9 +59,20 @@ describe('a submitted Booking', () => {
       }),
     );
     expect(booking.items).toEqual([
-      { name: 'Generator', quantity: 1 },
-      { name: 'Jumping Castle', quantity: 2 },
+      { name: 'Generator', quantity: 1, unitPrice: 300 },
+      { name: 'Jumping Castle', quantity: 2, unitPrice: 500 },
     ]);
+  });
+
+  it('submitting the same idempotency key twice stores only one Booking', async () => {
+    const bookingService = TestBed.inject(BookingService);
+    const key = crypto.randomUUID();
+    await bookingService.submit(submission({ idempotencyKey: key }));
+    await bookingService.submit(submission({ idempotencyKey: key, customerName: 'Different Name' }));
+
+    const [booking, ...others] = await bookingsAdminSees();
+    expect(others).toEqual([]);
+    expect(booking.customerName).toBe('Naledi Mokoena');
   });
 
   it('saves no email address when the Customer leaves it blank', async () => {

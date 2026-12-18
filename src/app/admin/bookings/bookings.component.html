@@ -52,7 +52,12 @@
               } @else {
                 <ul class="booking-items">
                   @for (item of booking.items; track $index) {
-                    <li>{{ item.name }} × {{ item.quantity }}</li>
+                    <li>
+                      {{ item.name }} × {{ item.quantity }}
+                      @if (item.unitPrice !== null) {
+                        <span class="admin-note">({{ item.unitPrice | currency: 'ZAR' : 'symbol-narrow' : '1.2-2' }} each)</span>
+                      }
+                    </li>
                   }
                 </ul>
               }

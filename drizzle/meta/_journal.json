@@ -120,6 +120,27 @@
       "when": 1797595657773,
       "tag": "0016_submit_booking_via_flag",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797596508998,
+      "tag": "0017_booking_item_units",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797596516689,
+      "tag": "0018_booking_item_units_grants_triggers",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797596625662,
+      "tag": "0019_submit_booking_price_idempotency_units",
+      "breakpoints": true
     }
   ]
 }

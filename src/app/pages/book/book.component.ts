@@ -42,6 +42,12 @@ export class BookComponent implements OnInit {
   readonly submitting = signal(false);
   readonly submitted = signal(false);
 
+  // Made once, the first time the Customer reaches the review step, so a
+  // retried submit (a lost response, a double-click on Submit) carries
+  // the same key and submit_booking() treats it as the same attempt, not
+  // a second Booking.
+  private idempotencyKey: string | null = null;
+
   contact = {
     customerName: '',
     customerContact: '',
@@ -70,6 +76,9 @@ export class BookComponent implements OnInit {
     this.errors.set(stepErrors);
     if (Object.keys(stepErrors).length === 0) {
       this.stepIndex.update((index) => index + 1);
+      if (this.step.key === 'review' && this.idempotencyKey === null) {
+        this.idempotencyKey = crypto.randomUUID();
+      }
     }
   }
 
@@ -91,6 +100,7 @@ export class BookComponent implements OnInit {
       return;
     }
 
+    this.idempotencyKey ??= crypto.randomUUID();
     this.submitting.set(true);
     try {
       await this.bookingService.submit({
@@ -98,8 +108,10 @@ export class BookComponent implements OnInit {
         eventDate: this.draft.eventDate(),
         deliveryZoneId: this.draft.deliveryZone()?.id ?? '',
         items: this.draft.lines().map((line) => ({ catalogItemId: line.item.id, quantity: line.quantity })),
+        idempotencyKey: this.idempotencyKey,
       });
       this.draft.clear();
+      this.idempotencyKey = null;
       this.submitted.set(true);
     } catch {
       this.submitError.set('Something went wrong submitting your booking. Please try again.');

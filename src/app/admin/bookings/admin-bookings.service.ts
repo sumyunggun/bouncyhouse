@@ -1,10 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from '../../core/supabase.service';
 
-// A Catalog Item on a Booking, and how many the Customer asked for.
+// A Catalog Item on a Booking, how many the Customer asked for, and its
+// price at submission time (drizzle/0019) — not the Catalog Item's current
+// price, which may have changed since. Null for a Booking Item Admin
+// created directly, from before this column existed.
 export interface BookingItem {
   name: string;
   quantity: number;
+  unitPrice: number | null;
 }
 
 // A Booking as staff see it (GLOSSARY.md "Booking"). deliveryZone is null
@@ -37,12 +41,17 @@ interface BookingRecord {
   status: string;
   is_active: boolean;
   delivery_zones: { name: string } | null;
-  booking_items: { quantity: number; is_active: boolean; catalog_items: { name: string } | null }[];
+  booking_items: {
+    quantity: number;
+    unit_price: string | null;
+    is_active: boolean;
+    catalog_items: { name: string } | null;
+  }[];
 }
 
 const BOOKING_COLUMNS =
   'id, customer_name, customer_contact, customer_email, event_date, status, is_active, delivery_zones(name), ' +
-  'booking_items(quantity, is_active, catalog_items(name))';
+  'booking_items(quantity, unit_price, is_active, catalog_items(name))';
 
 // Reads and changes Bookings for the admin Bookings section and the admin
 // home. RLS decides what each Role gets: Admin reads every Booking and
@@ -107,7 +116,11 @@ function toBooking(record: BookingRecord): Booking {
     isActive: record.is_active,
     items: record.booking_items
       .filter((item) => item.is_active)
-      .map((item) => ({ name: item.catalog_items?.name ?? 'Unknown item', quantity: item.quantity }))
+      .map((item) => ({
+        name: item.catalog_items?.name ?? 'Unknown item',
+        quantity: item.quantity,
+        unitPrice: item.unit_price === null ? null : Number(item.unit_price),
+      }))
       .sort((a, b) => a.name.localeCompare(b.name)),
   };
 }

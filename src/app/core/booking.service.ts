@@ -8,7 +8,9 @@ export interface BookingLine {
 }
 
 // What the booking wizard submits. customerEmail is optional: blank means
-// none.
+// none. idempotencyKey is made once by the wizard when the Customer
+// reaches its last step (BookComponent), so a retry of the same attempt
+// (a lost response, a double-click) never makes a second Booking.
 export interface BookingSubmission {
   customerName: string;
   customerContact: string;
@@ -16,12 +18,14 @@ export interface BookingSubmission {
   eventDate: string;
   deliveryZoneId: string;
   items: BookingLine[];
+  idempotencyKey: string;
 }
 
 // Submits a Booking and its items through the database's submit_booking()
-// (drizzle/0014), which saves them together or not at all. The public
-// cannot read the Booking back (docs/spec.md §2). No payment is collected
-// here.
+// (drizzle/0019), which saves them together or not at all, snapshots each
+// item's price, claims a free Unit per item where the Catalog Item has
+// any (issue #36), and is idempotent on idempotencyKey. The public cannot
+// read the Booking back (docs/spec.md §2). No payment is collected here.
 @Injectable({
   providedIn: 'root',
 })
@@ -37,6 +41,7 @@ export class BookingService {
       event_date: booking.eventDate,
       delivery_zone_id: booking.deliveryZoneId,
       items: booking.items.map((item) => ({ catalog_item_id: item.catalogItemId, quantity: item.quantity })),
+      idempotency_key: booking.idempotencyKey,
     });
 
     if (error) {

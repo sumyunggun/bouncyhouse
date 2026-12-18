@@ -39,6 +39,7 @@ export const ID = {
   booking: '20000000-0000-4000-8000-000000000001',
   bookingLeaf: '20000000-0000-4000-8000-000000000002',
   bookingItem: '21000000-0000-4000-8000-000000000001',
+  bookingItemUnit: '21100000-0000-4000-8000-000000000001',
   inquiry: '22000000-0000-4000-8000-000000000001',
   reviewApproved: '23000000-0000-4000-8000-000000000001',
   reviewPending: '23000000-0000-4000-8000-000000000002',
@@ -141,6 +142,8 @@ async function seed(sql: Sql): Promise<void> {
       (${ID.bookingLeaf}, 'Customer Two', '+27222222222', '2027-02-10', null)`;
     await tx`insert into booking_items (id, booking_id, catalog_item_id, quantity, unit_id) values
       (${ID.bookingItem}, ${ID.booking}, ${ID.catalogItem}, 1, ${ID.unit})`;
+    await tx`insert into booking_item_units (id, booking_item_id, unit_id, event_date) values
+      (${ID.bookingItemUnit}, ${ID.bookingItem}, ${ID.unit}, '2027-01-10')`;
     await tx`insert into inquiries (id, customer_name, customer_contact, event_date) values
       (${ID.inquiry}, 'Prospect', '+27333333333', '2027-03-10')`;
     await tx`insert into reviews (id, booking_id, text, rating, status) values
