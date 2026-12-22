@@ -1,7 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CatalogItemCardComponent } from '../../shared/catalog-item-card/catalog-item-card.component';
 import { CatalogService } from '../../core/catalog.service';
-import { CatalogItem } from '../../core/catalog-item.model';
+import { PricedCatalogItem } from '../../core/catalog-item.model';
 import { BookingDraftService } from '../../core/booking-draft.service';
 import { BookingSidebarComponent } from './booking-sidebar/booking-sidebar.component';
 
@@ -18,7 +18,7 @@ export class ProductsComponent implements OnInit {
   private readonly catalogService = inject(CatalogService);
   readonly draft = inject(BookingDraftService);
 
-  items: CatalogItem[] = [];
+  items: PricedCatalogItem[] = [];
   loadError: string | null = null;
 
   ngOnInit(): void {

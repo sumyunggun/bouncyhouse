@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from '../../core/supabase.service';
+import { updateRow } from '../data/update-row';
 import { CatalogItem } from '../../core/catalog-item.model';
 
 // Admin's view of Catalog Items and their Units (db/schema/catalog.ts),
@@ -75,11 +76,11 @@ export class InventoryService {
   }
 
   async updateItem(id: string, input: CatalogItemInput): Promise<void> {
-    await this.updateRow('catalog_items', id, { ...input });
+    await updateRow(this.supabaseService.client, 'catalog_items', id, { ...input });
   }
 
   async setItemActive(id: string, isActive: boolean): Promise<void> {
-    await this.updateRow('catalog_items', id, { is_active: isActive });
+    await updateRow(this.supabaseService.client, 'catalog_items', id, { is_active: isActive });
   }
 
   async addUnit(catalogItemId: string, label: string): Promise<void> {
@@ -92,22 +93,6 @@ export class InventoryService {
   }
 
   async setUnitActive(id: string, isActive: boolean): Promise<void> {
-    await this.updateRow('units', id, { is_active: isActive });
-  }
-
-  // RLS turns an update the user may not make into one that matches no
-  // rows, so an empty result means nothing was saved.
-  private async updateRow(table: string, id: string, patch: Record<string, unknown>): Promise<void> {
-    const { data, error } = await this.supabaseService.client
-      .from(table)
-      .update(patch)
-      .eq('id', id)
-      .select('id');
-    if (error) {
-      throw new Error(error.message);
-    }
-    if (!data || data.length === 0) {
-      throw new Error('you may no longer change it');
-    }
+    await updateRow(this.supabaseService.client, 'units', id, { is_active: isActive });
   }
 }

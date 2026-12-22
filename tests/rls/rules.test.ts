@@ -23,7 +23,7 @@ describe('row-level security is on', () => {
       select c.relname, c.relrowsecurity
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where n.nspname = 'public' and c.relkind = 'r'`;
-    expect(rows.length).toBe(17);
+    expect(rows.length).toBe(19);
     expect(rows.filter((r) => !r['relrowsecurity']).map((r) => r['relname'])).toEqual([]);
   });
 
@@ -32,7 +32,8 @@ describe('row-level security is on', () => {
 describe('table grants', () => {
   const TABLES = [
     'booking_item_units', 'booking_items', 'bookings', 'catalog_items', 'content', 'delivery_zones', 'inquiries',
-    'invoices', 'quotes', 'receipts', 'reviews', 'roles', 'settings', 'staff_accounts', 'staff_roles', 'units',
+    'invoices', 'promotion_items', 'promotions', 'quotes', 'receipts', 'reviews', 'roles', 'settings', 'staff_accounts',
+    'staff_roles', 'units',
   ];
 
   // Every privilege a role holds on each public table, from the table ACLs.
@@ -52,6 +53,8 @@ describe('table grants', () => {
     expect(await privileges('anon')).toEqual({
       catalog_items: ['SELECT'],
       units: ['SELECT'],
+      promotions: ['SELECT'],
+      promotion_items: ['SELECT'],
       content: ['SELECT'],
       delivery_zones: ['SELECT'],
       reviews: ['SELECT'],

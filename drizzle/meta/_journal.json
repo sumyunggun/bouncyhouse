@@ -148,6 +148,27 @@
       "when": 1797597805950,
       "tag": "0020_sleepy_vertigo",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797909736489,
+      "tag": "0021_promotions",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797909747683,
+      "tag": "0022_promotions_grants_triggers",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797909748044,
+      "tag": "0023_effective_price_submit_booking",
+      "breakpoints": true
     }
   ]
 }

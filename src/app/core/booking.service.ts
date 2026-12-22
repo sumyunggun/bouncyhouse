@@ -23,7 +23,8 @@ export interface BookingSubmission {
 
 // Submits a Booking and its items through the database's submit_booking()
 // (drizzle/0019), which saves them together or not at all, snapshots each
-// item's price, claims a free Unit per item where the Catalog Item has
+// item's effective price after any live Promotion (migration
+// effective_price_submit_booking), whatever the client shows, claims a free Unit per item where the Catalog Item has
 // any (issue #36), and is idempotent on idempotencyKey. The public cannot
 // read the Booking back (docs/spec.md §2). No payment is collected here.
 @Injectable({

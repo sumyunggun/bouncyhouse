@@ -1,16 +1,24 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { CatalogItem } from '../../core/catalog-item.model';
+import { PricedCatalogItem } from '../../core/catalog-item.model';
 import { CatalogItemCardComponent } from './catalog-item-card.component';
 
-const SHORT: CatalogItem = { id: '1', name: 'Generator', description: 'Power.', price: 500, kind: 'equipment' };
-const LONG: CatalogItem = {
+const SHORT: PricedCatalogItem = {
+  id: '1',
+  name: 'Generator',
+  description: 'Power.',
+  price: 500,
+  effectivePrice: 500,
+  kind: 'equipment',
+};
+const LONG: PricedCatalogItem = {
   id: '2',
   name: 'A very long Catalog Item name that would wrap over several lines in a flexible card',
   description:
     'A long description that runs on and on, well past the two lines the card has room for, so it must be clamped rather than make this card taller than the others in its row.',
   price: 12500,
+  effectivePrice: 12500,
   kind: 'bar_service',
 };
 
@@ -79,11 +87,11 @@ describe('CatalogItemCardComponent', () => {
   });
 
   it('offers to add the item to the Booking instead where the page lets Customers pick items', () => {
-    const picked: CatalogItem[] = [];
+    const picked: PricedCatalogItem[] = [];
     const single = TestBed.createComponent(CatalogItemCardComponent);
     single.componentRef.setInput('item', SHORT);
     single.componentRef.setInput('addable', true);
-    single.componentInstance.add.subscribe((item: CatalogItem) => picked.push(item));
+    single.componentInstance.add.subscribe((item: PricedCatalogItem) => picked.push(item));
     single.detectChanges();
     const root = single.nativeElement as HTMLElement;
 
@@ -103,5 +111,29 @@ describe('CatalogItemCardComponent', () => {
   it('labels the item kind', () => {
     expect(cards[0].querySelector('.tag')?.textContent?.trim()).toBe('Equipment');
     expect(cards[1].querySelector('.tag')?.textContent?.trim()).toBe('Bar service');
+  });
+
+  describe('price', () => {
+    function render(item: PricedCatalogItem): HTMLElement {
+      const single = TestBed.createComponent(CatalogItemCardComponent);
+      single.componentRef.setInput('item', item);
+      single.detectChanges();
+      return single.nativeElement as HTMLElement;
+    }
+
+    it('shows only the regular price when no Promotion is live', () => {
+      const root = render(SHORT);
+      expect(root.querySelector('.price')?.textContent).toContain('500');
+      expect(root.querySelector('del')).toBeNull();
+    });
+
+    it('shows the discounted price with the regular price struck through while a Promotion is live', () => {
+      const root = render({ ...SHORT, effectivePrice: 425 });
+      const price = root.querySelector('.price');
+      expect(price?.querySelector('.now')?.textContent).toContain('425');
+      expect(price?.querySelector('.now')?.textContent).not.toContain('500');
+      expect(price?.querySelector('del')?.textContent).toContain('500');
+      expect(price?.querySelector('del .visually-hidden')?.textContent?.trim()).toBe('was');
+    });
   });
 });

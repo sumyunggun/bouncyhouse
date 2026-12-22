@@ -27,6 +27,7 @@ export const ID = {
   staffLeaf: '00000000-0000-4000-8000-000000000006',
   catalogItem: '10000000-0000-4000-8000-000000000001',
   catalogItemLeaf: '10000000-0000-4000-8000-000000000002',
+  catalogItemPromo: '10000000-0000-4000-8000-000000000003',
   unit: '11000000-0000-4000-8000-000000000001',
   unitLeaf: '11000000-0000-4000-8000-000000000002',
   zone: '12000000-0000-4000-8000-000000000001',
@@ -48,6 +49,10 @@ export const ID = {
   invoice: '31000000-0000-4000-8000-000000000001',
   invoiceLeaf: '31000000-0000-4000-8000-000000000002',
   receipt: '32000000-0000-4000-8000-000000000001',
+  promotionLive: '15000000-0000-4000-8000-000000000001',
+  promotionFuture: '15000000-0000-4000-8000-000000000002',
+  promotionItemLive: '15100000-0000-4000-8000-000000000001',
+  promotionItemFuture: '15100000-0000-4000-8000-000000000002',
 } as const;
 
 const SUBJECT: Record<Exclude<Actor, 'anon'>, string> = {
@@ -125,7 +130,16 @@ async function seed(sql: Sql): Promise<void> {
       (${ID.multi}, 'accounting')`;
     await tx`insert into catalog_items (id, name, price, kind) values
       (${ID.catalogItem}, 'Jumping Castle', 500, 'equipment'),
-      (${ID.catalogItemLeaf}, 'Generator', 300, 'equipment')`;
+      (${ID.catalogItemLeaf}, 'Generator', 300, 'equipment'),
+      (${ID.catalogItemPromo}, 'Cabana Tent', 400, 'equipment')`;
+    // One live Promotion and one that has not started, both on the
+    // Cabana Tent only, so no other fixture's price changes.
+    await tx`insert into promotions (id, name, percent_off, starts_at, ends_at) values
+      (${ID.promotionLive}, 'Live promotion', 10, now() - interval '1 day', now() + interval '3650 days'),
+      (${ID.promotionFuture}, 'Future promotion', 50, now() + interval '3650 days', now() + interval '3660 days')`;
+    await tx`insert into promotion_items (id, promotion_id, catalog_item_id) values
+      (${ID.promotionItemLive}, ${ID.promotionLive}, ${ID.catalogItemPromo}),
+      (${ID.promotionItemFuture}, ${ID.promotionFuture}, ${ID.catalogItemPromo})`;
     await tx`insert into units (id, catalog_item_id, label) values
       (${ID.unit}, ${ID.catalogItem}, 'Castle 1'),
       (${ID.unitLeaf}, ${ID.catalogItem}, 'Castle 2')`;

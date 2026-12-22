@@ -38,6 +38,14 @@ _Avoid_: Service Area, Travel Zone.
 The fallback for a **Booking** whose delivery location falls outside the defined **Delivery Zone**s, quoted individually rather than at a fixed rate.
 _Avoid_: Out of Area, Custom Quote.
 
+**Promotion**:
+A whole-number percentage off one or more **Catalog Item**s, set by **Admin**, that applies only while it is live: active, from its start (inclusive) until its end (exclusive). Where live **Promotion**s overlap on a **Catalog Item**, the largest percentage applies; they never stack.
+_Avoid_: Sale, Special, Coupon, Discount Code.
+
+**Effective Price**:
+What a **Catalog Item** costs right now: its price less its best live **Promotion**, rounded to the cent. The database works it out, and each **Booking** item records the **Effective Price** at submission.
+_Avoid_: Sale Price, Current Price.
+
 **Review**:
 A **Customer**'s feedback on a completed **Booking**, submitted without login and tied to that **Booking** (which is what makes it verified), held for **Content Writer** approval before it appears publicly.
 _Avoid_: Testimonial, Rating, Verified Review.

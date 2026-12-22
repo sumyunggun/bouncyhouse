@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { BookingDraftService } from '../../core/booking-draft.service';
-import { CatalogItem } from '../../core/catalog-item.model';
+import { PricedCatalogItem } from '../../core/catalog-item.model';
 import { FakeSupabase } from '../../core/testing/fake-supabase';
 import { BookComponent } from './book.component';
 
@@ -9,15 +9,15 @@ describe('BookComponent (booking wizard)', () => {
   let supabase: FakeSupabase;
   let fixture: ComponentFixture<BookComponent>;
   let el: HTMLElement;
-  let castle: CatalogItem;
-  let bar: CatalogItem;
+  let castle: PricedCatalogItem;
+  let bar: PricedCatalogItem;
 
   beforeEach(() => {
     supabase = new FakeSupabase();
     const castleRow = supabase.seed('catalog_items', { name: 'Jumping Castle', price: '500.00', kind: 'equipment' });
     const barRow = supabase.seed('catalog_items', { name: 'Bar Service', price: '1200.00', kind: 'bar_service' });
-    castle = { id: castleRow['id'] as string, name: 'Jumping Castle', description: null, price: 500, kind: 'equipment' };
-    bar = { id: barRow['id'] as string, name: 'Bar Service', description: null, price: 1200, kind: 'bar_service' };
+    castle = { id: castleRow['id'] as string, name: 'Jumping Castle', description: null, price: 500, effectivePrice: 500, kind: 'equipment' };
+    bar = { id: barRow['id'] as string, name: 'Bar Service', description: null, price: 1200, effectivePrice: 1200, kind: 'bar_service' };
     supabase.withRows('delivery_zones', [
       { id: 'z-local', name: 'Local', fee: '0.00' },
       { id: 'z-regional', name: 'Regional', fee: '350.00' },
@@ -69,7 +69,7 @@ describe('BookComponent (booking wizard)', () => {
   }
 
   // Picks items as the products page does, then opens the wizard.
-  async function startWith(items: CatalogItem[]): Promise<void> {
+  async function startWith(items: PricedCatalogItem[]): Promise<void> {
     for (const item of items) {
       draft().add(item);
     }
@@ -196,6 +196,24 @@ describe('BookComponent (booking wizard)', () => {
     ).toEqual([
       [booking['id'], castle.id, 2],
       [booking['id'], bar.id, 1],
+    ]);
+  });
+
+  it('records each item at the price the database works out, not the price the draft holds', async () => {
+    const promotion = supabase.seed('promotions', {
+      name: 'Castle weekend',
+      percent_off: 10,
+      starts_at: new Date(Date.now() - 3_600_000).toISOString(),
+      ends_at: new Date(Date.now() + 3_600_000).toISOString(),
+    });
+    supabase.seed('promotion_items', { promotion_id: promotion['id'], catalog_item_id: castle.id });
+    await startWith([{ ...castle, effectivePrice: 1 }, { ...bar, effectivePrice: 1 }]);
+    await fillEveryStep();
+    await press('Submit Booking');
+
+    expect(supabase.tables.booking_items.map((item) => [item['catalog_item_id'], item['unit_price']])).toEqual([
+      [castle.id, '450.00'],
+      [bar.id, '1200.00'],
     ]);
   });
 

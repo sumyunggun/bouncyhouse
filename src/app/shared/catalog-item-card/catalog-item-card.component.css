@@ -122,6 +122,24 @@
   font-weight: 500;
 }
 
+.price .now {
+  margin-right: var(--space-8);
+  font-weight: 600;
+}
+
+.price del {
+  font-weight: 400;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .description {
   display: -webkit-box;
   margin: 0;

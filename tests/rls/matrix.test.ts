@@ -75,6 +75,29 @@ const RULES: Record<string, TableRules> = {
     doDelete: (tx) => tx`delete from units where id = ${ID.unitLeaf}`,
     setActive: (tx, isActive) => tx`update units set is_active = ${isActive} where id = ${ID.unitLeaf}`,
   },
+  promotions: {
+    // The public and non-Admin staff read only live Promotions: active
+    // and inside their window (tests/rls/promotions.test.ts).
+    select: { ...everyone('filtered'), admin: 'all' },
+    insert: ADMIN,
+    update: ADMIN,
+    doInsert: (tx) =>
+      tx`insert into promotions (name, percent_off, starts_at, ends_at) values ('New', 5, now(), now() + interval '1 day')`,
+    doUpdate: (tx) => tx`update promotions set name = name where id = ${ID.promotionLive}`,
+    doDelete: (tx) => tx`delete from promotions where id = ${ID.promotionLive}`,
+    setActive: (tx, isActive) => tx`update promotions set is_active = ${isActive} where id = ${ID.promotionLive}`,
+  },
+  promotion_items: {
+    // Links of live Promotions only, as promotions.
+    select: { ...everyone('filtered'), admin: 'all' },
+    insert: ADMIN,
+    update: ADMIN,
+    doInsert: (tx) =>
+      tx`insert into promotion_items (promotion_id, catalog_item_id) values (${ID.promotionLive}, ${ID.catalogItem})`,
+    doUpdate: (tx) => tx`update promotion_items set catalog_item_id = catalog_item_id where id = ${ID.promotionItemLive}`,
+    doDelete: (tx) => tx`delete from promotion_items where id = ${ID.promotionItemLive}`,
+    setActive: (tx, isActive) => tx`update promotion_items set is_active = ${isActive} where id = ${ID.promotionItemLive}`,
+  },
   delivery_zones: {
     select: everyone('all'),
     insert: ADMIN,
@@ -263,6 +286,8 @@ type Operation = 'select' | 'insert' | 'update' | 'delete';
 const ANON_GRANTS: Record<string, Operation[]> = {
   catalog_items: ['select'],
   units: ['select'],
+  promotions: ['select'],
+  promotion_items: ['select'],
   content: ['select'],
   delivery_zones: ['select'],
   reviews: ['select'],
