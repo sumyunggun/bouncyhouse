@@ -46,8 +46,9 @@ describe('the review request template', () => {
   }
 
   test('a payload whose link was already removed cannot be sent again', () => {
-    const { secret_review_url: _removed, ...rest } = request();
-    expect(() => renderEmail('review_request', rest)).toThrow(TemplateError);
+    const redacted: Record<string, unknown> = request();
+    delete redacted['secret_review_url'];
+    expect(() => renderEmail('review_request', redacted)).toThrow(TemplateError);
   });
 
   for (const field of ['customer_name', 'event_date', 'expires_on']) {

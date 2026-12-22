@@ -316,7 +316,7 @@ GRANT EXECUTE ON FUNCTION "public"."review_link_greeting"(text) TO "anon", "auth
 -- The rating (1 to 5), text (1 to 2000 characters once trimmed) and
 -- display name (optional, up to 60) are checked first, whatever the link,
 -- so a refusal for them says nothing about the link. Every unusable link
--- then gets the one answer below, SQLSTATE P0002, so a caller cannot tell
+-- then gets the one answer below, SQLSTATE 22023, so a caller cannot tell
 -- unknown, used, expired and no-longer-eligible apart. Guessing a token is
 -- not feasible (256 random bits), so no attempt counter is kept: a wrong
 -- guess matches no row to count against.
@@ -356,7 +356,7 @@ BEGIN
   FOR UPDATE OF "r";
 
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'this review link is no longer valid' USING ERRCODE = 'no_data_found';
+    RAISE EXCEPTION 'this review link is no longer valid' USING ERRCODE = 'invalid_parameter_value';
   END IF;
 
   INSERT INTO "public"."reviews" ("booking_id", "review_request_id", "text", "rating", "display_name", "status")

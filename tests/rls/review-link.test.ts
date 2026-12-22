@@ -411,7 +411,7 @@ describe('submit_review', () => {
         expect((await reviewsFor(tx, link.bookingId)).length).toBe(before);
       });
     }
-    expect([...answers]).toEqual([JSON.stringify({ message: GENERIC, code: 'P0002' })]);
+    expect([...answers]).toEqual([JSON.stringify({ message: GENERIC, code: '22023' })]);
   });
 
   test('a link is valid until its expiry and not at it', async () => {

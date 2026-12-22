@@ -1,1 +1,32 @@
 @import '../admin-shared.css';
+
+.admin-note {
+  color: var(--ink-muted);
+}
+
+.admin-note[role='alert'],
+.row-error {
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-md);
+  background: var(--surface-pink-tint);
+  color: var(--brand-pink-deep);
+  font-weight: 600;
+}
+
+.admin-note[role='alert'] button {
+  margin-top: var(--space-8);
+  font-family: var(--font-body);
+  font-weight: 600;
+  padding: var(--space-4) var(--space-12);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--brand-pink-deep);
+  background: var(--surface-200);
+  color: var(--brand-pink-deep);
+  cursor: pointer;
+}
+
+.row-error {
+  margin-top: var(--space-8);
+  padding: var(--space-4) var(--space-8);
+  font-size: var(--type-caption-size);
+}

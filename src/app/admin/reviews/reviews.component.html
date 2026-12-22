@@ -1,28 +1,51 @@
 <section class="admin-section">
   <h1>Reviews</h1>
-  <table class="admin-table">
-    <thead>
-      <tr>
-        <th>Reviewer</th>
-        <th>Rating</th>
-        <th>Review</th>
-        <th>Status</th>
-        <th>Actions</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (review of reviews; track review.reviewerName) {
+  @let current = state();
+  @if (current.status === 'loading') {
+    <p class="admin-note" role="status">Loading reviews…</p>
+  } @else if (current.status === 'error') {
+    <div class="admin-note" role="alert">
+      <p>Could not load reviews. Check your connection and try again.</p>
+      <button type="button" (click)="load()">Try again</button>
+    </div>
+  } @else if (current.reviews.length === 0) {
+    <p class="admin-note">No reviews yet.</p>
+  } @else {
+    <table class="admin-table">
+      <thead>
         <tr>
-          <td>{{ review.reviewerName }}</td>
-          <td>{{ review.rating }}/5</td>
-          <td>{{ review.snippet }}</td>
-          <td><span class="admin-status">{{ review.status }}</span></td>
-          <td class="admin-actions">
-            <button type="button" class="primary" (click)="approve(review)">Approve</button>
-            <button type="button" (click)="reject(review)">Reject</button>
-          </td>
+          <th>Reviewer</th>
+          <th>Rating</th>
+          <th>Review</th>
+          <th>Received</th>
+          <th>Status</th>
+          <th>Actions</th>
         </tr>
-      }
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        @for (review of current.reviews; track review.id) {
+          <tr>
+            <td>{{ review.displayName ?? 'No name given' }}</td>
+            <td>{{ review.rating === null ? '' : review.rating + '/5' }}</td>
+            <td>
+              {{ review.text }}
+              @if (rowError()?.id === review.id) {
+                <p class="row-error" role="alert">{{ rowError()?.message }}</p>
+              }
+            </td>
+            <td>{{ review.receivedDate }}</td>
+            <td><span class="admin-status">{{ review.status }}</span></td>
+            <td class="admin-actions">
+              @if (review.status !== 'approved') {
+                <button type="button" class="primary" (click)="approve(review)">Approve</button>
+              }
+              @if (review.status !== 'rejected') {
+                <button type="button" (click)="reject(review)">Reject</button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
 </section>

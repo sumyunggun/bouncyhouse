@@ -1,0 +1,45 @@
+.review-page {
+  border-top: none;
+}
+
+.note p {
+  margin: 0 0 var(--space-8);
+}
+
+.note p:last-child {
+  margin-bottom: 0;
+}
+
+.rating {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.rating legend {
+  margin-bottom: var(--space-8);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+}
+
+.rating-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.form-card .rating-option {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 44px;
+  padding: 0 var(--space-12);
+  border: var(--rule);
+  background: var(--surface-100);
+  cursor: pointer;
+}
+
+.form-card .rating-option input {
+  min-height: auto;
+  accent-color: var(--brand-pink-deep);
+}

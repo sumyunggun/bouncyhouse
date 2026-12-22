@@ -134,6 +134,31 @@ features:
     tickets: [38, 51]
     status: in-progress
 
+  - id: storefront-review
+    name: Review page (tokenized link)
+    routes: ['/review/:token']
+    roles: [public]
+    owns:
+      - src/app/pages/review/**
+    tables:
+      read: [review_requests, bookings]
+      written: [reviews, review_requests]
+    behaviour:
+      - Opened from the link in the review_request email; loads as its own chunk.
+      - Checks the link through review_link_greeting() and greets the Customer by first name only, or "Hi there"; it shows no other Booking data.
+      - Every unknown, used, expired or no-longer-eligible link shows the same "This review link is no longer valid" state, with a link to /inquire.
+      - A form asks for a rating from 1 to 5, the review (up to 2000 characters) and an optional name to show (up to 60); it checks them before sending.
+      - Sending calls submit_review(), which saves one pending Review for the link's own Booking and spends the link; then the form is replaced with a thank-you.
+      - A link spent while the form is open shows the no-longer-valid state; any other failure keeps the form and asks to try again.
+    tests:
+      - src/app/pages/review/review.component.spec.ts
+      - src/app/pages/review/review-link.service.spec.ts
+      - src/app/pages/review/review-form.spec.ts
+      - tests/rls/review-link.test.ts
+    screenshots: []
+    tickets: []
+    status: live
+
   - id: storefront-catalog
     name: Catalog Item reading and card
     routes: []
@@ -309,6 +334,7 @@ features:
       - Answers each request after a short delay and applies the row-level security of tests/rls/matrix.test.ts for the signed-in Staff Account's Roles.
       - Follows supabase-js response shapes, and fails wrong credentials the way Supabase Auth does.
       - Models the landing-images Storage bucket as tests/rls/content.test.ts asserts it: who may upload and remove, the object name pattern, the type and size limits, and public URLs.
+      - Models review_requests (Admin reads, nobody writes) and the review_link_greeting and submit_review functions as tests/rls/review-link.test.ts asserts them; withReviewLink adds a Booking and a usable link for a token.
       - A feature that needs a new table adds it to this store and access model; there is never a second fake.
     tests: []
     screenshots: []
@@ -560,19 +586,21 @@ features:
     roles: [admin, content_writer]
     owns:
       - src/app/admin/reviews/**
+      - src/app/admin/data/admin-reviews.service.ts
       - src/app/admin/data/reviews.data.ts
     tables:
-      read: []
-      written: []
+      read: [reviews]
+      written: [reviews]
     behaviour:
-      - Lists sample Reviews held in the component.
-      - Approve and Reject change a pending sample Review on screen only; nothing is saved.
-      - The sample list is shared with the admin home pending-Reviews panel and is not altered by approving here.
+      - Lists the active Reviews stored in the database, newest first, with the name the Customer chose (or "No name given"), rating, text, the day it arrived and its status; loading, empty and error states, with a retry.
+      - Approve and Reject save the Review's status; an approved Review shows on the storefront. A failed change keeps the status and says so on the row.
+      - Admin and Content Writer use it; Content Writer can change only the status.
+    notes: The admin home's pending-Reviews panel still shows the sample rows in admin/data/reviews.data.ts; only the admin-home feature may change it.
     tests:
       - src/app/admin/reviews/reviews.component.spec.ts
     screenshots: []
-    tickets: [42]
-    status: planned
+    tickets: []
+    status: live
 
   - id: admin-quotes
     name: Quotes section
@@ -640,8 +668,8 @@ features:
       - drizzle/**
       - tests/rls/**
     tables:
-      read: [bookings, booking_items, catalog_items, units, content, delivery_zones, events_log, inquiries, quotes, invoices, receipts, reviews, settings, roles, staff_accounts, staff_roles, promotions, promotion_items, email_outbox]
-      written: [bookings, booking_items, catalog_items, units, content, delivery_zones, events_log, inquiries, quotes, invoices, receipts, reviews, settings, roles, staff_accounts, staff_roles, promotions, promotion_items, email_outbox]
+      read: [bookings, booking_items, catalog_items, units, content, delivery_zones, events_log, inquiries, quotes, invoices, receipts, reviews, settings, roles, staff_accounts, staff_roles, promotions, promotion_items, email_outbox, review_requests]
+      written: [bookings, booking_items, catalog_items, units, content, delivery_zones, events_log, inquiries, quotes, invoices, receipts, reviews, settings, roles, staff_accounts, staff_roles, promotions, promotion_items, email_outbox, review_requests]
     behaviour:
       - db/schema/ is the source of truth; drizzle/ holds the generated migrations, and CI fails when they drift.
       - Every table has explicit grants and row-level security policies; none are granted to anon or authenticated by default.
@@ -662,19 +690,20 @@ features:
       - tests/rls/promotions.test.ts
       - tests/rls/money.test.ts
       - tests/rls/email-outbox.test.ts
+      - tests/rls/review-link.test.ts
     screenshots: []
     tickets: [44, 51, 55]
     status: live
 
   - id: email
-    name: Transactional email (booking confirmation)
+    name: Transactional email (booking confirmation, review links)
     routes: []
     roles: [public]
     owns:
       - supabase/**
     tables:
-      read: [bookings, booking_items, catalog_items, delivery_zones, email_outbox]
-      written: [email_outbox]
+      read: [bookings, booking_items, catalog_items, delivery_zones, email_outbox, settings, reviews, review_requests]
+      written: [email_outbox, review_requests]
     behaviour:
       - submit_booking() queues one booking_confirmation row in email_outbox, in the same transaction as the Booking, when the Customer gave a deliverable email address; no address or an undeliverable one queues nothing and the Booking is still saved.
       - The confirmation lists each item with its quantity, the event date and the Delivery Zone name (or price on application outside every zone).
@@ -682,12 +711,16 @@ features:
       - Only Admin can read email_outbox, and nobody can change it through the API; queue_booking_confirmation() refuses calls from outside submit_booking().
       - The send-email Edge Function claims due rows once (FOR UPDATE SKIP LOCKED with a lease), sends over SMTP from secrets, and retries after 1, 5, 30 and 120 minutes before marking a row failed.
       - Customer values are kept on one line in the subject and text and HTML-escaped in the HTML body.
+      - queue_review_requests(), run daily by supabase/sql/schedule-review-requests.sql, queues one review_request email per eligible Booking (event 1 to 14 days ago in South Africa, active, not cancelled or rejected, deliverable address, not yet asked, no Review yet) with a single-use link built from the site_url setting; only the database owner can run it.
+      - The link's token is 256 random bits; review_requests stores only its SHA-256. The token sits in the outbox payload's secret_review_url until the row is sent or failed, then is removed; the events log never records it.
       - Not deployed yet; docs/email.md lists the go-live steps.
     tests:
       - supabase/functions/_shared/email/email.test.ts
+      - supabase/functions/_shared/email/review-request.test.ts
       - tests/rls/email-outbox.test.ts
+      - tests/rls/review-link.test.ts
     screenshots: []
-    tickets: [38, 42]
+    tickets: [38]
     status: in-progress
 
   - id: scripts-ci

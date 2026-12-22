@@ -53,6 +53,7 @@ Generated from the YAML. Do not edit by hand.
 | `storefront-products` | `/products` | public | in-progress |
 | `storefront-booking` | `/book` | public | in-progress |
 | `storefront-inquiry` | `/inquire` | public | in-progress |
+| `storefront-review` | `/review/:token` | public | live |
 | `storefront-catalog` | - | public | in-progress |
 | `site-nav` | - | public | in-progress |
 | `site-footer` | - | public | live |
@@ -70,7 +71,7 @@ Generated from the YAML. Do not edit by hand.
 | `admin-settings` | `/admin/settings` | admin | live |
 | `admin-events-log` | `/admin/events-log` | admin | live |
 | `admin-content` | `/admin/content` | admin, content_writer | live |
-| `admin-reviews` | `/admin/reviews` | admin, content_writer | planned |
+| `admin-reviews` | `/admin/reviews` | admin, content_writer | live |
 | `admin-quotes` | `/admin/quotes` | admin, accounting | live |
 | `admin-invoices` | `/admin/invoices` | admin, accounting | live |
 | `database-rls` | - |  | live |
