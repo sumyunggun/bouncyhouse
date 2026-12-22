@@ -4,7 +4,7 @@
       <div class="top">
         <div>
           <p class="eyebrow">Reviews / 05</p>
-          <h2 id="reviews-heading" class="headline">Kind words from <em>real parties.</em></h2>
+          <h2 id="reviews-heading" class="headline">{{ content.text(fields.headline) }} <em>{{ content.text(fields.headlineAccent) }}</em></h2>
         </div>
         <p class="summary">
           @if (average() !== null) {

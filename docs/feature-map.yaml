@@ -29,8 +29,11 @@ features:
       - src/app/core/review.model.ts
       - src/app/core/review.service.ts
       - src/app/core/review.service.spec.ts
+      - src/app/core/landing-content/**
+      - src/app/core/landing-content.service.ts
+      - src/app/core/landing-content.service.spec.ts
     tables:
-      read: [catalog_items, reviews]
+      read: [catalog_items, reviews, content]
       written: []
     behaviour:
       - Shows a hero with a "Request a Booking" link to /book and a "Just ask a question" link to /inquire.
@@ -38,16 +41,20 @@ features:
       - Shows the first four active Catalog Items, sorted by name, as cards with a "See details" label, and a link to /products.
       - Shows a loading line until the Catalog loads, and an error line if the read fails.
       - Shows approved, active Reviews, newest first, read through ReviewService.
-      - All hero and blurb text is fixed in the template; it does not read the content table yet.
+      - Section copy and the hero, why-us, event and bar pictures come from the active content rows, read once per session through LandingContentService.
+      - Any key with no active, non-blank row shows the built-in copy or bundled placeholder from core/landing-content/, so no section is ever blank; the migrations seed that copy as the first rows.
+      - Stored text is shown as text: markup in it is never rendered as HTML.
+      - Pictures load from the public landing-images Storage bucket.
     notes: Redesigned in the storefront redesign (PR #52).
     tests:
       - src/app/pages/landing/landing.component.spec.ts
       - src/app/core/review.service.spec.ts
+      - src/app/core/landing-content.service.spec.ts
     screenshots:
       - docs/screenshots/brand-contrast/after-home-desktop-1280.png
       - docs/screenshots/brand-contrast/after-home-mobile-390-closed.png
     tickets: [39]
-    status: in-progress
+    status: live
 
   - id: storefront-products
     name: Products page
@@ -291,13 +298,14 @@ features:
     owns:
       - src/app/core/testing/**
     tables:
-      read: [bookings, inquiries, delivery_zones, quotes, events_log, staff_accounts, settings, catalog_items, units, staff_roles]
-      written: [bookings, inquiries, delivery_zones, quotes, events_log, staff_accounts, settings, catalog_items, units]
+      read: [bookings, inquiries, delivery_zones, quotes, events_log, staff_accounts, settings, catalog_items, units, staff_roles, content]
+      written: [bookings, inquiries, delivery_zones, quotes, events_log, staff_accounts, settings, catalog_items, units, content]
     behaviour:
       - The single in-memory Supabase stand-in for Angular specs; specs never mock the client or services by hand.
       - Covers Auth (session, password sign-in, sign-out, auth events) and one query builder over its listed tables plus staff_roles.
       - Answers each request after a short delay and applies the row-level security of tests/rls/matrix.test.ts for the signed-in Staff Account's Roles.
       - Follows supabase-js response shapes, and fails wrong credentials the way Supabase Auth does.
+      - Models the landing-images Storage bucket as tests/rls/content.test.ts asserts it: who may upload and remove, the object name pattern, the type and size limits, and public URLs.
       - A feature that needs a new table adds it to this store and access model; there is never a second fake.
     tests: []
     screenshots: []
@@ -505,16 +513,20 @@ features:
     owns:
       - src/app/admin/content/**
     tables:
-      read: []
-      written: []
+      read: [content]
+      written: [content]
     behaviour:
-      - Lists three hard-coded sample Content blocks with section key and last-edited date.
-      - Reads and writes no database table; the landing page does not use it yet.
+      - Shows one field per landing text and picture, grouped by landing section, with the stored value or the built-in copy and when it last changed.
+      - Admin and Content Writer save text; blank or over-2000-character text is refused and nothing is stored.
+      - Admin and Content Writer upload a PNG, JPEG or WebP picture of up to 2 MB; other types and larger files are refused before upload.
+      - A replacement picture is uploaded under a new name before its row points at it; the old object is kept, and an upload whose row cannot be saved is removed.
+      - Use built-in copy and Use placeholder deactivate the row, so the landing falls back; saving again reactivates it.
+      - Anyone else who reaches it sees the fields read-only; a failed load offers a retry and a failed save says so.
     tests:
       - src/app/admin/content/content.component.spec.ts
     screenshots: []
     tickets: [39]
-    status: planned
+    status: live
 
   - id: admin-reviews
     name: Reviews section
@@ -598,6 +610,7 @@ features:
       - Every table has explicit grants and row-level security policies; none are granted to anon or authenticated by default.
       - Every table except events_log has audit columns, is_active, and audit and events-log triggers.
       - Public visitors may only insert Bookings (starting pending) and Inquiries; staff access follows Role.
+      - Landing content has one row per section key and locale, refuses blank, over-long and malformed image values, and is seeded with the landing's built-in copy; the landing-images Storage bucket (public read, PNG/JPEG/WebP up to 2 MiB) lets only Admin and Content Writer write objects, as tests/rls/content.test.ts asserts against a storage stand-in in supabase-bootstrap.sql.
       - Roles are a table with names and descriptions; deactivating one revokes it from every Staff Account holding it, and Admin cannot be deactivated.
       - tests/rls runs against a throwaway postgres:17 and asserts the access matrix that core/testing/fake-supabase.ts mirrors.
       - db/seed/ holds the Delivery Zone and Catalog Item seed scripts.
@@ -606,6 +619,7 @@ features:
       - tests/rls/audit.test.ts
       - tests/rls/roles.test.ts
       - tests/rls/rules.test.ts
+      - tests/rls/content.test.ts
     screenshots: []
     tickets: [44, 51]
     status: live

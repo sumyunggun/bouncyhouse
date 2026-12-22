@@ -148,6 +148,20 @@
       "when": 1797597805950,
       "tag": "0020_sleepy_vertigo",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797909733684,
+      "tag": "0021_content_constraints",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797909734041,
+      "tag": "0022_landing_content",
+      "breakpoints": true
     }
   ]
 }

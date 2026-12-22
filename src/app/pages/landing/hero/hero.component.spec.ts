@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { FakeSupabase } from '../../../core/testing/fake-supabase';
 import { HeroComponent } from './hero.component';
 
 describe('HeroComponent', () => {
@@ -8,7 +9,7 @@ describe('HeroComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [HeroComponent],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), new FakeSupabase().provider()],
     }).compileComponents();
     const fixture = TestBed.createComponent(HeroComponent);
     fixture.detectChanges();

@@ -42,3 +42,44 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
   GRANT TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLES TO anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role;
+
+-- Storage stand-in: the two tables of Supabase Storage's own `storage`
+-- schema that the app's policies touch, with the columns those policies and
+-- the tests use (a subset of the hosted ones), RLS enabled on both, and
+-- the API roles granted every table privilege, as on the hosted project.
+-- On a real project the Storage API runs each request's SQL under the
+-- caller's role and JWT claims, exactly as `as()` in harness.ts does here,
+-- so row-level security on storage.objects decides who may list, upload,
+-- overwrite and delete. Not mimicked: the Storage API itself (it enforces
+-- a bucket's file_size_limit and allowed_mime_types before writing, and
+-- serves public buckets' objects without consulting RLS), storage's helper
+-- functions, and its triggers.
+CREATE SCHEMA IF NOT EXISTS storage;
+
+CREATE TABLE storage.buckets (
+  id text PRIMARY KEY,
+  name text NOT NULL UNIQUE,
+  owner uuid,
+  public boolean DEFAULT false,
+  file_size_limit bigint,
+  allowed_mime_types text[],
+  created_at timestamptz DEFAULT now(),
+  updated_at timestamptz DEFAULT now()
+);
+
+CREATE TABLE storage.objects (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  bucket_id text REFERENCES storage.buckets (id),
+  name text,
+  owner uuid,
+  metadata jsonb,
+  created_at timestamptz DEFAULT now(),
+  updated_at timestamptz DEFAULT now(),
+  UNIQUE (bucket_id, name)
+);
+
+ALTER TABLE storage.buckets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+
+GRANT USAGE ON SCHEMA storage TO anon, authenticated, service_role;
+GRANT ALL ON storage.buckets, storage.objects TO anon, authenticated, service_role;

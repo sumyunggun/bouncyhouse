@@ -1,14 +1,14 @@
 <section class="section" aria-labelledby="how-heading">
   <div class="section-inner">
     <p class="eyebrow headline-centered">How it works / 06</p>
-    <h2 id="how-heading" class="headline headline-centered">See it. Book it.<br /><em>Party.</em></h2>
+    <h2 id="how-heading" class="headline headline-centered">{{ content.text(fields.headline) }}<br /><em>{{ content.text(fields.headlineAccent) }}</em></h2>
     <ol class="steps">
-      @for (step of steps; track step.title; let i = $index) {
+      @for (step of fields.steps; track step.title.key; let i = $index) {
         <li>
           <span class="number" aria-hidden="true">0{{ i + 1 }}</span>
-          <span class="icon"><img [src]="'icons/' + step.icon + '.svg'" alt="" width="28" height="28" /></span>
-          <h3>{{ step.title }}</h3>
-          <p>{{ step.text }}</p>
+          <span class="icon"><img [src]="'icons/' + icons[i] + '.svg'" alt="" width="28" height="28" /></span>
+          <h3>{{ content.text(step.title) }}</h3>
+          <p>{{ content.text(step.text) }}</p>
         </li>
       }
     </ol>

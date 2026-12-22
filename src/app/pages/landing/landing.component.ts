@@ -9,6 +9,8 @@ import { ReviewsComponent } from './reviews/reviews.component';
 import { WhyUsComponent } from './why-us/why-us.component';
 import { CatalogItemCardComponent } from '../../shared/catalog-item-card/catalog-item-card.component';
 import { CatalogService } from '../../core/catalog.service';
+import { SHOWCASE } from '../../core/landing-content/showcase';
+import { LandingContentService } from '../../core/landing-content.service';
 import { CatalogItem } from '../../core/catalog-item.model';
 
 const FEATURED_COUNT = 6;
@@ -32,11 +34,14 @@ const FEATURED_COUNT = 6;
 })
 export class LandingComponent implements OnInit {
   private readonly catalogService = inject(CatalogService);
+  readonly content = inject(LandingContentService);
+  readonly showcase = SHOWCASE;
 
   featuredItems: CatalogItem[] = [];
   loadError: string | null = null;
 
   ngOnInit(): void {
+    void this.content.load();
     this.catalogService
       .getAll()
       .then((items) => {

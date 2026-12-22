@@ -1,17 +1,16 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { WHY_US } from '../../../core/landing-content/why-us';
+import { LandingContentService } from '../../../core/landing-content.service';
 
 // Why us / 02: three colour-blocked panels, copy | illustration | four
-// feature points.
+// feature points. Copy and picture are landing content.
 @Component({
   selector: 'app-why-us',
   templateUrl: './why-us.component.html',
   styleUrl: './why-us.component.css',
 })
 export class WhyUsComponent {
-  readonly features = [
-    { icon: 'truck', title: 'Delivered to you', text: 'We deliver to your event.' },
-    { icon: 'pin', title: 'Free Local delivery', text: 'No delivery fee in our Local zone. Further out, we confirm the price with you.' },
-    { icon: 'glass', title: 'A staffed bar', text: 'A staffed bar service, so you can be a guest.' },
-    { icon: 'sparkle', title: 'No account needed', text: 'Request a Booking with just your contact details and date.' },
-  ];
+  readonly content = inject(LandingContentService);
+  readonly fields = WHY_US;
+  readonly icons = ['truck', 'pin', 'glass', 'sparkle'];
 }

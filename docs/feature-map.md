@@ -49,7 +49,7 @@ Generated from the YAML. Do not edit by hand.
 <!-- feature-table:start -->
 | id | routes | roles | status |
 | --- | --- | --- | --- |
-| `storefront-landing` | `/` | public | in-progress |
+| `storefront-landing` | `/` | public | live |
 | `storefront-products` | `/products` | public | in-progress |
 | `storefront-booking` | `/book` | public | in-progress |
 | `storefront-inquiry` | `/inquire` | public | in-progress |
@@ -68,7 +68,7 @@ Generated from the YAML. Do not edit by hand.
 | `admin-staff` | `/admin/staff` | admin | planned |
 | `admin-settings` | `/admin/settings` | admin | live |
 | `admin-events-log` | `/admin/events-log` | admin | live |
-| `admin-content` | `/admin/content` | admin, content_writer | planned |
+| `admin-content` | `/admin/content` | admin, content_writer | live |
 | `admin-reviews` | `/admin/reviews` | admin, content_writer | planned |
 | `admin-quotes` | `/admin/quotes` | admin, accounting | live |
 | `admin-invoices` | `/admin/invoices` | admin, accounting | planned |

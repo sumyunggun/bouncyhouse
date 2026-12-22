@@ -118,3 +118,8 @@
     transform: rotate(-12deg) scale(0.8);
   }
 }
+
+/* Line breaks a Content Writer types into this copy are kept. */
+.lines {
+  white-space: pre-line;
+}
