@@ -159,13 +159,15 @@ features:
       - A form asks for a rating from 1 to 5, the review (up to 2000 characters) and an optional name to show (up to 60); it checks them before sending.
       - Sending calls submit_review(), which saves one pending Review for the link's own Booking and spends the link; then the form is replaced with a thank-you.
       - A link spent while the form is open shows the no-longer-valid state; any other failure keeps the form and asks to try again.
+      - Netlify serves /review/* with Referrer-Policy no-referrer and X-Robots-Tag noindex, so the token in the URL is not sent to other hosts or indexed.
     tests:
       - src/app/pages/review/review.component.spec.ts
       - src/app/pages/review/review-link.service.spec.ts
       - src/app/pages/review/review-form.spec.ts
       - tests/rls/review-link.test.ts
+      - scripts/netlify-headers.test.ts
     screenshots: []
-    tickets: []
+    tickets: [57]
     status: live
 
   - id: storefront-catalog
@@ -293,6 +295,7 @@ features:
       - On success it returns to the admin URL the visitor asked for, ignoring any return URL that leaves the admin area.
       - AuthService holds the signed-in Staff Account's Roles, read from its own staff_roles rows, and follows sign-in or sign-out in other tabs.
       - roleGuard sends a signed-out visitor to sign-in and a signed-in user with no staff Role to no-access; this is UX only, row-level security is the boundary.
+      - refreshRoles() re-reads the held Roles, throttled and shared between callers; a failed read keeps the Roles already held. refreshRolesGuard runs it before each admin navigation and sends an account left with no staff Role to no-access.
       - The no-access page tells the user they have no access and offers sign-out.
     tests:
       - src/app/admin/sign-in/sign-in.component.spec.ts
@@ -303,7 +306,7 @@ features:
     screenshots:
       - docs/screenshots/staff-signin/sign-in.png
       - docs/screenshots/staff-signin/no-access.png
-    tickets: [31]
+    tickets: [31, 61]
     status: live
 
   - id: supabase-client
@@ -375,6 +378,7 @@ features:
       - The nav shows only the sections the signed-in Roles allow; others are omitted from the page, not disabled.
       - An out-of-role section URL redirects to the admin Home.
       - Sign-out, or the session ending in another tab, returns to the sign-in page.
+      - Roles are re-read on every admin navigation and when the tab regains focus, so a Role granted or revoked mid-session updates the nav and redirects out of a section, or to no-access, without a reload.
       - Adding a section means a path in admin-sections.ts and a component entry in admin.routes.ts, then a feature entry here for its route.
     tests:
       - src/app/admin/admin.routes.spec.ts
@@ -383,7 +387,7 @@ features:
     screenshots:
       - docs/screenshots/t45/shell-admin-after.png
       - docs/screenshots/t45/shell-accounting.png
-    tickets: []
+    tickets: [61]
     status: live
 
   - id: admin-home
@@ -409,7 +413,7 @@ features:
     screenshots:
       - docs/screenshots/t40/after-home.png
       - docs/screenshots/t33/home-admin-after.png
-    tickets: [33, 40]
+    tickets: [33, 40, 56]
     status: live
 
   - id: admin-bookings
@@ -631,7 +635,7 @@ features:
     tests:
       - src/app/admin/reviews/reviews.component.spec.ts
     screenshots: []
-    tickets: []
+    tickets: [56]
     status: live
 
   - id: admin-quotes
@@ -710,7 +714,7 @@ features:
       - Landing content has one row per section key and locale, refuses blank, over-long and malformed image values, and is seeded with the landing's built-in copy; the landing-images Storage bucket (public read, PNG/JPEG/WebP up to 2 MiB) lets only Admin and Content Writer write objects, as tests/rls/content.test.ts asserts against a storage stand-in in supabase-bootstrap.sql.
       - Invoices and Receipts follow money rules enforced in the database (drizzle/0025): amounts above zero, unpaid -> paid -> manual_refund_recorded only, paid Invoices and Receipts fixed, a paid Invoice and its one Receipt committed together.
       - Roles are a table with names and descriptions; deactivating one revokes it from every Staff Account holding it, and Admin cannot be deactivated.
-      - The last active Admin (an active admin staff_roles row on an active Staff Account) cannot be removed by any session, by deactivating, moving or deleting either row, and two Admins removing each other at once are checked one after the other (drizzle/0033_db_guards.sql).
+      - The last active Admin (an active admin staff_roles row on an active Staff Account) cannot be removed by any session, by deactivating, moving or deleting either row, and two Admins removing each other at once are checked one after the other (drizzle/0036_last_admin_guard.sql).
       - reviews.rating is null or 1 to 5 (reviews_rating_range).
       - staff_accounts.notify_new_items is null (the Role default, on while holding Admin) until the account chooses; set_my_notifications() changes only that column on the caller's own row.
       - tests/rls runs against a throwaway postgres:17 and asserts the access matrix that core/testing/fake-supabase.ts mirrors.
