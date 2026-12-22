@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { ID, as, asSuperuser, createTestDb, errorOf, type TestDb, type Tx } from './harness';
+import { ACTORS, ID, as, asSuperuser, createTestDb, errorOf, type TestDb, type Tx } from './harness';
 
 // Row- and column-level detail the matrix only counts: which rows each
 // actor sees, the Content Writer's status-only review updates, staff
@@ -705,19 +705,62 @@ describe('submit_booking: price snapshot, idempotency and per-Unit allocation (i
   // EXECUTE must reach anon/authenticated directly, not just through
   // submit_booking: it is SECURITY INVOKER, so a nested call still runs
   // under the original caller's own privileges, which must include
-  // EXECUTE on whatever it calls. The trade-off that comes with that,
-  // same as held_roles()/has_role() already accept: the public could call
-  // this directly too, and (unlike those) learn which Unit ids are busy
-  // for a date — not who booked them, and no more than units' own public
-  // SELECT already shows about what exists.
-  test('claim_units_for_date is SECURITY DEFINER, granted the same way submit_booking is', async () => {
+  // EXECUTE on whatever it calls. The function itself refuses any call
+  // made outside submit_booking() (below).
+  test('claim_units_for_date is SECURITY DEFINER with a fixed search_path, granted the same way submit_booking is', async () => {
     const [row] = await db.sql`
       select has_function_privilege('anon', p.oid, 'execute') as anon,
              has_function_privilege('authenticated', p.oid, 'execute') as authenticated,
-             p.prosecdef as security_definer
+             p.prosecdef as security_definer,
+             p.proconfig as config
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and p.proname = 'claim_units_for_date'`;
-    expect(row).toEqual({ anon: true, authenticated: true, security_definer: true });
+    expect(row).toEqual({ anon: true, authenticated: true, security_definer: true, config: ['search_path=""'] });
+  });
+});
+
+describe('claim_units_for_date cannot be used to learn which Units are free (issue #58)', () => {
+  const claimDirectly = (tx: Tx) =>
+    tx`select * from public.claim_units_for_date(${ID.catalogItem}, '2029-02-01'::date, 2)`;
+
+  const claimCount = (tx: Tx) =>
+    asSuperuser(tx, async () => {
+      const [row] = await tx`select count(*)::int as n from booking_item_units`;
+      return row['n'] as number;
+    });
+
+  for (const actor of ACTORS) {
+    test(`${actor} calling it directly is refused, learns no Unit id and claims nothing`, async () => {
+      const result = await as(db.sql, actor, async (tx) => {
+        const before = await claimCount(tx);
+        await tx`savepoint before_call`;
+        const err = (await errorOf(claimDirectly(tx))) as Error & { code?: string };
+        await tx`rollback to savepoint before_call`;
+        return { message: err.message, code: err.code, claimsAdded: (await claimCount(tx)) - before };
+      });
+      expect(result).toEqual({
+        message: 'only submit_booking() may claim Units',
+        code: '42501',
+        claimsAdded: 0,
+      });
+    });
+  }
+
+  test('a direct call does not lock any Unit', async () => {
+    const holder = await db.sql.reserve();
+    try {
+      await as(db.sql, 'anon', async (tx) => {
+        await tx`savepoint before_call`;
+        await errorOf(claimDirectly(tx));
+        await holder`begin`;
+        const locked = await holder`select id from units where catalog_item_id = ${ID.catalogItem} for update nowait`;
+        await holder`rollback`;
+        await tx`rollback to savepoint before_call`;
+        expect(locked.length).toBe(2);
+      });
+    } finally {
+      holder.release();
+    }
   });
 });
 
