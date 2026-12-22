@@ -75,8 +75,9 @@ describe('SiteNavComponent', () => {
       expect(ruleFor('cta-primary')?.style.display).toBe('none');
     });
 
-    it('right-aligns the menu button at or below 720px', () => {
+    it('right-aligns the menu button on the same row as the brand at or below 720px', () => {
       expect(ruleFor('menu-toggle')?.style.justifySelf).toBe('end');
+      expect(ruleFor('site-nav')?.style.gridTemplateAreas).toBe('"brand toggle"');
     });
   });
 
