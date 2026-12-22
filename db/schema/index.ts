@@ -9,3 +9,4 @@ export * from './settings';
 export * from './money';
 export * from './events-log';
 export * from './promotions';
+export * from './email';

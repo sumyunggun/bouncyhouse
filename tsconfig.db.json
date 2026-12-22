@@ -5,7 +5,9 @@
     "module": "ES2022",
     "moduleResolution": "bundler",
     "types": ["node"],
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
-  "include": ["db/**/*.ts"]
+  "include": ["db/**/*.ts", "supabase/functions/_shared/**/*.ts"],
+  "exclude": ["**/*.test.ts"]
 }

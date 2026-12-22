@@ -74,5 +74,6 @@ Generated from the YAML. Do not edit by hand.
 | `admin-quotes` | `/admin/quotes` | admin, accounting | live |
 | `admin-invoices` | `/admin/invoices` | admin, accounting | live |
 | `database-rls` | - |  | live |
+| `email` | - | public | in-progress |
 | `scripts-ci` | - |  | live |
 <!-- feature-table:end -->

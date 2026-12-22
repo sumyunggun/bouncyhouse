@@ -254,6 +254,19 @@ const RULES: Record<string, TableRules> = {
     setActive: (tx, isActive) => tx`update roles set is_active = ${isActive} where key = 'accounting'`,
     deactivateAll: (tx) => tx`update roles set is_active = false where key <> 'admin'`,
   },
+  email_outbox: {
+    // Customer personal data: Admin reads it, nobody else sees it, and only
+    // the sender (the database owner) and submit_booking(), through
+    // queue_booking_confirmation(), write it (tests/rls/email-outbox.test.ts).
+    // No setActive: no API role may update a row.
+    select: { ...everyone('none'), admin: 'all' },
+    insert: [],
+    update: [],
+    doInsert: (tx) =>
+      tx`insert into email_outbox (template, idempotency_key, to_address, payload) values ('booking_confirmation', 'matrix', 'a@example.test', '{}')`,
+    doUpdate: (tx) => tx`update email_outbox set to_address = to_address where id = ${ID.emailOutbox}`,
+    doDelete: (tx) => tx`delete from email_outbox where id = ${ID.emailOutbox}`,
+  },
   events_log: {
     select: { ...everyone('none'), admin: 'all' },
     insert: [],
@@ -305,10 +318,11 @@ const ANON_GRANTS: Record<string, Operation[]> = {
   inquiries: ['insert'],
 };
 
-// authenticated may select, insert and update every table but events_log,
-// which it may only read. Nobody may delete.
+// authenticated may select, insert and update every table but events_log
+// and email_outbox, which it may only read. Nobody may delete.
+const READ_ONLY_TABLES = ['events_log', 'email_outbox'];
 const authenticatedGrants = (table: string): Operation[] =>
-  table === 'events_log' ? ['select'] : ['select', 'insert', 'update'];
+  READ_ONLY_TABLES.includes(table) ? ['select'] : ['select', 'insert', 'update'];
 
 const lacksGrant = (actor: Actor, table: string, op: Operation) =>
   !(actor === 'anon' ? (ANON_GRANTS[table] ?? []) : authenticatedGrants(table)).includes(op);

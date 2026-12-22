@@ -111,6 +111,7 @@
               "db/**/*.ts",
               "scripts/**/*.ts",
               "tests/**/*.ts",
+              "supabase/**/*.ts",
               "drizzle.config.ts"
             ]
           }

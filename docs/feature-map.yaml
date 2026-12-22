@@ -640,8 +640,8 @@ features:
       - drizzle/**
       - tests/rls/**
     tables:
-      read: [bookings, booking_items, catalog_items, units, content, delivery_zones, events_log, inquiries, quotes, invoices, receipts, reviews, settings, roles, staff_accounts, staff_roles, promotions, promotion_items]
-      written: [bookings, booking_items, catalog_items, units, content, delivery_zones, events_log, inquiries, quotes, invoices, receipts, reviews, settings, roles, staff_accounts, staff_roles, promotions, promotion_items]
+      read: [bookings, booking_items, catalog_items, units, content, delivery_zones, events_log, inquiries, quotes, invoices, receipts, reviews, settings, roles, staff_accounts, staff_roles, promotions, promotion_items, email_outbox]
+      written: [bookings, booking_items, catalog_items, units, content, delivery_zones, events_log, inquiries, quotes, invoices, receipts, reviews, settings, roles, staff_accounts, staff_roles, promotions, promotion_items, email_outbox]
     behaviour:
       - db/schema/ is the source of truth; drizzle/ holds the generated migrations, and CI fails when they drift.
       - Every table has explicit grants and row-level security policies; none are granted to anon or authenticated by default.
@@ -661,9 +661,34 @@ features:
       - tests/rls/content.test.ts
       - tests/rls/promotions.test.ts
       - tests/rls/money.test.ts
+      - tests/rls/email-outbox.test.ts
     screenshots: []
     tickets: [44, 51, 55]
     status: live
+
+  - id: email
+    name: Transactional email (booking confirmation)
+    routes: []
+    roles: [public]
+    owns:
+      - supabase/**
+    tables:
+      read: [bookings, booking_items, catalog_items, delivery_zones, email_outbox]
+      written: [email_outbox]
+    behaviour:
+      - submit_booking() queues one booking_confirmation row in email_outbox, in the same transaction as the Booking, when the Customer gave a deliverable email address; no address or an undeliverable one queues nothing and the Booking is still saved.
+      - The confirmation lists each item with its quantity, the event date and the Delivery Zone name (or price on application outside every zone).
+      - A retried submission with the same idempotency key never queues a second email.
+      - Only Admin can read email_outbox, and nobody can change it through the API; queue_booking_confirmation() refuses calls from outside submit_booking().
+      - The send-email Edge Function claims due rows once (FOR UPDATE SKIP LOCKED with a lease), sends over SMTP from secrets, and retries after 1, 5, 30 and 120 minutes before marking a row failed.
+      - Customer values are kept on one line in the subject and text and HTML-escaped in the HTML body.
+      - Not deployed yet; docs/email.md lists the go-live steps.
+    tests:
+      - supabase/functions/_shared/email/email.test.ts
+      - tests/rls/email-outbox.test.ts
+    screenshots: []
+    tickets: [38, 42]
+    status: in-progress
 
   - id: scripts-ci
     name: Scripts and CI tooling
