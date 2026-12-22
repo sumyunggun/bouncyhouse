@@ -131,3 +131,34 @@ select:focus-visible,
   color: var(--brand-pink-deep);
   font-size: var(--type-caption-size);
 }
+
+.hint {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--type-caption-size);
+}
+
+.lines li.flagged {
+  border-bottom-color: var(--brand-pink-deep);
+}
+
+.line-flag {
+  grid-column: 1 / -1;
+  color: var(--brand-pink-deep);
+  font-size: var(--type-caption-size);
+  font-weight: 600;
+}
+
+.line-actions button:disabled,
+.line-actions button:disabled:hover {
+  border-style: dashed;
+  background: var(--surface-100);
+  color: var(--ink);
+  cursor: not-allowed;
+}
+
+.pill:disabled {
+  opacity: 0.5;
+  box-shadow: none;
+  cursor: not-allowed;
+}

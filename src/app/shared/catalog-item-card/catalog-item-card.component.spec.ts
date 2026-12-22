@@ -24,10 +24,13 @@ const LONG: PricedCatalogItem = {
 
 // A single card on its own that lets the Customer add its item, with
 // every item it emits pushed onto picked.
-function renderAddable(picked: PricedCatalogItem[]): HTMLElement {
+function renderAddable(picked: PricedCatalogItem[], inputs: { availabilityNote?: string; canAdd?: boolean } = {}): HTMLElement {
   const single = TestBed.createComponent(CatalogItemCardComponent);
   single.componentRef.setInput('item', SHORT);
   single.componentRef.setInput('addable', true);
+  for (const [name, value] of Object.entries(inputs)) {
+    single.componentRef.setInput(name, value);
+  }
   single.componentInstance.add.subscribe((item: PricedCatalogItem) => picked.push(item));
   single.detectChanges();
   return single.nativeElement as HTMLElement;
@@ -151,6 +154,26 @@ describe('CatalogItemCardComponent', () => {
   it('labels the item kind', () => {
     expect(cards[0].querySelector('.tag')?.textContent?.trim()).toBe('Equipment');
     expect(cards[1].querySelector('.tag')?.textContent?.trim()).toBe('Bar service');
+  });
+
+  describe('availability on the chosen date', () => {
+    it('shows no note unless the page gives one', () => {
+      expect(renderAddable([]).querySelector('.availability')).toBeNull();
+    });
+
+    it('shows the note it is given on the picture', () => {
+      const root = renderAddable([], { availabilityNote: '3 free on this date' });
+      expect(root.querySelector('.media .availability')?.textContent?.trim()).toBe('3 free on this date');
+    });
+
+    it('cannot add the item when the page says no more can be added', () => {
+      const picked: PricedCatalogItem[] = [];
+      const root = renderAddable(picked, { canAdd: false });
+      const button = root.querySelector('button.action') as HTMLButtonElement;
+      expect(button.disabled).toBeTrue();
+      button.click();
+      expect(picked).toEqual([]);
+    });
   });
 
   describe('price', () => {

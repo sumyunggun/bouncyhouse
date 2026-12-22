@@ -107,6 +107,19 @@
   cursor: pointer;
 }
 
+.tag.availability {
+  top: 48px;
+  background: var(--surface-100);
+}
+
+.action:disabled,
+.action:disabled:hover {
+  border-style: dashed;
+  background: var(--surface-100);
+  color: var(--ink);
+  cursor: not-allowed;
+}
+
 .action::after {
   content: '';
   position: absolute;

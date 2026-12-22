@@ -3,7 +3,10 @@ import { provideRouter } from '@angular/router';
 import { BookingDraftService } from '../../core/booking-draft.service';
 import { PricedCatalogItem } from '../../core/catalog-item.model';
 import { FakeSupabase } from '../../core/testing/fake-supabase';
+import { daysAhead } from '../../core/testing/dates';
 import { BookComponent } from './book.component';
+
+const DAY = daysAhead(30);
 
 describe('BookComponent (booking wizard)', () => {
   let supabase: FakeSupabase;
@@ -77,8 +80,7 @@ describe('BookComponent (booking wizard)', () => {
   }
 
   async function fillEveryStep(email = ''): Promise<void> {
-    await type('eventDate', '2099-01-17');
-    await press('Next');
+    await type('eventDate', DAY);
     await type('deliveryZoneId', 'z-regional');
     await press('Next');
     await type('customerName', 'Naledi Mokoena');
@@ -94,12 +96,10 @@ describe('BookComponent (booking wizard)', () => {
     expect(el.querySelector('form')).toBeNull();
   });
 
-  it('walks through date, zone, contact details and submit in order', async () => {
+  it('walks through date and zone, contact details and submit in order', async () => {
     await startWith([castle]);
-    expect(step()).toContain('Event date');
-    await type('eventDate', '2099-01-17');
-    await press('Next');
-    expect(step()).toContain('Delivery zone');
+    expect(step()).toContain('Date and delivery');
+    await type('eventDate', DAY);
     await type('deliveryZoneId', 'z-local');
     await press('Next');
     expect(step()).toContain('Contact details');
@@ -109,25 +109,35 @@ describe('BookComponent (booking wizard)', () => {
     expect(step()).toContain('Check and submit');
   });
 
-  it('starts from the date and zone already chosen in the sidebar', async () => {
-    draft().eventDate.set('2099-01-17');
+  it('shows the date already chosen in the sidebar instead of asking again, with the zone', async () => {
+    draft().eventDate.set(DAY);
     draft().deliveryZone.set({ id: 'z-regional', name: 'Regional', fee: 350 });
     await startWith([castle]);
-    expect((el.querySelector('[name="eventDate"]') as HTMLInputElement).value).toBe('2099-01-17');
-    await press('Next');
+    expect(el.querySelector('[name="eventDate"]')).toBeNull();
+    expect(el.querySelector('.chosen-date')?.textContent).toContain(DAY);
     expect((el.querySelector('[name="deliveryZoneId"]') as HTMLSelectElement).value).toBe('z-regional');
+    await press('Next');
+    expect(step()).toContain('Contact details');
+  });
+
+  it('lets the Customer change the date already chosen', async () => {
+    draft().eventDate.set(DAY);
+    await startWith([castle]);
+    await press('Change date');
+    expect((el.querySelector('[name="eventDate"]') as HTMLInputElement).value).toBe(DAY);
+    await type('eventDate', daysAhead(40));
+    expect(draft().eventDate()).toBe(daysAhead(40));
   });
 
   it('does not move on until the step is complete', async () => {
     await startWith([castle]);
     await press('Next');
-    expect(step()).toContain('Event date');
-    expect(errors()).toEqual(['Event date must be today or later.']);
+    expect(step()).toContain('Date and delivery');
+    expect(errors()).toEqual(['Event date must be today or later.', 'Please choose a delivery zone.']);
 
-    await type('eventDate', '2099-01-17');
+    await type('eventDate', DAY);
     await press('Next');
-    await press('Next');
-    expect(step()).toContain('Delivery zone');
+    expect(step()).toContain('Date and delivery');
     expect(errors()).toEqual(['Please choose a delivery zone.']);
 
     await type('deliveryZoneId', 'z-local');
@@ -153,11 +163,67 @@ describe('BookComponent (booking wizard)', () => {
 
   it('goes back a step keeping what was entered', async () => {
     await startWith([castle]);
-    await type('eventDate', '2099-01-17');
+    await type('eventDate', DAY);
+    await type('deliveryZoneId', 'z-local');
     await press('Next');
     await press('Back');
-    expect(step()).toContain('Event date');
-    expect((el.querySelector('[name="eventDate"]') as HTMLInputElement).value).toBe('2099-01-17');
+    expect(step()).toContain('Date and delivery');
+    expect((el.querySelector('[name="eventDate"]') as HTMLInputElement).value).toBe(DAY);
+    expect((el.querySelector('[name="deliveryZoneId"]') as HTMLSelectElement).value).toBe('z-local');
+  });
+
+  describe('availability', () => {
+    // Two Jumping Castles; one is already booked on DAY.
+    beforeEach(() => {
+      supabase.withRows('units', [
+        { id: 'castle-1', catalog_item_id: castle.id, label: 'Castle 1' },
+        { id: 'castle-2', catalog_item_id: castle.id, label: 'Castle 2' },
+      ]);
+      supabase.seed('booking_item_units', { booking_item_id: 'earlier', unit_id: 'castle-1', event_date: DAY });
+    });
+
+    function problems(): string[] {
+      return [...el.querySelectorAll('.availability-problems li')].map((li) => li.textContent?.trim() ?? '');
+    }
+
+    it('will not move on to a date that cannot cover the items, and says which', async () => {
+      draft().eventDate.set(daysAhead(31));
+      await startWith([castle, castle, bar]);
+      await press('Change date');
+      await type('eventDate', DAY);
+      await type('deliveryZoneId', 'z-local');
+      await press('Next');
+      expect(step()).toContain('Date and delivery');
+      expect(problems()).toEqual(['Jumping Castle: only 1 free on this date, you have 2']);
+      expect(el.querySelector('.availability-problems a[href="/products"]')).not.toBeNull();
+
+      await type('eventDate', daysAhead(31));
+      await press('Next');
+      expect(step()).toContain('Contact details');
+    });
+
+    it('refuses a date more than two years ahead', async () => {
+      await startWith([castle]);
+      await type('eventDate', daysAhead(800));
+      await type('deliveryZoneId', 'z-local');
+      await press('Next');
+      expect(step()).toContain('Date and delivery');
+      expect(errors()).toEqual(['Choose an event date from today up to two years ahead.']);
+    });
+
+    it('explains a refusal when the last free Unit is booked before submitting, keeping the draft', async () => {
+      await startWith([castle]);
+      await fillEveryStep();
+      supabase.seed('booking_item_units', { booking_item_id: 'meanwhile', unit_id: 'castle-2', event_date: DAY });
+      await press('Submit Booking');
+
+      expect(errors()).toEqual([
+        'Something in your booking has just been booked by someone else for this date. Change the date or your items, then try again.',
+      ]);
+      expect(problems()).toEqual(['Jumping Castle: not available on this date']);
+      expect(draft().lines()).toEqual([{ item: castle, quantity: 1 }]);
+      expect(supabase.tables.bookings).toEqual([]);
+    });
   });
 
   it('shows the items, date, zone and total before submitting', async () => {
@@ -166,7 +232,7 @@ describe('BookComponent (booking wizard)', () => {
     const summary = el.querySelector('.form-card')?.textContent?.replace(/\s+/g, ' ') ?? '';
     expect(summary).toContain('Jumping Castle × 2');
     expect(summary).toContain('Bar Service × 1');
-    expect(summary).toContain('2099-01-17');
+    expect(summary).toContain(DAY);
     expect(summary).toContain('Regional');
     expect(summary).toContain('2,550');
     expect(summary).toContain('Naledi Mokoena');
@@ -186,7 +252,7 @@ describe('BookComponent (booking wizard)', () => {
         customer_name: 'Naledi Mokoena',
         customer_contact: '+27 82 000 0001',
         customer_email: 'naledi@example.com',
-        event_date: '2099-01-17',
+        event_date: DAY,
         delivery_zone_id: 'z-regional',
         status: 'pending',
       }),

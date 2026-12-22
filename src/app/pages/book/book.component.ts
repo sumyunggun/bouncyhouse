@@ -3,24 +3,27 @@ import { CurrencyPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { FormErrors, validateBookingForm } from '../../core/booking-form-validation';
+import { AvailabilityService, availabilityProblemText } from '../../core/availability.service';
 import { BookingDraftService } from '../../core/booking-draft.service';
-import { BookingService } from '../../core/booking.service';
+import { BookingService, NotEnoughAvailableError } from '../../core/booking.service';
 import { DeliveryZoneService } from '../../core/delivery-zone.service';
 import { DeliveryZone } from '../../core/delivery-zone.model';
 
-type Step = 'date' | 'zone' | 'contact' | 'review';
+type Step = 'when' | 'contact' | 'review';
 
 const STEPS: { key: Step; title: string; fields: string[] }[] = [
-  { key: 'date', title: 'Event date', fields: ['eventDate'] },
-  { key: 'zone', title: 'Delivery zone', fields: ['deliveryZoneId'] },
+  { key: 'when', title: 'Date and delivery', fields: ['eventDate', 'deliveryZoneId'] },
   { key: 'contact', title: 'Contact details', fields: ['customerName', 'customerContact', 'customerEmail'] },
   { key: 'review', title: 'Check and submit', fields: [] },
 ];
 
 // The booking wizard (docs/spec.md §3): completes the Booking built on the
-// products page, one step at a time (date, zone, contact details, then
+// products page, one step at a time (date and zone, contact details, then
 // submit). The event date and Delivery Zone are the draft's, so they carry
-// over from the sidebar and back to it.
+// over from the sidebar and back to it: a date already chosen is shown,
+// not asked for again, and can be changed. Leaving the first step reads
+// availability again and stops on any item the date cannot cover;
+// submit_booking() has the final say and its refusal is explained.
 @Component({
   selector: 'app-book',
   standalone: true,
@@ -32,6 +35,8 @@ export class BookComponent implements OnInit {
   private readonly deliveryZoneService = inject(DeliveryZoneService);
   private readonly bookingService = inject(BookingService);
   readonly draft = inject(BookingDraftService);
+  readonly availability = inject(AvailabilityService);
+  readonly problemText = availabilityProblemText;
 
   readonly steps = STEPS;
   readonly stepIndex = signal(0);
@@ -41,6 +46,9 @@ export class BookComponent implements OnInit {
   readonly submitError = signal<string | null>(null);
   readonly submitting = signal(false);
   readonly submitted = signal(false);
+  readonly editingDate = signal(false);
+  // Whether to list the items the date cannot cover.
+  readonly showProblems = signal(false);
 
   // Made once, the first time the Customer reaches the review step, so a
   // retried submit (a lost response, a double-click on Submit) carries
@@ -55,6 +63,7 @@ export class BookComponent implements OnInit {
   };
 
   ngOnInit(): void {
+    this.editingDate.set(this.draft.eventDate() === '');
     this.deliveryZoneService
       .getAll()
       .then((zones) => this.zones.set(zones))
@@ -69,22 +78,33 @@ export class BookComponent implements OnInit {
     this.draft.deliveryZone.set(this.zones().find((zone) => zone.id === id) ?? null);
   }
 
-  next(): void {
+  chooseDate(date: string): void {
+    this.draft.eventDate.set(date);
+    this.showProblems.set(false);
+    void this.availability.refresh();
+  }
+
+  async next(): Promise<void> {
     const stepErrors = Object.fromEntries(
       Object.entries(this.validate()).filter(([field]) => this.step.fields.includes(field)),
     );
     this.errors.set(stepErrors);
-    if (Object.keys(stepErrors).length === 0) {
-      this.stepIndex.update((index) => index + 1);
-      if (this.step.key === 'review' && this.idempotencyKey === null) {
-        this.idempotencyKey = crypto.randomUUID();
-      }
+    if (Object.keys(stepErrors).length > 0) {
+      return;
+    }
+    if (this.step.key === 'when' && !(await this.dateCoversDraft())) {
+      return;
+    }
+    this.stepIndex.update((index) => index + 1);
+    if (this.step.key === 'review' && this.idempotencyKey === null) {
+      this.idempotencyKey = crypto.randomUUID();
     }
   }
 
   back(): void {
     this.errors.set({});
     this.submitError.set(null);
+    this.showProblems.set(false);
     this.stepIndex.update((index) => Math.max(0, index - 1));
   }
 
@@ -96,7 +116,7 @@ export class BookComponent implements OnInit {
     const firstInvalid = STEPS.findIndex((step) => step.fields.some((field) => field in this.validate()));
     if (firstInvalid !== -1) {
       this.stepIndex.set(firstInvalid);
-      this.next();
+      await this.next();
       return;
     }
 
@@ -113,11 +133,34 @@ export class BookComponent implements OnInit {
       this.draft.clear();
       this.idempotencyKey = null;
       this.submitted.set(true);
-    } catch {
-      this.submitError.set('Something went wrong submitting your booking. Please try again.');
+    } catch (error) {
+      if (error instanceof NotEnoughAvailableError) {
+        await this.availability.refresh();
+        this.showProblems.set(true);
+        this.submitError.set(
+          'Something in your booking has just been booked by someone else for this date. Change the date or your items, then try again.',
+        );
+      } else {
+        this.submitError.set('Something went wrong submitting your booking. Please try again.');
+      }
     } finally {
       this.submitting.set(false);
     }
+  }
+
+  // Reads availability for the chosen date; false, with the reason shown,
+  // when the database refuses the date or it cannot cover every item.
+  private async dateCoversDraft(): Promise<boolean> {
+    if (await this.availability.confirm()) {
+      this.showProblems.set(false);
+      return true;
+    }
+    if (this.availability.status() === 'out-of-range') {
+      this.errors.set({ eventDate: 'Choose an event date from today up to two years ahead.' });
+      this.editingDate.set(true);
+    }
+    this.showProblems.set(true);
+    return false;
   }
 
   private validate(): FormErrors {

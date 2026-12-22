@@ -63,17 +63,24 @@ features:
     roles: [public]
     owns:
       - src/app/pages/products/**
+      - src/app/core/availability.service.ts
+      - src/app/core/availability.service.spec.ts
     tables:
-      read: [catalog_items]
+      read: [catalog_items, units, booking_item_units]
       written: []
     behaviour:
-      - Lists every active Catalog Item, sorted by name, as a card with a "Request" label.
+      - Lists every active Catalog Item, sorted by name, as a card whose + button adds it to the sidebar.
       - Shows a loading line until the Catalog loads, and an error line if the read fails.
-      - Links to /book; items cannot be added to a Booking from this page yet.
       - The sidebar totals each picked item at its effective price, after any live Promotion.
+      - The event date comes first; until it is chosen the sidebar asks for it and Continue to booking stays disabled.
+      - Once a date is chosen, AvailabilityService reads free Unit counts through item_availability() (counts only, no Booking data), again on every date change and on Continue.
+      - Cards show how many are free that day; an item with none free shows as unavailable and cannot be added, and adding stops at the free count. Items without Units are never limited.
+      - Picked items the date cannot cover are flagged in the sidebar and Continue is blocked until the date or the items change. A date before today or over two years ahead is refused.
+      - When availability cannot be read the Customer may still continue; submit_booking() has the final say.
     notes: Being redesigned on branch more_cowbell-redesign. The behaviour above is the current code.
     tests:
       - src/app/pages/products/products.component.spec.ts
+      - src/app/core/availability.service.spec.ts
     screenshots:
       - docs/screenshots/brand-contrast/after-products-desktop-1280.png
     tickets: [35, 36]
@@ -94,11 +101,13 @@ features:
       read: [delivery_zones]
       written: [bookings]
     behaviour:
-      - A single-step form asks for name, phone or email, event date and Delivery Zone.
+      - A wizard completes the draft built on /products in three steps - date and delivery, contact details, check and submit; with nothing picked it sends the Customer to the catalog.
+      - Shows the event date already chosen in the sidebar with a Change date button rather than asking for it again; asks for it only when none is chosen.
       - Requires a name, a contact, an event date that is not in the past, and a chosen zone; shows a message under each failing field and sends nothing.
+      - Leaving the first step reads availability again and stops, listing the items the date cannot cover with a link back to /products, or refusing a date over two years ahead.
       - Lists Delivery Zones with their flat fee, or "price on application" when the fee is empty.
-      - Submitting inserts one Booking with status pending, then replaces the form with a thank-you message.
-      - Says the deposit amount is still to be confirmed; there is no payment, no item selection and no availability check.
+      - Submitting calls submit_booking() with an idempotency key, then replaces the form with a thank-you message and empties the draft.
+      - When submit_booking() refuses with "Not enough available for that date" it says something was just booked, lists the items now short and keeps the draft.
       - Shows an error line when zones cannot load or the submit fails.
       - The validation module also holds the Inquiry rules used by storefront-inquiry.
     notes: Being redesigned on branch more_cowbell-redesign. The behaviour above is the current code.
@@ -154,6 +163,7 @@ features:
       - The card shows a Catalog Item's name, description and price in rand, and a button labelled by the page that uses it (default "Add").
       - While a Promotion is live on the item, the card shows the discounted price with the regular price struck through; otherwise the regular price only.
       - The card emits the item when its button is clicked.
+      - A page may give the card an availability note to show on the picture and set canAdd false, which disables its add button.
       - The card shows a placeholder SVG picked by the Catalog Item's name, falling back to a generic drawing for names with none of their own.
     notes: Redesigned in the storefront redesign (PR #52).
     tests:
@@ -301,8 +311,8 @@ features:
     owns:
       - src/app/core/testing/**
     tables:
-      read: [bookings, inquiries, delivery_zones, quotes, invoices, receipts, events_log, staff_accounts, settings, catalog_items, units, staff_roles, content, promotions, promotion_items]
-      written: [bookings, inquiries, delivery_zones, quotes, invoices, receipts, events_log, staff_accounts, settings, catalog_items, units, content, promotions, promotion_items]
+      read: [bookings, booking_item_units, inquiries, delivery_zones, quotes, invoices, receipts, events_log, staff_accounts, settings, catalog_items, units, staff_roles, content, promotions, promotion_items]
+      written: [bookings, booking_item_units, inquiries, delivery_zones, quotes, invoices, receipts, events_log, staff_accounts, settings, catalog_items, units, content, promotions, promotion_items]
     behaviour:
       - The single in-memory Supabase stand-in for Angular specs; specs never mock the client or services by hand.
       - Covers Auth (session, password sign-in, sign-out, auth events) and one query builder over its listed tables plus staff_roles.
@@ -653,6 +663,7 @@ features:
       - tests/rls runs against a throwaway postgres:17 and asserts the access matrix that core/testing/fake-supabase.ts mirrors.
       - db/seed/ holds the Delivery Zone and Catalog Item seed scripts.
       - The public reads only live Promotions (active, starts_at <= now() < ends_at); effective_price() prices a Catalog Item at its largest live percentage off, and submit_booking() records that price on each Booking Item.
+      - item_availability(date) (SECURITY DEFINER, executable by anon, authenticated and service_role) returns per active Catalog Item only whether it tracks Units and how many active Units are free that day; it refuses dates before today or over two years ahead with a fixed message, and the public still cannot read booking_item_units.
     tests:
       - tests/rls/matrix.test.ts
       - tests/rls/audit.test.ts
@@ -661,8 +672,9 @@ features:
       - tests/rls/content.test.ts
       - tests/rls/promotions.test.ts
       - tests/rls/money.test.ts
+      - tests/rls/availability.test.ts
     screenshots: []
-    tickets: [44, 51, 55]
+    tickets: [36, 44, 51, 55]
     status: live
 
   - id: scripts-ci
