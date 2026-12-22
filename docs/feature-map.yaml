@@ -713,6 +713,7 @@ features:
       - db/seed/ holds the Delivery Zone and Catalog Item seed scripts.
       - The public reads only live Promotions (active, starts_at <= now() < ends_at); effective_price() prices a Catalog Item at its largest live percentage off, and submit_booking() records that price on each Booking Item.
       - item_availability(date) (SECURITY DEFINER, executable by anon, authenticated and service_role) returns per active Catalog Item only whether it tracks Units and how many active Units are free that day; it refuses dates before today or over two years ahead with a fixed message, and the public still cannot read booking_item_units.
+      - claim_units_for_date() (SECURITY DEFINER, executable by anon and authenticated because submit_booking() is SECURITY INVOKER) refuses any call made outside submit_booking() before reading or locking a Unit, so the public cannot learn which Unit ids are free.
     tests:
       - tests/rls/matrix.test.ts
       - tests/rls/audit.test.ts
@@ -726,7 +727,7 @@ features:
       - tests/rls/staff-notifications.test.ts
       - tests/rls/review-link.test.ts
     screenshots: []
-    tickets: [36, 44, 51, 55]
+    tickets: [36, 44, 51, 55, 58]
     status: live
 
   - id: email
