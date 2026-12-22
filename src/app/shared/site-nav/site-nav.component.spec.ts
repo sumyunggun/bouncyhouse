@@ -112,6 +112,12 @@ describe('SiteNavComponent', () => {
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('shows a hamburger icon with an accessible Menu name and no visible text', () => {
+    expect(toggle().getAttribute('aria-label')).toBe('Menu');
+    expect(toggle().textContent?.trim()).toBe('');
+    expect(toggle().querySelectorAll('.bars span').length).toBe(3);
+  });
+
   it('opens and closes the menu from the menu button', () => {
     toggle().click();
     fixture.detectChanges();
