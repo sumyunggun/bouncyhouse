@@ -1,19 +1,92 @@
 <section class="admin-section">
   <h1>Content</h1>
-  <table class="admin-table">
-    <thead>
-      <tr>
-        <th>Section</th>
-        <th>Last edited</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (block of contentBlocks; track block.sectionKey) {
-        <tr>
-          <td>{{ block.sectionKey }}</td>
-          <td>{{ block.lastEdited }}</td>
-        </tr>
+  @if (canEdit()) {
+    <p class="content-note">
+      The landing page shows a change as soon as it is saved. Text appears exactly as typed: HTML is shown as text,
+      not used as markup.
+    </p>
+  } @else {
+    <p class="content-note">Only Admin and Content Writer can change the landing content.</p>
+  }
+  @if (loadState() === 'error') {
+    <div class="content-error" role="alert">
+      <p>Could not load the landing content. Check your connection and try again.</p>
+      <button type="button" (click)="load()">Try again</button>
+    </div>
+  }
+
+  @for (group of groups; track group.section) {
+    <section class="content-group" [attr.aria-labelledby]="'content-group-' + $index">
+      <h2 [id]="'content-group-' + $index">{{ group.section }}</h2>
+
+      @for (image of group.images; track image.key) {
+        <div class="content-field content-image">
+          <label [for]="'content-' + image.key">{{ image.label }}</label>
+          <img [src]="content.imageUrl(image)" alt="" width="240" height="160" />
+          <input
+            type="file"
+            [id]="'content-' + image.key"
+            accept="image/png,image/jpeg,image/webp"
+            [attr.aria-describedby]="'content-hint-' + image.key"
+            [disabled]="!editable() || isBusy(image.key)"
+            (change)="replaceImage(image, $event)"
+          />
+          <p class="content-meta" [id]="'content-hint-' + image.key">
+            PNG, JPEG or WebP, up to 2 MB.
+            @if (activeRow(image); as row) {
+              Last changed {{ row.lastEdited | date: 'd MMM y, HH:mm' }}.
+            } @else {
+              Showing the placeholder.
+            }
+          </p>
+          <div class="admin-actions">
+            <button type="button" [disabled]="!editable() || isBusy(image.key) || !activeRow(image)" (click)="restoreDefault(image)">
+              Use placeholder
+            </button>
+          </div>
+          <p role="status">{{ messages()[image.key] }}</p>
+        </div>
       }
-    </tbody>
-  </table>
+
+      @for (field of group.texts; track field.key) {
+        <form class="content-field" (ngSubmit)="saveText(field)">
+          <label [for]="'content-' + field.key">{{ field.label }}</label>
+          @if (field.multiline) {
+            <textarea
+              [id]="'content-' + field.key"
+              [name]="field.key"
+              rows="3"
+              maxlength="2000"
+              [(ngModel)]="drafts[field.key]"
+              [disabled]="!editable() || isBusy(field.key)"
+            ></textarea>
+          } @else {
+            <input
+              type="text"
+              [id]="'content-' + field.key"
+              [name]="field.key"
+              maxlength="2000"
+              autocomplete="off"
+              [(ngModel)]="drafts[field.key]"
+              [disabled]="!editable() || isBusy(field.key)"
+            />
+          }
+          <p class="content-meta">
+            @if (activeRow(field); as row) {
+              Last changed {{ row.lastEdited | date: 'd MMM y, HH:mm' }}.
+            } @else {
+              Showing the built-in copy.
+            }
+          </p>
+          <div class="admin-actions">
+            <button type="submit" class="primary" [disabled]="!editable() || isBusy(field.key)">Save</button>
+            <button type="button" [disabled]="!editable() || isBusy(field.key) || !activeRow(field)" (click)="restoreDefault(field)">
+              Use built-in copy
+            </button>
+          </div>
+          <p role="status">{{ messages()[field.key] }}</p>
+        </form>
+      }
+    </section>
+  }
 </section>

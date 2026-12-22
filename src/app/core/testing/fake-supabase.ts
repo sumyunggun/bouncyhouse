@@ -1,6 +1,12 @@
 import { AuthApiError, SupabaseClient } from '@supabase/supabase-js';
 import { ALL_ROLES, Role } from '../auth.service';
 import { SupabaseService } from '../supabase.service';
+import {
+  LANDING_IMAGES_BUCKET,
+  LANDING_IMAGE_MAX_BYTES,
+  LANDING_IMAGE_TYPES,
+  LANDING_TEXT_MAX_LENGTH,
+} from '../landing-content/model';
 
 // In-memory stand-in for the parts of the Supabase client the app uses:
 // Auth (session, password sign-in, sign-out, auth events) and the tables
@@ -19,7 +25,12 @@ import { SupabaseService } from '../supabase.service';
 // `submit_booking` function saves a Booking and its items as drizzle/0014
 // does: all of them under the caller's insert rights, or none. A
 // failed sign-out request clears the stored session only
-// with scope 'local', as auth-js does.
+// with scope 'local', as auth-js does. Storage models the one bucket the
+// app uses, landing-images, as drizzle/0022 configures it and
+// tests/rls/content.test.ts asserts: Admin and Content Writer may upload
+// (never overwriting, as the app asks), list and remove objects named
+// `<image key>/<uuid>.<png|jpg|webp>`; the bucket refuses other types and
+// files over its size limit; anyone gets a public URL.
 export interface FakeStaffAccount {
   id: string;
   email: string;
@@ -42,7 +53,8 @@ export type FakeTable =
   | 'catalog_items'
   | 'units'
   | 'roles'
-  | 'reviews';
+  | 'reviews'
+  | 'content';
 
 interface FakeSession {
   user: { id: string; email: string };
@@ -73,7 +85,12 @@ export class FakeSupabase {
     units: [],
     roles: ALL_ROLES.map((key) => ({ key, is_active: true })),
     reviews: [],
+    content: [],
   };
+  // Objects in Storage, by `<bucket>/<name>`.
+  readonly storageObjects = new Map<string, FakeStorageObject>();
+  // Whether Storage requests fail the way a dropped connection does.
+  storageFails = false;
   // Tables whose requests fail the way a dropped connection does.
   readonly failingTables = new Set<string>();
   private readonly listeners: AuthListener[] = [];
@@ -228,6 +245,7 @@ export class FakeSupabase {
       },
     },
     from: (table: string) => new FakeQuery(this, table),
+    storage: { from: (bucket: string) => this.bucket(bucket) },
     rpc: (name: string, args: FakeRow = {}) => this.callFunction(name, args),
   };
 
@@ -236,6 +254,69 @@ export class FakeSupabase {
       provide: SupabaseService,
       useValue: { client: this.client as unknown as SupabaseClient },
     };
+  }
+
+  private bucket(bucket: string) {
+    return {
+      upload: async (name: string, file: Blob, options: { contentType?: string; upsert?: boolean } = {}) => {
+        await delay();
+        const refused = this.refuseUpload(bucket, name, file, options);
+        if (refused) {
+          return { data: null, error: refused };
+        }
+        const contentType = options.contentType ?? file.type;
+        this.storageObjects.set(`${bucket}/${name}`, { bucket, name, contentType, size: file.size });
+        return { data: { path: name, fullPath: `${bucket}/${name}` }, error: null };
+      },
+      remove: async (names: string[]) => {
+        await delay();
+        if (this.storageFails) {
+          return { data: null, error: storageError('connection lost', '500') };
+        }
+        if (!this.writesLandingImages(bucket)) {
+          return { data: [], error: null };
+        }
+        const removed = names.filter((name) => this.storageObjects.delete(`${bucket}/${name}`));
+        return { data: removed.map((name) => ({ name, bucket_id: bucket })), error: null };
+      },
+      getPublicUrl: (name: string) => ({
+        data: { publicUrl: `${FAKE_STORAGE_URL}/object/public/${bucket}/${name}` },
+      }),
+    };
+  }
+
+  // Why Storage would refuse the upload, as the caller; null when it would
+  // store it.
+  private refuseUpload(
+    bucket: string,
+    name: string,
+    file: Blob,
+    options: { contentType?: string; upsert?: boolean },
+  ): FakeStorageError | null {
+    if (this.storageFails) {
+      return storageError('connection lost', '500');
+    }
+    if (bucket !== LANDING_IMAGES_BUCKET) {
+      return storageError('Bucket not found', '404');
+    }
+    const contentType = options.contentType ?? file.type;
+    if (!(contentType in LANDING_IMAGE_TYPES)) {
+      return storageError(`mime type ${contentType} is not supported`, '415');
+    }
+    if (file.size > LANDING_IMAGE_MAX_BYTES) {
+      return storageError('The object exceeded the maximum allowed size', '413');
+    }
+    if (!this.writesLandingImages(bucket) || !LANDING_IMAGE_NAME.test(name)) {
+      return storageError('new row violates row-level security policy', '403');
+    }
+    if (this.storageObjects.has(`${bucket}/${name}`) && !options.upsert) {
+      return storageError('The resource already exists', '409');
+    }
+    return null;
+  }
+
+  private writesLandingImages(bucket: string): boolean {
+    return bucket === LANDING_IMAGES_BUCKET && holds(this.heldRoles(), ['admin', 'content_writer']);
   }
 
   private async callFunction(name: string, args: FakeRow): Promise<FakeResult> {
@@ -305,6 +386,18 @@ export class FakeSupabase {
       holds(this.heldRoles(), access.seeAll) || (access.insertWhere?.(value, this) ?? true);
     if (!this.mayWrite(table, 'insert') || !values.every(policyAllows)) {
       return { message: `new row violates row-level security policy for table "${table}"`, code: '42501' };
+    }
+    for (const columns of access.unique ?? []) {
+      const taken = (value: FakeRow) => {
+        const stored = { ...COLUMN_DEFAULTS[table], ...value };
+        return this.rows(table).some((row) => columns.every((column) => row[column] === stored[column]));
+      };
+      if (values.some(taken)) {
+        return {
+          message: `duplicate key value violates unique constraint "${table}_${columns.join('_')}_unique"`,
+          code: '23505',
+        };
+      }
     }
     const missing = values.flatMap((value) => (access.notNull ?? []).filter((column) => value[column] == null));
     if (missing.length > 0) {
@@ -399,6 +492,8 @@ interface TableAccess {
   notNull?: readonly string[];
   // The table's check constraints, by name.
   checks?: Record<string, (row: FakeRow) => boolean>;
+  // Column sets no two rows may share.
+  unique?: readonly (readonly string[])[];
 }
 
 // Who may read, insert and update each modelled table, as
@@ -466,6 +561,25 @@ const TABLE_ACCESS: Record<string, TableAccess> = {
     update: ['admin', 'content_writer'],
     notNull: ['booking_id', 'text'],
   },
+  // Everyone reads the active landing content; Admin and Content Writer
+  // manage all of it.
+  content: {
+    seeAll: ['admin', 'content_writer'],
+    seeActive: 'anyone',
+    insert: ['admin', 'content_writer'],
+    update: ['admin', 'content_writer'],
+    notNull: ['section_key', 'value'],
+    unique: [['section_key', 'locale']],
+    checks: {
+      content_value_not_blank: (row) => String(row['value'] ?? '').trim() !== '',
+      content_value_length: (row) => String(row['value'] ?? '').length <= LANDING_TEXT_MAX_LENGTH,
+      content_image_object_name: (row) => {
+        const key = String(row['section_key']);
+        const value = String(row['value']);
+        return !key.endsWith('.image') || (LANDING_IMAGE_NAME.test(value) && value.split('/')[0] === key);
+      },
+    },
+  },
   events_log: { seeAll: ['admin'], seeActive: [], insert: [], update: [] },
   staff_accounts: {
     seeAll: ['admin'],
@@ -499,6 +613,7 @@ const COLUMN_DEFAULTS: Record<string, FakeRow> = {
   quotes: { booking_id: null, status: 'draft' },
   reviews: { rating: null, status: 'pending' },
   inquiries: { status: 'new' },
+  content: { locale: 'en', date_modified: null },
 };
 
 // Tables identified by a natural key, whose rows carry no generated id or
@@ -525,6 +640,28 @@ function accessOf(table: string): TableAccess {
     throw new Error(`FakeSupabase does not model table ${table}`);
   }
   return access;
+}
+
+const FAKE_STORAGE_URL = 'https://fake.supabase.test/storage/v1';
+
+// The object names the landing-images policies accept (drizzle/0022).
+const LANDING_IMAGE_NAME =
+  /^[a-z0-9_.]+\.image\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|webp)$/;
+
+export interface FakeStorageObject {
+  bucket: string;
+  name: string;
+  contentType: string;
+  size: number;
+}
+
+interface FakeStorageError {
+  message: string;
+  statusCode: string;
+}
+
+function storageError(message: string, statusCode: string): FakeStorageError {
+  return { message, statusCode };
 }
 
 function holds(roles: readonly Role[], who: Who): boolean {

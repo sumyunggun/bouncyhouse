@@ -1,21 +1,18 @@
 <section class="why" aria-labelledby="why-heading">
   <div class="panel copy">
     <p class="eyebrow">Why us / 02</p>
-    <h2 id="why-heading" class="headline">Less fuss, <em>more party.</em></h2>
-    <p>
-      Castles, shade, seating, power and a staffed bar from one place. Send one
-      booking request and we'll confirm the details with you.
-    </p>
+    <h2 id="why-heading" class="headline">{{ content.text(fields.headline) }} <em>{{ content.text(fields.headlineAccent) }}</em></h2>
+    <p class="lines">{{ content.text(fields.body) }}</p>
   </div>
   <div class="panel photo fill-photo">
-    <img src="placeholders/themed-decorations.svg" alt="" width="400" height="400" loading="lazy" />
+    <img [src]="content.imageUrl(fields.image)" alt="" width="400" height="400" loading="lazy" />
   </div>
   <ul class="panel features">
-    @for (feature of features; track feature.title) {
+    @for (feature of fields.features; track feature.title.key; let i = $index) {
       <li>
-        <span class="icon"><img [src]="'icons/' + feature.icon + '.svg'" alt="" width="24" height="24" /></span>
-        <h3>{{ feature.title }}</h3>
-        <p>{{ feature.text }}</p>
+        <span class="icon"><img [src]="'icons/' + icons[i] + '.svg'" alt="" width="24" height="24" /></span>
+        <h3>{{ content.text(feature.title) }}</h3>
+        <p>{{ content.text(feature.text) }}</p>
       </li>
     }
   </ul>

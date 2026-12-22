@@ -1,19 +1,16 @@
 <section class="bar" aria-labelledby="bar-heading">
   <div class="photo fill-photo">
-    <img src="placeholders/bar.svg" alt="" width="800" height="800" loading="lazy" />
+    <img [src]="content.imageUrl(fields.image)" alt="" width="800" height="800" loading="lazy" />
   </div>
   <div class="copy">
     <p class="eyebrow">The bar / 04</p>
-    <h2 id="bar-heading" class="headline">A bar that comes <em>staffed.</em></h2>
-    <p class="lede">
-      A staffed bar service for your event, so the host gets to enjoy the party
-      too.
-    </p>
+    <h2 id="bar-heading" class="headline">{{ content.text(fields.headline) }} <em>{{ content.text(fields.headlineAccent) }}</em></h2>
+    <p class="lede lines">{{ content.text(fields.lede) }}</p>
     <dl class="specs">
-      @for (spec of specs; track spec.term) {
+      @for (spec of fields.specs; track spec.title.key) {
         <div>
-          <dt>{{ spec.term }}</dt>
-          <dd>{{ spec.detail }}</dd>
+          <dt>{{ content.text(spec.title) }}</dt>
+          <dd>{{ content.text(spec.text) }}</dd>
         </div>
       }
     </dl>

@@ -1,15 +1,15 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { MOODS } from '../../../core/landing-content/moods';
+import { LandingContentService } from '../../../core/landing-content.service';
 
 // Your event / 03: three staggered event moods, the first one featured.
+// Copy and pictures are landing content.
 @Component({
   selector: 'app-moods',
   templateUrl: './moods.component.html',
   styleUrl: './moods.component.css',
 })
 export class MoodsComponent {
-  readonly moods = [
-    { image: 'mood-kids', title: "Kids' party", text: 'A castle to bounce in, shade for the grown-ups, cold drinks for everyone.' },
-    { image: 'mood-wedding', title: 'Wedding', text: 'A stretch tent, tables and chairs, decor and a staffed bar.' },
-    { image: 'mood-corporate', title: 'Corporate day', text: 'Shade, seating and power for the whole team.' },
-  ];
+  readonly content = inject(LandingContentService);
+  readonly fields = MOODS;
 }

@@ -3,7 +3,7 @@
 <section class="section showcase" aria-labelledby="offer-heading">
   <div class="section-inner">
     <p class="eyebrow headline-centered">What we offer / 01</p>
-    <h2 id="offer-heading" class="headline headline-centered">Everything for the <em>party.</em></h2>
+    <h2 id="offer-heading" class="headline headline-centered">{{ content.text(showcase.headline) }} <em>{{ content.text(showcase.headlineAccent) }}</em></h2>
 
     @if (loadError) {
       <p class="error">{{ loadError }}</p>

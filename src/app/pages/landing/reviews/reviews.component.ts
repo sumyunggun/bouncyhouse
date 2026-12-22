@@ -1,5 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { REVIEWS } from '../../../core/landing-content/reviews';
+import { LandingContentService } from '../../../core/landing-content.service';
 import { ReviewService } from '../../../core/review.service';
 import { PublicReview } from '../../../core/review.model';
 
@@ -17,6 +19,8 @@ const SHOWN = 3;
 })
 export class ReviewsComponent implements OnInit {
   private readonly reviewService = inject(ReviewService);
+  readonly content = inject(LandingContentService);
+  readonly fields = REVIEWS;
 
   readonly reviews = signal<PublicReview[]>([]);
   readonly shown = computed(() => this.reviews().slice(0, SHOWN));
