@@ -71,7 +71,7 @@ export const staffAccounts = pgTable(
 // rows, every row of an inactive Staff Account, and Roles inactive in roles.
 //
 // There is always an active Admin: an active admin row on an active Staff
-// Account. The keep_an_admin triggers (migration db_guards) refuse any
+// Account. The keep_an_admin triggers (migration last_admin_guard) refuse any
 // change to either table that would leave none, whoever makes it.
 export const staffRoles = pgTable(
   'staff_roles',

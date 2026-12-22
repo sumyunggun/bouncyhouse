@@ -1,5 +1,5 @@
 {
-  "id": "f1473a27-134c-48df-85cf-2c3c416d5597",
+  "id": "fb538e73-714d-42fe-b87b-d6d266ca4aa7",
   "prevId": "af8df16d-f920-4f75-8caf-386a2872e493",
   "version": "7",
   "dialect": "postgresql",
@@ -163,15 +163,15 @@
         "units_catalog_item_id_catalog_items_id_fk": {
           "name": "units_catalog_item_id_catalog_items_id_fk",
           "tableFrom": "units",
+          "tableTo": "catalog_items",
           "columnsFrom": [
             "catalog_item_id"
           ],
-          "tableTo": "catalog_items",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -353,39 +353,39 @@
         "booking_item_units_booking_item_id_booking_items_id_fk": {
           "name": "booking_item_units_booking_item_id_booking_items_id_fk",
           "tableFrom": "booking_item_units",
+          "tableTo": "booking_items",
           "columnsFrom": [
             "booking_item_id"
           ],
-          "tableTo": "booking_items",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "booking_item_units_unit_id_units_id_fk": {
           "name": "booking_item_units_unit_id_units_id_fk",
           "tableFrom": "booking_item_units",
+          "tableTo": "units",
           "columnsFrom": [
             "unit_id"
           ],
-          "tableTo": "units",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "booking_item_units_unit_event_date": {
           "name": "booking_item_units_unit_event_date",
+          "nullsNotDistinct": false,
           "columns": [
             "unit_id",
             "event_date"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -507,41 +507,41 @@
         "booking_items_booking_id_bookings_id_fk": {
           "name": "booking_items_booking_id_bookings_id_fk",
           "tableFrom": "booking_items",
+          "tableTo": "bookings",
           "columnsFrom": [
             "booking_id"
           ],
-          "tableTo": "bookings",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "booking_items_catalog_item_id_catalog_items_id_fk": {
           "name": "booking_items_catalog_item_id_catalog_items_id_fk",
           "tableFrom": "booking_items",
+          "tableTo": "catalog_items",
           "columnsFrom": [
             "catalog_item_id"
           ],
-          "tableTo": "catalog_items",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "booking_items_unit_id_units_id_fk": {
           "name": "booking_items_unit_id_units_id_fk",
           "tableFrom": "booking_items",
+          "tableTo": "units",
           "columnsFrom": [
             "unit_id"
           ],
-          "tableTo": "units",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -677,25 +677,25 @@
         "bookings_delivery_zone_id_delivery_zones_id_fk": {
           "name": "bookings_delivery_zone_id_delivery_zones_id_fk",
           "tableFrom": "bookings",
+          "tableTo": "delivery_zones",
           "columnsFrom": [
             "delivery_zone_id"
           ],
-          "tableTo": "delivery_zones",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "bookings_idempotency_key_unique": {
           "name": "bookings_idempotency_key_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "idempotency_key"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -916,32 +916,32 @@
         "review_requests_booking_id_bookings_id_fk": {
           "name": "review_requests_booking_id_bookings_id_fk",
           "tableFrom": "review_requests",
+          "tableTo": "bookings",
           "columnsFrom": [
             "booking_id"
           ],
-          "tableTo": "bookings",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "review_requests_booking_id_unique": {
           "name": "review_requests_booking_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "booking_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "review_requests_token_hash_unique": {
           "name": "review_requests_token_hash_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -1050,38 +1050,38 @@
         "reviews_booking_id_bookings_id_fk": {
           "name": "reviews_booking_id_bookings_id_fk",
           "tableFrom": "reviews",
+          "tableTo": "bookings",
           "columnsFrom": [
             "booking_id"
           ],
-          "tableTo": "bookings",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "reviews_review_request_id_review_requests_id_fk": {
           "name": "reviews_review_request_id_review_requests_id_fk",
           "tableFrom": "reviews",
+          "tableTo": "review_requests",
           "columnsFrom": [
             "review_request_id"
           ],
-          "tableTo": "review_requests",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "reviews_review_request_id_unique": {
           "name": "reviews_review_request_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "review_request_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -1129,6 +1129,10 @@
         "reviews_display_name_length": {
           "name": "reviews_display_name_length",
           "value": "char_length(\"reviews\".\"display_name\") between 1 and 60"
+        },
+        "reviews_rating_range": {
+          "name": "reviews_rating_range",
+          "value": "\"reviews\".\"rating\" between 1 and 5"
         }
       },
       "isRLSEnabled": true
@@ -1370,28 +1374,28 @@
         "staff_roles_staff_account_id_staff_accounts_id_fk": {
           "name": "staff_roles_staff_account_id_staff_accounts_id_fk",
           "tableFrom": "staff_roles",
+          "tableTo": "staff_accounts",
           "columnsFrom": [
             "staff_account_id"
           ],
-          "tableTo": "staff_accounts",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "staff_roles_role_roles_key_fk": {
           "name": "staff_roles_role_roles_key_fk",
           "tableFrom": "staff_roles",
+          "tableTo": "roles",
           "columnsFrom": [
             "role"
           ],
-          "tableTo": "roles",
           "columnsTo": [
             "key"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1497,11 +1501,11 @@
       "uniqueConstraints": {
         "content_section_key_locale_unique": {
           "name": "content_section_key_locale_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "section_key",
             "locale"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -1614,10 +1618,10 @@
       "uniqueConstraints": {
         "settings_key_unique": {
           "name": "settings_key_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "key"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -1727,15 +1731,15 @@
         "invoices_booking_id_bookings_id_fk": {
           "name": "invoices_booking_id_bookings_id_fk",
           "tableFrom": "invoices",
+          "tableTo": "bookings",
           "columnsFrom": [
             "booking_id"
           ],
-          "tableTo": "bookings",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1848,15 +1852,15 @@
         "quotes_booking_id_bookings_id_fk": {
           "name": "quotes_booking_id_bookings_id_fk",
           "tableFrom": "quotes",
+          "tableTo": "bookings",
           "columnsFrom": [
             "booking_id"
           ],
-          "tableTo": "bookings",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1971,25 +1975,25 @@
         "receipts_invoice_id_invoices_id_fk": {
           "name": "receipts_invoice_id_invoices_id_fk",
           "tableFrom": "receipts",
+          "tableTo": "invoices",
           "columnsFrom": [
             "invoice_id"
           ],
-          "tableTo": "invoices",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "receipts_one_per_invoice": {
           "name": "receipts_one_per_invoice",
+          "nullsNotDistinct": false,
           "columns": [
             "invoice_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -2048,15 +2052,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
+            "type": "always",
             "name": "events_log_id_seq",
+            "schema": "public",
             "increment": "1",
+            "startWith": "1",
             "minValue": "1",
             "maxValue": "9223372036854775807",
-            "startWith": "1",
             "cache": "1",
-            "cycle": false,
-            "schema": "public",
-            "type": "always"
+            "cycle": false
           }
         },
         "occurred_at": {
@@ -2185,39 +2189,39 @@
         "promotion_items_promotion_id_promotions_id_fk": {
           "name": "promotion_items_promotion_id_promotions_id_fk",
           "tableFrom": "promotion_items",
+          "tableTo": "promotions",
           "columnsFrom": [
             "promotion_id"
           ],
-          "tableTo": "promotions",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "promotion_items_catalog_item_id_catalog_items_id_fk": {
           "name": "promotion_items_catalog_item_id_catalog_items_id_fk",
           "tableFrom": "promotion_items",
+          "tableTo": "catalog_items",
           "columnsFrom": [
             "catalog_item_id"
           ],
-          "tableTo": "catalog_items",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "promotion_items_promotion_catalog_item": {
           "name": "promotion_items_promotion_catalog_item",
+          "nullsNotDistinct": false,
           "columns": [
             "promotion_id",
             "catalog_item_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -2464,25 +2468,25 @@
         "email_outbox_booking_id_bookings_id_fk": {
           "name": "email_outbox_booking_id_bookings_id_fk",
           "tableFrom": "email_outbox",
+          "tableTo": "bookings",
           "columnsFrom": [
             "booking_id"
           ],
-          "tableTo": "bookings",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "email_outbox_idempotency_key_unique": {
           "name": "email_outbox_idempotency_key_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "idempotency_key"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -2592,10 +2596,10 @@
     }
   },
   "schemas": {},
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

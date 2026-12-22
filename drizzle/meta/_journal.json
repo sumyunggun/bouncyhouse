@@ -236,8 +236,29 @@
     {
       "idx": 33,
       "version": "7",
-      "when": 1797933269237,
-      "tag": "0033_claim_units_only_in_submit_booking",
+      "when": 1797933755478,
+      "tag": "0033_reviews_rating_range",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797933762575,
+      "tag": "0034_claim_units_only_in_submit_booking",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797933762947,
+      "tag": "0035_save_promotion",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797933763319,
+      "tag": "0036_last_admin_guard",
       "breakpoints": true
     }
   ]
