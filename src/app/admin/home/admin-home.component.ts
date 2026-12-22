@@ -3,12 +3,12 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { AdminBookingsService, Booking } from '../data/admin-bookings.service';
 import { AdminInquiriesService } from '../data/admin-inquiries.service';
+import { AdminReview, AdminReviewsService } from '../data/admin-reviews.service';
 import { Invoice } from '../data/invoice';
 import { InvoicesService } from '../data/invoices.service';
 import { formatRand } from '../data/money';
 import { Quote } from '../data/quote';
 import { QuotesService } from '../data/quotes.service';
-import { SAMPLE_REVIEWS } from '../data/reviews.data';
 import {
   bookingsWithinDays,
   openInquiries,
@@ -24,6 +24,7 @@ type AdminSummaryState =
   | { status: 'error' }
   | { status: 'ready'; bookingsThisWeek: number; upcomingBookings: Booking[]; openInquiries: number };
 
+type ReviewsState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; reviews: AdminReview[] };
 
 type QuotesState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; quotes: Quote[] };
 
@@ -33,8 +34,9 @@ type InvoicesState = { status: 'loading' } | { status: 'error' } | { status: 're
 // current Staff Account holds, in the order set by panelsForRoles. The Admin
 // panel's Booking and Inquiry figures are read from the database, and so
 // are the Quote KPIs, read only for a Staff Account holding Accounting, and
-// the unpaid-Invoice KPIs, read for Admin and Accounting; the Content
-// Writer panel still shows sample rows.
+// the unpaid-Invoice KPIs, read for Admin and Accounting; and the
+// Content Writer panel lists the pending Reviews, read only for a Staff
+// Account holding Content Writer.
 @Component({
   selector: 'app-admin-home',
   imports: [RouterLink],
@@ -48,6 +50,8 @@ export class AdminHomeComponent {
   private readonly inquiriesService = inject(AdminInquiriesService);
   private readonly quotesService = inject(QuotesService);
   private readonly invoicesService = inject(InvoicesService);
+  private readonly reviewsService = inject(AdminReviewsService);
+  private reviewsLoaded = false;
   private quotesLoaded = false;
   private invoicesLoaded = false;
   readonly rand = formatRand;
@@ -68,7 +72,11 @@ export class AdminHomeComponent {
     const state = this.quotes();
     return state.status === 'ready' ? openQuotes(state.quotes) : null;
   });
-  readonly pendingReviews = pendingReviews(SAMPLE_REVIEWS);
+  readonly reviews = signal<ReviewsState>({ status: 'loading' });
+  readonly pendingReviews = computed(() => {
+    const state = this.reviews();
+    return state.status === 'ready' ? pendingReviews(state.reviews) : null;
+  });
 
   constructor() {
     effect(() => {
@@ -81,6 +89,12 @@ export class AdminHomeComponent {
       if ((panels.includes('admin') || panels.includes('accounting')) && !this.invoicesLoaded) {
         this.invoicesLoaded = true;
         void this.loadInvoices();
+      }
+    });
+    effect(() => {
+      if (this.panels().includes('content_writer') && !this.reviewsLoaded) {
+        this.reviewsLoaded = true;
+        void this.loadReviews();
       }
     });
     effect(() => {
@@ -115,6 +129,15 @@ export class AdminHomeComponent {
       this.invoices.set({ status: 'ready', invoices: await this.invoicesService.list({ includeInactive: false }) });
     } catch {
       this.invoices.set({ status: 'error' });
+    }
+  }
+
+  async loadReviews(): Promise<void> {
+    this.reviews.set({ status: 'loading' });
+    try {
+      this.reviews.set({ status: 'ready', reviews: await this.reviewsService.list({ status: 'pending' }) });
+    } catch {
+      this.reviews.set({ status: 'error' });
     }
   }
 

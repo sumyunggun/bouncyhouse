@@ -1,6 +1,5 @@
 import { Invoice } from '../data/invoice';
 import { Quote } from '../data/quote';
-import { ReviewRow } from '../data/reviews.data';
 
 export interface RowsAndTotal<T> {
   rows: T[];
@@ -32,7 +31,7 @@ export function openQuotes<T extends Pick<Quote, 'amount' | 'status'>>(quotes: r
   return withTotal(quotes.filter((quote) => OPEN_QUOTE_STATUSES.includes(quote.status)));
 }
 
-export function pendingReviews<T extends ReviewRow>(reviews: readonly T[]): T[] {
+export function pendingReviews<T extends { status: string }>(reviews: readonly T[]): T[] {
   return reviews.filter((review) => review.status === 'pending');
 }
 

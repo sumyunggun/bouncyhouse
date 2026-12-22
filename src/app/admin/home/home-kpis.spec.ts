@@ -41,12 +41,12 @@ describe('home KPIs', () => {
   describe('pendingReviews', () => {
     it('returns only Reviews awaiting approval', () => {
       const result = pendingReviews([
-        { reviewerName: 'A', rating: 5, snippet: '', status: 'pending' },
-        { reviewerName: 'B', rating: 4, snippet: '', status: 'approved' },
-        { reviewerName: 'C', rating: 2, snippet: '', status: 'rejected' },
-        { reviewerName: 'D', rating: 3, snippet: '', status: 'pending' },
+        { id: 'A', status: 'pending' },
+        { id: 'B', status: 'approved' },
+        { id: 'C', status: 'rejected' },
+        { id: 'D', status: 'pending' },
       ]);
-      expect(result.map((review) => review.reviewerName)).toEqual(['A', 'D']);
+      expect(result.map((review) => review.id)).toEqual(['A', 'D']);
     });
   });
 
