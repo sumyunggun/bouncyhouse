@@ -346,6 +346,7 @@ features:
       - Models the landing-images Storage bucket as tests/rls/content.test.ts asserts it: who may upload and remove, the object name pattern, the type and size limits, and public URLs.
       - Answers my_notifications() and set_my_notifications() for the signed-in Staff Account as tests/rls/staff-notifications.test.ts asserts them.
       - Models review_requests (Admin reads, nobody writes) and the review_link_greeting and submit_review functions as tests/rls/review-link.test.ts asserts them; withReviewLink adds a Booking and a usable link for a token.
+      - Answers save_promotion() as tests/rls/promotions.test.ts asserts it: the Promotion and its link changes all or nothing, under the caller's rights.
       - A feature that needs a new table adds it to this store and access model; there is never a second fake.
     tests: []
     screenshots: []
@@ -495,13 +496,14 @@ features:
     behaviour:
       - Lists active Promotions with their percentage off, Catalog Items, start, end and whether each is Live, Scheduled or Ended; inactive ones show under "Show inactive".
       - Creates and edits a Promotion; a name, a whole percentage from 1 to 100, a start and a later end, and at least one active Catalog Item are required.
+      - Saves a Promotion and its Catalog Items in one save_promotion() call, so a failed save changes nothing.
       - Removing a Catalog Item from a Promotion deactivates its link; adding it back reactivates the same link.
       - Deactivates a Promotion, ending its discount at once, and reactivates it from "Show inactive".
       - Reports why a load or save failed and keeps the form open.
     tests:
       - src/app/admin/promotions/promotions.component.spec.ts
     screenshots: []
-    tickets: [55]
+    tickets: [55, 59]
     status: in-progress
 
   - id: admin-staff
@@ -714,6 +716,7 @@ features:
       - tests/rls runs against a throwaway postgres:17 and asserts the access matrix that core/testing/fake-supabase.ts mirrors.
       - db/seed/ holds the Delivery Zone and Catalog Item seed scripts.
       - The public reads only live Promotions (active, starts_at <= now() < ends_at); effective_price() prices a Catalog Item at its largest live percentage off, and submit_booking() records that price on each Booking Item.
+      - save_promotion() (SECURITY INVOKER, executable by authenticated and service_role) creates or edits a Promotion and sets its active Catalog Item links in one transaction; links are deactivated or reactivated, never deleted, and only Admin's row-level security lets it write.
       - item_availability(date) (SECURITY DEFINER, executable by anon, authenticated and service_role) returns per active Catalog Item only whether it tracks Units and how many active Units are free that day; it refuses dates before today or over two years ahead with a fixed message, and the public still cannot read booking_item_units.
     tests:
       - tests/rls/matrix.test.ts

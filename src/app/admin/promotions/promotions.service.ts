@@ -7,7 +7,7 @@ import { updateRow } from '../data/update-row';
 // promotions and promotion_items, and nobody else write them. A Promotion
 // is never deleted; it is deactivated. Its Catalog Items are its active
 // promotion_items rows: removing an item deactivates its row, adding it
-// back reactivates that row.
+// back reactivates that row. save_promotion() makes those changes.
 
 export interface Promotion {
   id: string;
@@ -80,61 +80,24 @@ export class PromotionsService {
     };
   }
 
-  async create(input: PromotionInput): Promise<void> {
-    const { data, error } = await this.supabaseService.client
-      .from('promotions')
-      .insert(this.columns(input))
-      .select('id')
-      .single();
-    if (error) {
-      throw new Error(error.message);
-    }
-    await this.link((data as { id: string }).id, input.catalogItemIds, []);
-  }
-
-  async update(id: string, input: PromotionInput): Promise<void> {
-    await updateRow(this.supabaseService.client, 'promotions', id, this.columns(input));
-    const { data, error } = await this.supabaseService.client
-      .from('promotion_items')
-      .select('id, catalog_item_id, is_active')
-      .eq('promotion_id', id);
-    if (error) {
-      throw new Error(error.message);
-    }
-    await this.link(id, input.catalogItemIds, (data ?? []) as LinkRow[]);
-  }
-
-  async setActive(id: string, isActive: boolean): Promise<void> {
-    await updateRow(this.supabaseService.client, 'promotions', id, { is_active: isActive });
-  }
-
-  private columns(input: PromotionInput): Record<string, unknown> {
-    return {
+  // Creates a Promotion (id null) or edits one, with its Catalog Items,
+  // in one database call: save_promotion() (migration save_promotion)
+  // saves all of it or nothing.
+  async save(id: string | null, input: PromotionInput): Promise<void> {
+    const { error } = await this.supabaseService.client.rpc('save_promotion', {
       name: input.name,
       percent_off: input.percentOff,
       starts_at: input.startsAt,
       ends_at: input.endsAt,
-    };
-  }
-
-  // Makes the Promotion's active links exactly the chosen Catalog Items,
-  // reusing an existing row for an item rather than adding a second.
-  private async link(promotionId: string, chosen: string[], existing: LinkRow[]): Promise<void> {
-    for (const row of existing) {
-      const wanted = chosen.includes(row.catalog_item_id);
-      if (wanted !== row.is_active) {
-        await updateRow(this.supabaseService.client, 'promotion_items', row.id, { is_active: wanted });
-      }
-    }
-    const added = chosen.filter((itemId) => !existing.some((row) => row.catalog_item_id === itemId));
-    if (added.length === 0) {
-      return;
-    }
-    const { error } = await this.supabaseService.client
-      .from('promotion_items')
-      .insert(added.map((itemId) => ({ promotion_id: promotionId, catalog_item_id: itemId })));
+      catalog_item_ids: input.catalogItemIds,
+      promotion_id: id,
+    });
     if (error) {
       throw new Error(error.message);
     }
+  }
+
+  async setActive(id: string, isActive: boolean): Promise<void> {
+    await updateRow(this.supabaseService.client, 'promotions', id, { is_active: isActive });
   }
 }

@@ -232,6 +232,13 @@
       "when": 1797913970244,
       "tag": "0032_review_link",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797933299664,
+      "tag": "0033_save_promotion",
+      "breakpoints": true
     }
   ]
 }

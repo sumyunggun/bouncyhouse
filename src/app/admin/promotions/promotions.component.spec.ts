@@ -229,6 +229,32 @@ describe('PromotionsComponent', () => {
     expect(field<HTMLInputElement>('name').value).toBe('Deal');
   });
 
+  it('saves nothing of a new Promotion when its Catalog Items cannot be saved', async () => {
+    await open();
+    await press('Add Promotion');
+    fill({ name: 'Deal', percentOff: '10', startsAt: localInput(HOUR), endsAt: localInput(2 * HOUR) });
+    setItem(FRIDGE, true);
+    supabase.failingTables.add('promotion_items');
+    await save();
+    expect(text(root.querySelector('[role="alert"]'))).toBe('Could not save the Promotion: connection lost');
+    expect(supabase.tables.promotions.some((promotion) => promotion['name'] === 'Deal')).toBeFalse();
+  });
+
+  it('leaves an edited Promotion as it was when its Catalog Items cannot be saved', async () => {
+    await open();
+    await press('Edit', row('Weekend rate')!);
+    fill({ percentOff: '25' });
+    setItem(CASTLE, false);
+    supabase.failingTables.add('promotion_items');
+    await save();
+    expect(text(root.querySelector('[role="alert"]'))).toBe('Could not save the Promotion: connection lost');
+    expect(supabase.tables.promotions.find((promotion) => promotion['id'] === 'p-live')!['percent_off']).toBe(20);
+    expect(links('p-live')).toEqual([
+      [CASTLE, true],
+      [FRIDGE, true],
+    ]);
+  });
+
   it('shows a load failure', async () => {
     const fake = seeded();
     fake.failingTables.add('promotions');
