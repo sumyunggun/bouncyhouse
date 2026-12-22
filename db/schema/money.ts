@@ -41,7 +41,7 @@ export const invoiceStatus = pgEnum('invoice_status', [
 // Invoice — a request for payment tied to a Booking, covering its deposit,
 // its balance, or the full amount, managed by Accounting.
 //
-// Money rules the database enforces (drizzle/0022): an Invoice is raised
+// Money rules the database enforces (drizzle/0025): an Invoice is raised
 // unpaid; only an unpaid Invoice may be edited or deactivated; it moves
 // unpaid -> paid -> manual_refund_recorded and never back; and at the end
 // of every transaction an Invoice is paid or refunded exactly when it has

@@ -31,7 +31,7 @@ const INVOICE_COLUMNS =
 
 // Reads and writes Invoices and their Receipts for the Invoices section
 // and the admin home. Row-level security decides who may (Admin and
-// Accounting); the database's money rules (drizzle/0022) decide what may
+// Accounting); the database's money rules (drizzle/0025) decide what may
 // change: only an unpaid Invoice is edited or deactivated, and paying or
 // refunding goes through mark_invoice_paid() and record_manual_refund(),
 // each one transaction. Nothing is deleted.

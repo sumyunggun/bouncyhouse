@@ -22,6 +22,24 @@ const LONG: PricedCatalogItem = {
   kind: 'bar_service',
 };
 
+// A single card on its own that lets the Customer add its item, with
+// every item it emits pushed onto picked.
+function renderAddable(picked: PricedCatalogItem[]): HTMLElement {
+  const single = TestBed.createComponent(CatalogItemCardComponent);
+  single.componentRef.setInput('item', SHORT);
+  single.componentRef.setInput('addable', true);
+  single.componentInstance.add.subscribe((item: PricedCatalogItem) => picked.push(item));
+  single.detectChanges();
+  return single.nativeElement as HTMLElement;
+}
+
+// What a click at the centre of the element lands on.
+function elementAtCentreOf(el: HTMLElement): Element | null {
+  el.scrollIntoView({ block: 'center', inline: 'center' });
+  const r = el.getBoundingClientRect();
+  return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+}
+
 @Component({
   imports: [CatalogItemCardComponent],
   template: `
@@ -88,12 +106,7 @@ describe('CatalogItemCardComponent', () => {
 
   it('offers to add the item to the Booking instead where the page lets Customers pick items', () => {
     const picked: PricedCatalogItem[] = [];
-    const single = TestBed.createComponent(CatalogItemCardComponent);
-    single.componentRef.setInput('item', SHORT);
-    single.componentRef.setInput('addable', true);
-    single.componentInstance.add.subscribe((item: PricedCatalogItem) => picked.push(item));
-    single.detectChanges();
-    const root = single.nativeElement as HTMLElement;
+    const root = renderAddable(picked);
 
     expect(root.querySelector('a.action')).toBeNull();
     const button = root.querySelector('button.action') as HTMLButtonElement;
@@ -107,28 +120,17 @@ describe('CatalogItemCardComponent', () => {
     const parts = ['img', '.name', '.price', '.description', '.tag'];
     for (const part of parts) {
       const el = cards[0].querySelector(part) as HTMLElement;
-      el.scrollIntoView({ block: 'center', inline: 'center' });
-      const r = el.getBoundingClientRect();
-      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      expect(hit).toBe(cards[0].querySelector('a.action'));
+      expect(elementAtCentreOf(el)).toBe(cards[0].querySelector('a.action'));
     }
   });
 
   it('emits add once for a click on the card body or on the button', () => {
-    const picked: CatalogItem[] = [];
-    const single = TestBed.createComponent(CatalogItemCardComponent);
-    single.componentRef.setInput('item', SHORT);
-    single.componentRef.setInput('addable', true);
-    single.componentInstance.add.subscribe((item: CatalogItem) => picked.push(item));
-    single.detectChanges();
-    const root = single.nativeElement as HTMLElement;
+    const picked: PricedCatalogItem[] = [];
+    const root = renderAddable(picked);
     const buttons = root.querySelectorAll('button, a, [tabindex]');
     expect(buttons.length).toBe(1);
     const body = root.querySelector('.description') as HTMLElement;
-    body.scrollIntoView({ block: 'center', inline: 'center' });
-    const r = body.getBoundingClientRect();
-    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) as HTMLElement;
-    hit.click();
+    (elementAtCentreOf(body) as HTMLElement).click();
     expect(picked.length).toBe(1);
     (buttons[0] as HTMLElement).click();
     expect(picked.length).toBe(2);
