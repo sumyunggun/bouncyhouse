@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { AuthService } from './auth.service';
+import { AuthService, ROLE_REFRESH_MIN_INTERVAL_MS } from './auth.service';
 import { SupabaseService } from './supabase.service';
 import { FakeStaffAccount, FakeSupabase } from './testing/fake-supabase';
 
@@ -193,5 +193,96 @@ describe('AuthService', () => {
     supabase.expireSession();
     expect(auth.signedIn()).toBe(false);
     expect(auth.roles()).toEqual([]);
+  });
+
+  describe('refreshRoles', () => {
+    const account = (): FakeStaffAccount => ({
+      id: 'u-refresh',
+      email: 'refresh@example.com',
+      password: 'right-pass',
+      roles: ['admin', 'accounting'],
+    });
+
+    function open(accounts: FakeStaffAccount[], minGapMs = 0) {
+      const supabase = new FakeSupabase(accounts).signInAs(accounts[0].email);
+      TestBed.configureTestingModule({
+        providers: [supabase.provider(), { provide: ROLE_REFRESH_MIN_INTERVAL_MS, useValue: minGapMs }],
+      });
+      return { supabase, auth: TestBed.inject(AuthService) };
+    }
+
+    it('drops a Role revoked since sign-in', async () => {
+      const [acct] = [account()];
+      const { auth } = open([acct]);
+      await auth.whenReady();
+      acct.roles = ['accounting'];
+      await auth.refreshRoles();
+      expect([...auth.roles()]).toEqual(['accounting']);
+    });
+
+    it('picks up a Role granted since sign-in', async () => {
+      const [acct] = [account()];
+      const { auth } = open([acct]);
+      await auth.whenReady();
+      acct.roles = ['admin', 'content_writer', 'accounting'];
+      await auth.refreshRoles();
+      expect([...auth.roles()]).toEqual(['admin', 'content_writer', 'accounting']);
+    });
+
+    it('keeps the Roles held when the read fails', async () => {
+      const { auth, supabase } = open([account()]);
+      await auth.whenReady();
+      supabase.rolesQueryFails = true;
+      await auth.refreshRoles();
+      expect(auth.signedIn()).toBe(true);
+      expect([...auth.roles()]).toEqual(['admin', 'accounting']);
+    });
+
+    it('leaves the Roles object untouched when nothing changed', async () => {
+      const { auth } = open([account()]);
+      await auth.whenReady();
+      const before = auth.roles();
+      await auth.refreshRoles();
+      expect(auth.roles()).toBe(before);
+    });
+
+    it('shares one read between overlapping refreshes', async () => {
+      const { auth, supabase } = open([account()]);
+      await auth.whenReady();
+      const before = supabase.rolesQueryCount;
+      await Promise.all([auth.refreshRoles(), auth.refreshRoles(), auth.refreshRoles()]);
+      expect(supabase.rolesQueryCount - before).toBe(1);
+    });
+
+    it('skips a read inside the throttle window and reads again after it', async () => {
+      let now = 1_000_000;
+      spyOn(Date, 'now').and.callFake(() => now);
+      const { auth, supabase } = open([account()], 5000);
+      await auth.whenReady();
+      const before = supabase.rolesQueryCount;
+      now += 1000;
+      await auth.refreshRoles();
+      expect(supabase.rolesQueryCount - before).toBe(0);
+      now += 5000;
+      await auth.refreshRoles();
+      expect(supabase.rolesQueryCount - before).toBe(1);
+    });
+
+    it('does nothing for a signed-out visitor', async () => {
+      TestBed.configureTestingModule({ providers: [new FakeSupabase().provider()] });
+      const auth = TestBed.inject(AuthService);
+      await auth.refreshRoles();
+      expect(auth.signedIn()).toBe(false);
+    });
+
+    it('re-reads when the tab regains focus', async () => {
+      const [acct] = [account()];
+      const { auth } = open([acct]);
+      await auth.whenReady();
+      acct.roles = ['accounting'];
+      window.dispatchEvent(new Event('focus'));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect([...auth.roles()]).toEqual(['accounting']);
+    });
   });
 });

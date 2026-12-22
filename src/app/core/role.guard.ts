@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateChildFn, CanActivateFn, Router } from '@angular/router';
 import { AuthService } from './auth.service';
 import { ADMIN_HOME_PATH, NO_STAFF_ACCESS_PATH, STAFF_SIGN_IN_PATH } from './staff-paths';
 
@@ -36,4 +36,21 @@ export const noStaffAccessGuard: CanActivateFn = async () => {
     return router.createUrlTree([STAFF_SIGN_IN_PATH]);
   }
   return authService.roles().length === 0 ? true : router.createUrlTree([ADMIN_HOME_PATH]);
+};
+
+// Runs before each navigation between admin pages: re-reads the signed-in
+// Staff Account's Roles (throttled, see AuthService.refreshRoles) so a
+// revoked Role stops opening its section, and sends an account left with
+// no staff Role to the no-access page. The section guards that follow see
+// the fresh Roles. A failed read leaves the current Roles in place.
+export const refreshRolesGuard: CanActivateChildFn = async () => {
+  const authService = inject(AuthService);
+  const router = inject(Router);
+
+  await authService.refreshRoles();
+
+  if (!authService.signedIn()) {
+    return router.createUrlTree([STAFF_SIGN_IN_PATH]);
+  }
+  return authService.roles().length === 0 ? router.createUrlTree([NO_STAFF_ACCESS_PATH]) : true;
 };

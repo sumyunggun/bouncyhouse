@@ -2,8 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { AdminShellComponent } from './admin-shell.component';
-import { ALL_ROLES, AuthService, Role } from '../../core/auth.service';
-import { FakeSupabase } from '../../core/testing/fake-supabase';
+import { ALL_ROLES, AuthService, ROLE_REFRESH_MIN_INTERVAL_MS, Role } from '../../core/auth.service';
+import { FakeStaffAccount, FakeSupabase } from '../../core/testing/fake-supabase';
 
 describe('AdminShellComponent', () => {
   let component: AdminShellComponent;
@@ -126,5 +126,70 @@ describe('AdminShellComponent', () => {
     fixture.detectChanges();
 
     expect(navigate).toHaveBeenCalledWith('/admin/sign-in');
+  });
+
+  describe('when Roles change while the shell is open', () => {
+    async function openWith(acct: FakeStaffAccount) {
+      supabase = new FakeSupabase([acct]).signInAs(acct.email);
+      TestBed.configureTestingModule({
+        imports: [AdminShellComponent],
+        providers: [
+          provideRouter([{ path: '**', component: AdminShellComponent }]),
+          supabase.provider(),
+          { provide: ROLE_REFRESH_MIN_INTERVAL_MS, useValue: 0 },
+        ],
+      });
+      const auth = TestBed.inject(AuthService);
+      await auth.whenReady();
+      fixture = TestBed.createComponent(AdminShellComponent);
+      fixture.detectChanges();
+      return auth;
+    }
+
+    const navLabels = () =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('nav li a')).map((a) =>
+        a.textContent?.trim(),
+      );
+
+    it('removes a revoked Role’s sections from the nav', async () => {
+      const acct: FakeStaffAccount = { id: 'u1', email: 'a@example.com', password: 'x', roles: ['admin', 'accounting'] };
+      const auth = await openWith(acct);
+      expect(navLabels()).toContain('Staff');
+      acct.roles = ['accounting'];
+      await auth.refreshRoles();
+      fixture.detectChanges();
+      expect(navLabels()).not.toContain('Staff');
+      expect(navLabels()).toContain('Quotes');
+    });
+
+    it('adds a granted Role’s sections to the nav', async () => {
+      const acct: FakeStaffAccount = { id: 'u1', email: 'a@example.com', password: 'x', roles: ['accounting'] };
+      const auth = await openWith(acct);
+      acct.roles = ['accounting', 'content_writer'];
+      await auth.refreshRoles();
+      fixture.detectChanges();
+      expect(navLabels()).toContain('Content');
+    });
+
+    it('sends the person to no-access when every Role is revoked', async () => {
+      const acct: FakeStaffAccount = { id: 'u1', email: 'a@example.com', password: 'x', roles: ['admin'] };
+      const auth = await openWith(acct);
+      acct.roles = [];
+      await auth.refreshRoles();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(TestBed.inject(Router).url).toBe('/admin/no-access');
+    });
+
+    it('moves the person off a section whose Role was revoked', async () => {
+      const acct: FakeStaffAccount = { id: 'u1', email: 'a@example.com', password: 'x', roles: ['admin', 'accounting'] };
+      const auth = await openWith(acct);
+      await TestBed.inject(Router).navigateByUrl('/admin/staff');
+      acct.roles = ['accounting'];
+      await auth.refreshRoles();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(TestBed.inject(Router).url).toBe('/admin');
+    });
   });
 });
