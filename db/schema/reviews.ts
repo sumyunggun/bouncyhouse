@@ -54,6 +54,9 @@ export const reviewRequests = pgTable(
 // (review_request_id, unique, so one link gives at most one Review) and
 // the name they chose to show, if any. Reviews Admin enters by hand have
 // neither.
+//
+// rating is optional; when given it is a whole number from 1 to 5, the
+// range the review form offers and submit_review() accepts.
 export const reviews = pgTable(
   'reviews',
   {
@@ -72,6 +75,7 @@ export const reviews = pgTable(
   },
   (table) => [
     check('reviews_display_name_length', sql`char_length(${table.displayName}) between 1 and 60`),
+    check('reviews_rating_range', sql`${table.rating} between 1 and 5`),
     pgPolicy('reviews_public_select_approved', {
       for: 'select',
       to: publicRoles,

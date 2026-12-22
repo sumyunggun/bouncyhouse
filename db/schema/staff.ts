@@ -69,6 +69,10 @@ export const staffAccounts = pgTable(
 // A signed-in user may read their own rows for the Roles they hold (the app
 // needs its Roles): public.held_roles() (drizzle/0011) leaves out inactive
 // rows, every row of an inactive Staff Account, and Roles inactive in roles.
+//
+// There is always an active Admin: an active admin row on an active Staff
+// Account. The keep_an_admin triggers (migration db_guards) refuse any
+// change to either table that would leave none, whoever makes it.
 export const staffRoles = pgTable(
   'staff_roles',
   {

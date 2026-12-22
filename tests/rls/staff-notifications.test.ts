@@ -127,6 +127,10 @@ describe('who is notified', () => {
   test('a deactivated Staff Account is not notified, even when opted in', async () => {
     const to = await as(db.sql, 'anon', async (tx) => {
       await setPreference(tx, ID.writer, true);
+      // The last active Admin cannot be deactivated, so another one, opted
+      // out, stays.
+      await asSuperuser(tx, () => tx`insert into staff_roles (staff_account_id, role) values (${ID.staffLeaf}, 'admin')`);
+      await setPreference(tx, ID.staffLeaf, false);
       await asSuperuser(tx, () => tx`update staff_accounts set is_active = false where id in (${ID.writer}, ${ID.admin})`);
       await submitInquiry(tx, 'Inactive Account Inquiry');
       return recipients(tx, 'Inactive Account Inquiry');
