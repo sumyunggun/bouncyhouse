@@ -42,21 +42,27 @@
         <h2 class="step-title">Step {{ stepIndex() + 1 }} of {{ steps.length }}: {{ step.title }}</h2>
 
         @switch (step.key) {
-          @case ('date') {
-            <label>
-              Event date
-              <input
-                name="eventDate"
-                type="date"
-                [ngModel]="draft.eventDate()"
-                (ngModelChange)="draft.eventDate.set($event)"
-              />
-            </label>
+          @case ('when') {
+            @if (editingDate()) {
+              <label>
+                Event date
+                <input
+                  name="eventDate"
+                  type="date"
+                  [ngModel]="draft.eventDate()"
+                  (ngModelChange)="chooseDate($event)"
+                />
+              </label>
+            } @else {
+              <p class="chosen-date">
+                <span>Event date: <strong>{{ draft.eventDate() }}</strong></span>
+                <button type="button" class="pill pill-secondary" (click)="editingDate.set(true)">Change date</button>
+              </p>
+            }
             @if (errors()['eventDate']) {
               <p class="field-error">{{ errors()['eventDate'] }}</p>
             }
-          }
-          @case ('zone') {
+
             @if (zonesLoadError()) {
               <p class="field-error">Could not load delivery zones right now. Please try again shortly.</p>
             } @else {
@@ -138,6 +144,18 @@
               <p class="field-error" role="alert">{{ submitError() }}</p>
             }
           }
+        }
+
+        @if (showProblems() && availability.problems().length > 0) {
+          <div class="availability-problems" role="alert">
+            <p>Not everything in your booking is free on {{ draft.eventDate() }}:</p>
+            <ul>
+              @for (problem of availability.problems(); track problem.item.id) {
+                <li>{{ problemText(problem) }}</li>
+              }
+            </ul>
+            <a routerLink="/products">Change your items</a>
+          </div>
         }
 
         <div class="step-actions">

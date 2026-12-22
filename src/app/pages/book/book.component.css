@@ -90,3 +90,28 @@
 .form-card .step-actions .pill {
   margin-top: var(--space-8);
 }
+
+.chosen-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  margin: 0;
+}
+
+.availability-problems {
+  padding: var(--space-12);
+  border: 1px solid var(--brand-pink-deep);
+  color: var(--ink-black);
+}
+
+.availability-problems p,
+.availability-problems ul {
+  margin: 0 0 var(--space-8);
+}
+
+.availability-problems a {
+  color: var(--brand-pink-deep);
+  font-weight: 600;
+}

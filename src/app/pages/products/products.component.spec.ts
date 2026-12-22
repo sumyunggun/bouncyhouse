@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { FakeRow, FakeSupabase } from '../../core/testing/fake-supabase';
+import { daysAhead } from '../../core/testing/dates';
 import { ProductsComponent } from './products.component';
 import { BookingDraftService } from '../../core/booking-draft.service';
 
@@ -20,11 +21,12 @@ describe('ProductsComponent', () => {
   let fixture: ComponentFixture<ProductsComponent>;
   let el: HTMLElement;
 
-  async function render(supabase: FakeSupabase) {
+  async function render(supabase: FakeSupabase, before?: () => void) {
     await TestBed.configureTestingModule({
       imports: [ProductsComponent],
       providers: [provideRouter([]), supabase.provider()],
     }).compileComponents();
+    before?.();
     fixture = TestBed.createComponent(ProductsComponent);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -74,8 +76,25 @@ describe('ProductsComponent', () => {
     await settle();
   }
 
-  function continueLink(): HTMLAnchorElement | null {
-    return sidebar().querySelector('a[href="/book"]');
+  function continueButton(): HTMLButtonElement | null {
+    return [...sidebar().querySelectorAll('button')].find((button) => button.textContent?.includes('Continue')) ?? null;
+  }
+
+  async function chooseDate(date: string) {
+    const input = sidebar().querySelector('input[type="date"]') as HTMLInputElement;
+    input.value = date;
+    input.dispatchEvent(new Event('input'));
+    await settle();
+  }
+
+  function card(name: string): HTMLElement {
+    return [...el.querySelectorAll('app-catalog-item-card')].find(
+      (candidate) => candidate.querySelector('h3')?.textContent?.trim() === name,
+    ) as HTMLElement;
+  }
+
+  function flags(): string[] {
+    return [...sidebar().querySelectorAll('.line-flag')].map((flag) => flag.textContent?.trim() ?? '');
   }
 
   describe('building a Booking in the sidebar', () => {
@@ -83,7 +102,7 @@ describe('ProductsComponent', () => {
       await render(catalog());
       expect(sidebar().textContent).toContain('Nothing picked yet');
       expect(total()).toContain('0');
-      expect(continueLink()).toBeNull();
+      expect(continueButton()).toBeNull();
     });
 
     it('adds a Catalog Item from its card and shows the running total', async () => {
@@ -91,7 +110,7 @@ describe('ProductsComponent', () => {
       await add('Generator');
       expect(sidebarLines()).toEqual(['Generator × 1']);
       expect(total()).toContain('500');
-      expect(continueLink()?.textContent).toContain('Continue');
+      expect(continueButton()?.textContent).toContain('Continue');
     });
 
     it('counts the same item added again and adds it to the total', async () => {
@@ -115,7 +134,7 @@ describe('ProductsComponent', () => {
       (sidebar().querySelector('button[aria-label="Remove one Bar Service"]') as HTMLButtonElement).click();
       await settle();
       expect(sidebarLines()).toEqual([]);
-      expect(continueLink()).toBeNull();
+      expect(continueButton()).toBeNull();
     });
 
     it('adds the Delivery Zone fee to the total', async () => {
@@ -174,11 +193,125 @@ describe('ProductsComponent', () => {
 
     it('shows and keeps the event date', async () => {
       await render(catalog());
-      const input = sidebar().querySelector('input[type="date"]') as HTMLInputElement;
-      input.value = '2027-01-17';
-      input.dispatchEvent(new Event('input'));
+      await chooseDate(daysAhead(20));
+      expect(TestBed.inject(BookingDraftService).eventDate()).toBe(daysAhead(20));
+    });
+  });
+
+  describe('availability on the chosen date', () => {
+    const day = daysAhead(30);
+
+    // Two Generators, one already taken on `day`; the Bar Service and the
+    // third item have no Units, so they are never short.
+    function withUnits(): FakeSupabase {
+      const supabase = catalog().withRows('units', [
+        { id: 'gen-1', catalog_item_id: '2', label: 'Generator 1' },
+        { id: 'gen-2', catalog_item_id: '2', label: 'Generator 2' },
+      ]);
+      supabase.seed('booking_item_units', { booking_item_id: 'earlier', unit_id: 'gen-1', event_date: day });
+      return supabase;
+    }
+
+    it('asks for the date first and shows no counts until then', async () => {
+      await render(withUnits());
+      expect(sidebar().textContent).toContain('Choose your event date first');
+      expect(card('Generator').querySelector('.availability')).toBeNull();
+      await add('Generator');
+      expect(continueButton()?.disabled).toBeTrue();
+    });
+
+    it('shows how many are free once a date is chosen, and caps adding at that', async () => {
+      await render(withUnits());
+      await chooseDate(day);
+      expect(card('Generator').querySelector('.availability')?.textContent?.trim()).toBe('1 free on this date');
+      expect(card('Bar Service').querySelector('.availability')).toBeNull();
+
+      await add('Generator');
+      await add('Generator');
+      expect(sidebarLines()).toEqual(['Generator × 1']);
+      expect(card('Generator').querySelector('.availability')?.textContent?.trim()).toBe('All 1 free are in your booking');
+      expect((sidebar().querySelector('button[aria-label="Add one more Generator"]') as HTMLButtonElement).disabled).toBeTrue();
+      expect(continueButton()?.disabled).toBeFalse();
+    });
+
+    it('shows an item with nothing free as unavailable', async () => {
+      const supabase = withUnits();
+      supabase.seed('booking_item_units', { booking_item_id: 'earlier', unit_id: 'gen-2', event_date: day });
+      await render(supabase);
+      await chooseDate(day);
+      expect(card('Generator').querySelector('.availability')?.textContent?.trim()).toBe('Unavailable on this date');
+      expect((card('Generator').querySelector('button.action') as HTMLButtonElement).disabled).toBeTrue();
+      await add('Generator');
+      expect(sidebarLines()).toEqual([]);
+    });
+
+    it('flags picked items a new date cannot cover and holds back Continue until they are fixed', async () => {
+      await render(withUnits());
+      await chooseDate(daysAhead(31));
+      await add('Generator');
+      await add('Generator');
+      await add('Bar Service');
+      expect(flags()).toEqual([]);
+
+      await chooseDate(day);
+      expect(flags()).toEqual(['Only 1 free on this date']);
+      expect(sidebar().querySelector('li.flagged .line-name')?.textContent?.trim()).toBe('Generator × 2');
+      expect(continueButton()?.disabled).toBeTrue();
+      expect(sidebar().textContent).toContain('Change the date or remove the flagged items to continue.');
+
+      (sidebar().querySelector('button[aria-label="Remove one Generator"]') as HTMLButtonElement).click();
       await settle();
-      expect(TestBed.inject(BookingDraftService).eventDate()).toBe('2027-01-17');
+      expect(flags()).toEqual([]);
+      expect(continueButton()?.disabled).toBeFalse();
+    });
+
+    it('checks again on Continue and stays put when something has been booked meanwhile', async () => {
+      const supabase = withUnits();
+      await render(supabase);
+      const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+      await chooseDate(day);
+      await add('Generator');
+
+      supabase.seed('booking_item_units', { booking_item_id: 'meanwhile', unit_id: 'gen-2', event_date: day });
+      continueButton()!.click();
+      await settle();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(flags()).toEqual(['Not available on this date']);
+    });
+
+    it('goes on to the booking wizard when the date still covers everything', async () => {
+      await render(withUnits());
+      const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+      await chooseDate(day);
+      await add('Generator');
+      continueButton()!.click();
+      await settle();
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(String(navigate.calls.mostRecent().args[0])).toBe('/book');
+    });
+
+    it('refuses a date in the past or too far ahead', async () => {
+      await render(withUnits());
+      await add('Generator');
+      await chooseDate(daysAhead(-1));
+      expect(sidebar().textContent).toContain('Choose a date from today up to two years ahead.');
+      expect(continueButton()?.disabled).toBeTrue();
+    });
+
+    it('still lets the Customer continue when availability cannot be checked', async () => {
+      const supabase = withUnits();
+      supabase.failingFunctions.add('item_availability');
+      await render(supabase);
+      await chooseDate(day);
+      await add('Generator');
+      await add('Generator');
+      expect(sidebar().textContent).toContain('Could not check availability right now');
+      expect(continueButton()?.disabled).toBeFalse();
+    });
+
+    it('reads the counts for a date already chosen when the page opens', async () => {
+      await render(withUnits(), () => TestBed.inject(BookingDraftService).eventDate.set(day));
+      expect(card('Generator').querySelector('.availability')?.textContent?.trim()).toBe('1 free on this date');
     });
   });
 

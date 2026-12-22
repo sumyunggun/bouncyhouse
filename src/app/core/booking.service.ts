@@ -21,6 +21,12 @@ export interface BookingSubmission {
   idempotencyKey: string;
 }
 
+// submit_booking() refused the Booking because too few Units are free on
+// its date: something was booked since availability was last read.
+export class NotEnoughAvailableError extends Error {}
+
+const NOT_ENOUGH_AVAILABLE = 'Not enough available for that date';
+
 // Submits a Booking and its items through the database's submit_booking()
 // (drizzle/0019), which saves them together or not at all, snapshots each
 // item's effective price after any live Promotion (migration
@@ -45,6 +51,9 @@ export class BookingService {
       idempotency_key: booking.idempotencyKey,
     });
 
+    if (error?.message.includes(NOT_ENOUGH_AVAILABLE)) {
+      throw new NotEnoughAvailableError(error.message);
+    }
     if (error) {
       throw new Error(`Failed to submit Booking: ${error.message}`);
     }

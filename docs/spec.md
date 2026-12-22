@@ -47,8 +47,8 @@ The data model is the schema in [`db/schema/`](../db/schema/); the exact access 
 Resolved in [#9](https://github.com/sumyunggun/bouncyhouse/issues/9):
 
 - **Landing page**: full-screen hero with two CTAs ("Request a Booking", "Ask a question") + inline catalog showcase, then numbered sections: why us (including free Local delivery), event moods, the staffed bar, approved Reviews (hidden when there are none), how it works, and a seasonal promo. A footer with the delivery note shows on every public page. Persistent WhatsApp `wa.me` floating button on every page (pre-filled generic opener), alongside the forms, not replacing them ([#5](https://github.com/sumyunggun/bouncyhouse/issues/5)).
-- **Products page** (standalone): catalog grid + persistent sidebar (event date, delivery zone, running total) — this is where a Booking gets built up.
-- **Booking completion**: step wizard once items are selected — date → zone → contact details → submit.
+- **Products page** (standalone): catalog grid + persistent sidebar (event date, delivery zone, running total) — this is where a Booking gets built up. The event date comes first: once it is chosen, items with no free Unit that day show as unavailable and cannot be added, and adding stops at the free count ([#36](https://github.com/sumyunggun/bouncyhouse/issues/36)). The public learns free counts only, through `item_availability()`, never other customers' Bookings. This is advisory; `submit_booking()` refuses a Booking whose Units have gone since.
+- **Booking completion**: step wizard once items are selected — date (already chosen in the sidebar, shown and changeable) and zone → contact details → submit.
 - **Inquiry**: simple standalone form (no items required), reachable from the landing page CTA.
 
 Prototype (throwaway, not merged): `prototype/storefront-flow` branch, https://claude.ai/artifact/BRkAw6jT5vTnE6waRwDF64

@@ -3,9 +3,10 @@
     <p class="eyebrow headline-centered">The catalog</p>
     <h1 id="products-heading" class="headline headline-centered">See what we <em>hire.</em></h1>
     <p class="lede">
-      Pick what you need with each item's + button. Your booking builds up
-      alongside, with the running total. We'll confirm availability and
-      delivery with you before anything is final.
+      Choose your event date first to see what's free on the day, then pick
+      what you need with each item's + button. Your booking builds up
+      alongside, with the running total. We'll confirm delivery with you
+      before anything is final.
     </p>
 
     <div class="layout">
@@ -19,7 +20,13 @@
         } @else {
           <div class="card-grid">
             @for (item of items; track item.id) {
-              <app-catalog-item-card [item]="item" [addable]="true" (add)="draft.add($event)" />
+              <app-catalog-item-card
+                [item]="item"
+                [addable]="true"
+                [availabilityNote]="note(item.id)"
+                [canAdd]="availability.canAdd(item.id)"
+                (add)="addItem($event)"
+              />
             }
           </div>
         }

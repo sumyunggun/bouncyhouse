@@ -26,7 +26,14 @@ import {
 // does: all of them under the caller's insert rights, or none, each item
 // priced at its effective price. catalog_items carries the computed
 // column `effective_price`, worked out as public.effective_price() does
-// (migration effective_price_submit_booking). Promotion windows are
+// (migration effective_price_submit_booking). submit_booking() also
+// claims a free Unit per quantity for each item whose Catalog Item has
+// Units the caller can see, recording it in `booking_item_units`, and
+// refuses with "Not enough available for that date" when too few are
+// free. The `item_availability` function answers as migration
+// item_availability does: free Unit counts per active Catalog Item,
+// counted over every row whatever the caller may read, for dates from
+// today (UTC) up to two years ahead. Promotion windows are
 // read against the real clock (Date.now()). The `mark_invoice_paid` and
 // `record_manual_refund` functions, and the money rules on `invoices` and
 // `receipts`, answer as migration invoice_money_rules does. A failed
@@ -50,6 +57,7 @@ export type FakeRow = Record<string, unknown>;
 export type FakeTable =
   | 'bookings'
   | 'booking_items'
+  | 'booking_item_units'
   | 'inquiries'
   | 'delivery_zones'
   | 'quotes'
@@ -85,6 +93,7 @@ export class FakeSupabase {
   readonly tables: Record<FakeTable, FakeRow[]> = {
     bookings: [],
     booking_items: [],
+    booking_item_units: [],
     inquiries: [],
     delivery_zones: [],
     quotes: [],
@@ -107,6 +116,8 @@ export class FakeSupabase {
   storageFails = false;
   // Tables whose requests fail the way a dropped connection does.
   readonly failingTables = new Set<string>();
+  // Database functions whose calls fail the way a dropped connection does.
+  readonly failingFunctions = new Set<string>();
   private readonly listeners: AuthListener[] = [];
   private nextId = 1;
   private clock = Date.UTC(2026, 11, 1);
@@ -337,6 +348,9 @@ export class FakeSupabase {
     if (name === 'submit_booking') {
       return this.submitBooking(args);
     }
+    if (name === 'item_availability') {
+      return this.itemAvailability(args);
+    }
     if (name === 'mark_invoice_paid' || name === 'record_manual_refund') {
       return this.settleInvoice(name, args);
     }
@@ -386,11 +400,82 @@ export class FakeSupabase {
     if (refused) {
       return { data: null, error: refused };
     }
-    this.seed('bookings', { ...booking, id: bookingId });
-    for (const line of lines) {
-      this.seed('booking_items', line);
+    const claimed: string[] = [];
+    const claims = lines.map((line) => {
+      const units = this.claimUnits(line, args['event_date'], claimed);
+      claimed.push(...(units ?? []));
+      return units;
+    });
+    if (claims.some((claim) => claim === null)) {
+      return { data: null, error: { message: 'Not enough available for that date', code: '23514' } };
     }
+    this.seed('bookings', { ...booking, id: bookingId });
+    lines.forEach((line, index) => {
+      const item = this.seed('booking_items', line);
+      for (const unitId of claims[index] ?? []) {
+        this.seed('booking_item_units', { booking_item_id: item['id'], unit_id: unitId, event_date: args['event_date'] });
+      }
+    });
     return { data: null, error: null };
+  }
+
+  // The Units submit_booking() would claim for one item: none for a
+  // Catalog Item with no Units the caller can see, `quantity` free ones
+  // otherwise (not already `claimed` earlier in the same submission), or
+  // null when too few are free on the date.
+  private claimUnits(line: FakeRow, eventDate: unknown, claimed: readonly string[]): string[] | null {
+    const tracked = this.visibleRows('units').some((unit) => unit['catalog_item_id'] === line['catalog_item_id']);
+    if (!tracked) {
+      return [];
+    }
+    const free = this.freeUnits(line['catalog_item_id'], eventDate).filter((id) => !claimed.includes(id));
+    const quantity = Number(line['quantity']);
+    return free.length < quantity ? null : free.slice(0, quantity);
+  }
+
+  // Ids of the Catalog Item's active Units that no booking_item_units row
+  // holds on the date, as claim_units_for_date() finds them.
+  private freeUnits(catalogItemId: unknown, eventDate: unknown): string[] {
+    return this.tables.units
+      .filter(
+        (unit) =>
+          unit['catalog_item_id'] === catalogItemId &&
+          unit['is_active'] === true &&
+          !this.tables.booking_item_units.some(
+            (claim) => claim['unit_id'] === unit['id'] && claim['event_date'] === eventDate,
+          ),
+      )
+      .map((unit) => unit['id'] as string)
+      .sort();
+  }
+
+  // item_availability(): counts only, for every active Catalog Item.
+  private async itemAvailability(args: FakeRow): Promise<FakeResult> {
+    await delay();
+    if (this.failingFunctions.has('item_availability')) {
+      return { data: null, error: CONNECTION_LOST };
+    }
+    const eventDate = args['event_date'];
+    const today = new Date().toISOString().slice(0, 10);
+    if (typeof eventDate !== 'string' || eventDate < today || eventDate > twoYearsAfter(today)) {
+      return {
+        data: null,
+        error: { message: 'Choose an event date from today up to two years ahead', code: '22023' },
+      };
+    }
+    const data = this.tables.catalog_items
+      .filter((item) => item['is_active'] === true)
+      .map((item) => {
+        const tracksUnits = this.tables.units.some(
+          (unit) => unit['catalog_item_id'] === item['id'] && unit['is_active'] === true,
+        );
+        return {
+          catalog_item_id: item['id'],
+          tracks_units: tracksUnits,
+          free_units: tracksUnits ? this.freeUnits(item['id'], eventDate).length : null,
+        };
+      });
+    return { data, error: null };
   }
 
   // public.effective_price(): the Catalog Item's price less its largest
@@ -613,6 +698,14 @@ interface TableAccess {
   guardUpdate?: (row: FakeRow, next: FakeRow) => string | null;
 }
 
+// The ISO date two years after `isoDate`, as Postgres adds
+// interval '2 years': 29 February becomes 28 February.
+function twoYearsAfter(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(year + 2, month, 0)).getUTCDate();
+  return new Date(Date.UTC(year + 2, month - 1, Math.min(day, lastDay))).toISOString().slice(0, 10);
+}
+
 // Whether a promotions row is live: active, and now inside its window,
 // which includes starts_at and excludes ends_at.
 function isLive(promotion: FakeRow): boolean {
@@ -700,6 +793,18 @@ const TABLE_ACCESS: Record<string, TableAccess> = {
     update: ['admin'],
     notNull: ['booking_id', 'catalog_item_id', 'quantity'],
     checks: { booking_items_quantity_positive: (row) => Number(row['quantity']) > 0 },
+  },
+  // Anyone may claim active Units (only through submit_booking()); one
+  // claim per Unit and date.
+  booking_item_units: {
+    seeAll: ['admin'],
+    seeActive: ['accounting'],
+    insert: 'anyone',
+    insertWhere: (row, db) =>
+      db.rows('units').some((unit) => unit['id'] === row['unit_id'] && unit['is_active'] === true),
+    update: ['admin'],
+    notNull: ['booking_item_id', 'unit_id', 'event_date'],
+    unique: { booking_item_units_unit_event_date: ['unit_id', 'event_date'] },
   },
   inquiries: { seeAll: ['admin'], seeActive: [], insert: 'anyone', update: ['admin'] },
   delivery_zones: { seeAll: ['admin'], seeActive: 'anyone', insert: ['admin'], update: ['admin'] },

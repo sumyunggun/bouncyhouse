@@ -10,7 +10,9 @@ import { placeholderImageFor } from '../placeholder-image';
 // shadow. Its round action links to the booking form, or, where the page
 // lets the Customer pick items (addable), adds the item to their Booking.
 // While a Promotion is live it shows the discounted price, with the
-// regular price struck through.
+// regular price struck through. Where the page knows the item's
+// availability on the Customer's event date it passes a note to show on
+// the picture, and canAdd false when no more can be added.
 @Component({
   selector: 'app-catalog-item-card',
   standalone: true,
@@ -22,6 +24,8 @@ import { placeholderImageFor } from '../placeholder-image';
 export class CatalogItemCardComponent {
   @Input({ required: true }) item!: PricedCatalogItem;
   @Input() addable = false;
+  @Input() availabilityNote: string | null = null;
+  @Input() canAdd = true;
   @Output() readonly add = new EventEmitter<PricedCatalogItem>();
 
   // The staffed Bar Service is the featured card wherever the catalog shows.
