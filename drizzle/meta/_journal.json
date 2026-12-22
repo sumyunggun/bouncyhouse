@@ -148,6 +148,20 @@
       "when": 1797597805950,
       "tag": "0020_sleepy_vertigo",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797909697465,
+      "tag": "0021_invoice_receipt_constraints",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797909702368,
+      "tag": "0022_invoice_money_rules",
+      "breakpoints": true
     }
   ]
 }

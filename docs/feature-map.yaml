@@ -18,6 +18,7 @@ shared:
   - .github/workflows/ci.yml
   - src/app/core/booking-draft.service.ts
   - src/app/core/booking-draft.service.spec.ts
+  - src/app/admin/data/linkable-bookings.ts
 
 features:
   - id: storefront-landing
@@ -291,8 +292,8 @@ features:
     owns:
       - src/app/core/testing/**
     tables:
-      read: [bookings, inquiries, delivery_zones, quotes, events_log, staff_accounts, settings, catalog_items, units, staff_roles]
-      written: [bookings, inquiries, delivery_zones, quotes, events_log, staff_accounts, settings, catalog_items, units]
+      read: [bookings, inquiries, delivery_zones, quotes, invoices, receipts, events_log, staff_accounts, settings, catalog_items, units, staff_roles]
+      written: [bookings, inquiries, delivery_zones, quotes, invoices, receipts, events_log, staff_accounts, settings, catalog_items, units]
     behaviour:
       - The single in-memory Supabase stand-in for Angular specs; specs never mock the client or services by hand.
       - Covers Auth (session, password sign-in, sign-out, auth events) and one query builder over its listed tables plus staff_roles.
@@ -344,12 +345,13 @@ features:
     owns:
       - src/app/admin/home/**
     tables:
-      read: [bookings, inquiries, quotes]
+      read: [bookings, inquiries, quotes, invoices, receipts]
       written: []
     behaviour:
       - Shows one panel per Role the Staff Account holds, always in the order Admin, Accounting, Content Writer; no Role shows no panels.
       - The Admin panel counts real Bookings in the next 7 days, lists the next upcoming Bookings, and counts active Inquiries.
-      - The Accounting panel shows open Quote count and total from real Quotes (read only for Accounting); unpaid Invoice figures still come from sample data.
+      - The Accounting panel shows open Quote count and total from real Quotes (read only for Accounting).
+      - The Admin and Accounting panels count and total the active unpaid Invoices in the database, in exact cents; Accounting also lists them. Nothing is read for a Content Writer.
       - The Content Writer panel shows pending Reviews from sample data.
       - Each panel links through to its sections; a failed load says so and reloads on retry.
     tests:
@@ -568,19 +570,30 @@ features:
     roles: [admin, accounting]
     owns:
       - src/app/admin/invoices/**
-      - src/app/admin/data/invoices.data.ts
+      - src/app/admin/data/invoice.ts
+      - src/app/admin/data/invoices.service.ts
+      - src/app/admin/data/money.ts
+      - src/app/admin/data/money.spec.ts
     tables:
-      read: []
-      written: []
+      read: [invoices, receipts, bookings]
+      written: [invoices, receipts]
     behaviour:
-      - Lists sample Invoices (customer, amount, status) from a hard-coded module.
-      - Reads and writes no database table; Receipts are not shown.
-      - The same sample data feeds the unpaid-Invoice figures on the admin home.
+      - Lists Invoices stored in the database with their Booking, kind, amount, status and Receipt, with loading, empty and error states.
+      - Raises a deposit, balance or full Invoice against an active Booking; requires a Booking, a kind and an amount above zero with at most two decimals.
+      - Edits, deactivates and reactivates an Invoice only while it is unpaid; inactive ones show from "Show inactive invoices".
+      - Marks an unpaid Invoice paid at a given time (or now, never in the future), which records exactly one Receipt for its whole amount in the same transaction.
+      - Records a refund made outside the system on a paid Invoice's Receipt (up to what was paid, once, with an optional note); the Invoice becomes manual_refund_recorded and nothing is paid out or deleted.
+      - Shows each Booking's balance from its active Invoices — invoiced, paid, refunded and outstanding — in exact cents.
+      - Reports a payment or refund the database refused, and saves nothing.
     tests:
       - src/app/admin/invoices/invoices.component.spec.ts
+      - src/app/admin/invoices/invoice-forms.spec.ts
+      - src/app/admin/invoices/booking-balances.spec.ts
+      - src/app/admin/data/money.spec.ts
+      - tests/rls/money.test.ts
     screenshots: []
     tickets: [41]
-    status: planned
+    status: live
 
   - id: database-rls
     name: Database schema, migrations and row-level security
@@ -598,6 +611,7 @@ features:
       - Every table has explicit grants and row-level security policies; none are granted to anon or authenticated by default.
       - Every table except events_log has audit columns, is_active, and audit and events-log triggers.
       - Public visitors may only insert Bookings (starting pending) and Inquiries; staff access follows Role.
+      - Invoices and Receipts follow money rules enforced in the database (drizzle/0022): amounts above zero, unpaid -> paid -> manual_refund_recorded only, paid Invoices and Receipts fixed, a paid Invoice and its one Receipt committed together.
       - Roles are a table with names and descriptions; deactivating one revokes it from every Staff Account holding it, and Admin cannot be deactivated.
       - tests/rls runs against a throwaway postgres:17 and asserts the access matrix that core/testing/fake-supabase.ts mirrors.
       - db/seed/ holds the Delivery Zone and Catalog Item seed scripts.
@@ -606,6 +620,7 @@ features:
       - tests/rls/audit.test.ts
       - tests/rls/roles.test.ts
       - tests/rls/rules.test.ts
+      - tests/rls/money.test.ts
     screenshots: []
     tickets: [44, 51]
     status: live

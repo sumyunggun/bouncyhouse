@@ -221,15 +221,6 @@ describe('accounting', () => {
     expect(rows.length).toBe(0);
   });
 
-  test('marks an invoice paid and records a receipt', async () => {
-    await as(db.sql, 'accounting', async (tx) => {
-      const result = await tx`update invoices set status = 'paid' where id = ${ID.invoiceLeaf}`;
-      expect(result.count).toBe(1);
-      await tx`insert into receipts (invoice_id, paid_at, amount) values (${ID.invoiceLeaf}, now(), 400)`;
-      const rows = await tx`select id from receipts where invoice_id = ${ID.invoiceLeaf}`;
-      expect(rows.length).toBe(1);
-    });
-  });
 });
 
 describe('two roles get the union', () => {

@@ -71,7 +71,7 @@ Generated from the YAML. Do not edit by hand.
 | `admin-content` | `/admin/content` | admin, content_writer | planned |
 | `admin-reviews` | `/admin/reviews` | admin, content_writer | planned |
 | `admin-quotes` | `/admin/quotes` | admin, accounting | live |
-| `admin-invoices` | `/admin/invoices` | admin, accounting | planned |
+| `admin-invoices` | `/admin/invoices` | admin, accounting | live |
 | `database-rls` | - |  | live |
 | `scripts-ci` | - |  | live |
 <!-- feature-table:end -->

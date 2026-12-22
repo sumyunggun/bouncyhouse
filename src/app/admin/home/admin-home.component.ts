@@ -3,7 +3,9 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { AdminBookingsService, Booking } from '../data/admin-bookings.service';
 import { AdminInquiriesService } from '../data/admin-inquiries.service';
-import { SAMPLE_INVOICES } from '../data/invoices.data';
+import { Invoice } from '../data/invoice';
+import { InvoicesService } from '../data/invoices.service';
+import { formatRand } from '../data/money';
 import { Quote } from '../data/quote';
 import { QuotesService } from '../data/quotes.service';
 import { SAMPLE_REVIEWS } from '../data/reviews.data';
@@ -25,11 +27,14 @@ type AdminSummaryState =
 
 type QuotesState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; quotes: Quote[] };
 
+type InvoicesState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; invoices: Invoice[] };
+
 // Admin home (docs/spec.md §4, prototype variant B): one panel per Role the
 // current Staff Account holds, in the order set by panelsForRoles. The Admin
 // panel's Booking and Inquiry figures are read from the database, and so
-// are the Quote KPIs, read only for a Staff Account holding Accounting; the
-// other panels still show sample rows.
+// are the Quote KPIs, read only for a Staff Account holding Accounting, and
+// the unpaid-Invoice KPIs, read for Admin and Accounting; the Content
+// Writer panel still shows sample rows.
 @Component({
   selector: 'app-admin-home',
   imports: [RouterLink],
@@ -42,7 +47,10 @@ export class AdminHomeComponent {
   private readonly bookingsService = inject(AdminBookingsService);
   private readonly inquiriesService = inject(AdminInquiriesService);
   private readonly quotesService = inject(QuotesService);
+  private readonly invoicesService = inject(InvoicesService);
   private quotesLoaded = false;
+  private invoicesLoaded = false;
+  readonly rand = formatRand;
 
   readonly panels = computed(() => panelsForRoles(this.authService.roles()));
 
@@ -50,7 +58,11 @@ export class AdminHomeComponent {
   // failed. Only Admin may read Inquiries, so nothing is read for others.
   readonly adminSummary = signal<AdminSummaryState>({ status: 'loading' });
   private readonly isAdmin = computed(() => this.authService.roles().includes('admin'));
-  readonly unpaidInvoices = unpaidInvoices(SAMPLE_INVOICES);
+  readonly invoices = signal<InvoicesState>({ status: 'loading' });
+  readonly unpaidInvoices = computed(() => {
+    const state = this.invoices();
+    return state.status === 'ready' ? unpaidInvoices(state.invoices) : null;
+  });
   readonly quotes = signal<QuotesState>({ status: 'loading' });
   readonly openQuotes = computed(() => {
     const state = this.quotes();
@@ -62,6 +74,13 @@ export class AdminHomeComponent {
     effect(() => {
       if (this.isAdmin()) {
         void this.loadAdminSummary();
+      }
+    });
+    effect(() => {
+      const panels = this.panels();
+      if ((panels.includes('admin') || panels.includes('accounting')) && !this.invoicesLoaded) {
+        this.invoicesLoaded = true;
+        void this.loadInvoices();
       }
     });
     effect(() => {
@@ -87,6 +106,15 @@ export class AdminHomeComponent {
       });
     } catch {
       this.adminSummary.set({ status: 'error' });
+    }
+  }
+
+  async loadInvoices(): Promise<void> {
+    this.invoices.set({ status: 'loading' });
+    try {
+      this.invoices.set({ status: 'ready', invoices: await this.invoicesService.list({ includeInactive: false }) });
+    } catch {
+      this.invoices.set({ status: 'error' });
     }
   }
 

@@ -79,12 +79,20 @@ A non-binding price estimate for a prospective **Booking**, issued before the **
 _Avoid_: Estimate.
 
 **Invoice**:
-A request for payment tied to a **Booking** — covering its deposit and/or balance — managed by **Accounting**.
+A request for payment tied to a **Booking** — for its deposit, its balance, or the full amount — managed by **Accounting**. It is unpaid until paid in full, then fixed: it cannot be edited or **Deactivate**d.
 _Avoid_: Bill, Payment Request.
 
 **Receipt**:
-Proof of payment issued once money is received against an **Invoice**.
+Proof of payment issued once money is received against an **Invoice**: one per **Invoice**, for its whole amount, recorded when **Accounting** marks it paid. Never changed, except that a **Manual Refund** is recorded on it.
 _Avoid_: Payment Confirmation.
+
+**Manual Refund**:
+Money paid back to a **Customer** outside the system (by EFT or cash, say) and recorded on the **Receipt**: when, how much (up to what was paid) and an optional note. The system pays nothing out.
+_Avoid_: Reversal, Chargeback, Void.
+
+**Outstanding**:
+What a **Booking** still owes on its unpaid **Invoice**s.
+_Avoid_: Arrears, Due.
 
 ### Record keeping
 

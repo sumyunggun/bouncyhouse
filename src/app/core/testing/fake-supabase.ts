@@ -17,9 +17,11 @@ import { SupabaseService } from '../supabase.service';
 // drizzle/0011 does: active assignments, on an active Staff Account, of
 // Roles active in `roles`; row-level security uses the same answer. The
 // `submit_booking` function saves a Booking and its items as drizzle/0014
-// does: all of them under the caller's insert rights, or none. A
-// failed sign-out request clears the stored session only
-// with scope 'local', as auth-js does.
+// does: all of them under the caller's insert rights, or none. The
+// `mark_invoice_paid` and `record_manual_refund` functions, and the
+// money rules on `invoices` and `receipts`, answer as
+// drizzle/0022_invoice_money_rules.sql does. A failed sign-out request
+// clears the stored session only with scope 'local', as auth-js does.
 export interface FakeStaffAccount {
   id: string;
   email: string;
@@ -36,6 +38,8 @@ export type FakeTable =
   | 'inquiries'
   | 'delivery_zones'
   | 'quotes'
+  | 'invoices'
+  | 'receipts'
   | 'events_log'
   | 'staff_accounts'
   | 'settings'
@@ -66,6 +70,8 @@ export class FakeSupabase {
     inquiries: [],
     delivery_zones: [],
     quotes: [],
+    invoices: [],
+    receipts: [],
     events_log: [],
     staff_accounts: [],
     settings: [],
@@ -242,6 +248,9 @@ export class FakeSupabase {
     if (name === 'submit_booking') {
       return this.submitBooking(args);
     }
+    if (name === 'mark_invoice_paid' || name === 'record_manual_refund') {
+      return this.settleInvoice(name, args);
+    }
     if (name !== 'held_roles') {
       throw new Error(`FakeSupabase does not model function ${name}`);
     }
@@ -296,6 +305,77 @@ export class FakeSupabase {
     return { data: null, error: null };
   }
 
+  // One transaction, as mark_invoice_paid() and record_manual_refund() are:
+  // the Invoice the caller may manage, locked, then its status and its
+  // Receipt changed together, or neither.
+  private async settleInvoice(name: string, args: FakeRow): Promise<FakeResult> {
+    await delay();
+    if (this.failingTables.has('invoices') || this.failingTables.has('receipts')) {
+      return { data: null, error: CONNECTION_LOST };
+    }
+    if (!this.session) {
+      return { data: null, error: { message: `permission denied for function ${name}`, code: '42501' } };
+    }
+    const invoice = this.mayWrite('invoices', 'update')
+      ? this.visibleRows('invoices').find((row) => row['id'] === args['invoice_id'])
+      : undefined;
+    if (!invoice) {
+      return { data: null, error: { message: 'Invoice not found', code: 'P0002' } };
+    }
+    const refuse = (message: string) => ({ data: null, error: { message, code: '23514' } });
+    const now = new Date().toISOString();
+    if (name === 'mark_invoice_paid') {
+      const paidAt = (args['paid_at'] as string | null | undefined) ?? now;
+      if (invoice['status'] !== 'unpaid') {
+        return refuse(`This Invoice is already ${invoice['status']}`);
+      }
+      if (invoice['is_active'] !== true) {
+        return refuse('A deactivated Invoice cannot be paid');
+      }
+      if (compare(paidAt, now) > 0) {
+        return refuse('A payment cannot be recorded in the future');
+      }
+      Object.assign(invoice, { status: 'paid', date_modified: now });
+      const receipt = this.seed('receipts', { invoice_id: invoice['id'], paid_at: paidAt, amount: invoice['amount'] });
+      return { data: receipt['id'], error: null };
+    }
+    const refundedAt = (args['refunded_at'] as string | null | undefined) ?? now;
+    const refundAmount = Number(args['refund_amount']);
+    const receipt = this.tables.receipts.find((row) => row['invoice_id'] === invoice['id']);
+    if (invoice['status'] !== 'paid' || !receipt) {
+      return refuse(`Only a paid Invoice can be refunded; this one is ${invoice['status']}`);
+    }
+    if (compare(refundedAt, now) > 0) {
+      return refuse('A refund cannot be recorded in the future');
+    }
+    if (!(refundAmount > 0 && refundAmount <= Number(receipt['amount']))) {
+      return refuse('new row for relation "receipts" violates check constraint "receipts_refund_within_payment"');
+    }
+    if (compare(refundedAt, receipt['paid_at']) < 0) {
+      return refuse('new row for relation "receipts" violates check constraint "receipts_refund_after_payment"');
+    }
+    const note = typeof args['note'] === 'string' && args['note'].trim() !== '' ? args['note'].trim() : null;
+    Object.assign(receipt, { refunded_at: refundedAt, refund_amount: refundAmount, refund_note: note, date_modified: now });
+    Object.assign(invoice, { status: 'manual_refund_recorded', date_modified: now });
+    return { data: null, error: null };
+  }
+
+  // Why the database would refuse to change the row to `next`: its
+  // guard trigger and check constraints. Null when it would accept it.
+  refuseUpdate(table: string, row: FakeRow, next: FakeRow): FakeResult['error'] {
+    const access = accessOf(table);
+    const guarded = access.guardUpdate?.(row, next);
+    if (guarded) {
+      return { message: guarded, code: '23514' };
+    }
+    for (const [name, holdsFor] of Object.entries(access.checks ?? {})) {
+      if (!holdsFor(next)) {
+        return { message: `new row for relation "${table}" violates check constraint "${name}"`, code: '23514' };
+      }
+    }
+    return null;
+  }
+
   // Why the database would refuse to insert these rows into the table, as
   // the caller: its insert policies, not-null columns and checks. Null
   // when it would accept them.
@@ -314,9 +394,13 @@ export class FakeSupabase {
       };
     }
     for (const [name, holdsFor] of Object.entries(access.checks ?? {})) {
-      if (!values.every(holdsFor)) {
+      if (!values.every((value) => holdsFor({ is_active: true, ...COLUMN_DEFAULTS[table], ...value }))) {
         return { message: `new row for relation "${table}" violates check constraint "${name}"`, code: '23514' };
       }
+    }
+    const guarded = values.map((value) => access.guardInsert?.(value, this)).find((message) => message);
+    if (guarded) {
+      return { message: guarded, code: '23514' };
     }
     return null;
   }
@@ -399,6 +483,63 @@ interface TableAccess {
   notNull?: readonly string[];
   // The table's check constraints, by name.
   checks?: Record<string, (row: FakeRow) => boolean>;
+  // The table's guard triggers: why the database refuses this insert, or
+  // this change to a row; null when it accepts it.
+  guardInsert?: (row: FakeRow, db: FakeSupabase) => string | null;
+  guardUpdate?: (row: FakeRow, next: FakeRow) => string | null;
+}
+
+// Invoice columns other than its status and the audit columns, which a
+// paid or refunded Invoice keeps as they are (drizzle/0022). Each API
+// request is its own transaction, so a status change or a refund made
+// directly, not through mark_invoice_paid() or record_manual_refund(),
+// always fails the commit-time check that an Invoice and its Receipt
+// agree; the guards below refuse those too.
+const INVOICE_FIXED_COLUMNS = ['booking_id', 'amount', 'kind', 'provider_ref', 'is_active'];
+const RECEIPT_FIXED_COLUMNS = ['invoice_id', 'paid_at', 'amount', 'is_active'];
+const RECEIPT_REFUND_COLUMNS = ['refunded_at', 'refund_amount', 'refund_note'];
+const INVOICE_STEPS = ['unpaid -> paid', 'paid -> manual_refund_recorded'];
+
+function changed(row: FakeRow, next: FakeRow, columns: readonly string[]): boolean {
+  return columns.some((column) => row[column] !== next[column]);
+}
+
+function guardInvoiceChange(row: FakeRow, next: FakeRow): string | null {
+  if (next['status'] === row['status']) {
+    return row['status'] !== 'unpaid' && changed(row, next, INVOICE_FIXED_COLUMNS)
+      ? `A ${row['status']} Invoice cannot be changed`
+      : null;
+  }
+  if (!INVOICE_STEPS.includes(`${row['status']} -> ${next['status']}`)) {
+    return `An Invoice cannot go from ${row['status']} to ${next['status']}`;
+  }
+  if (changed(row, next, INVOICE_FIXED_COLUMNS)) {
+    return 'An Invoice\'s status changes on its own, with nothing else in the same change';
+  }
+  if (row['is_active'] !== true) {
+    return 'A deactivated Invoice cannot be paid';
+  }
+  return next['status'] === 'paid'
+    ? 'A paid Invoice must have its Receipt'
+    : 'An Invoice is refunded exactly when its Receipt records the refund';
+}
+
+function guardReceiptChange(row: FakeRow, next: FakeRow): string | null {
+  if (changed(row, next, RECEIPT_FIXED_COLUMNS)) {
+    return 'A Receipt cannot be changed';
+  }
+  if (!changed(row, next, RECEIPT_REFUND_COLUMNS)) {
+    return null;
+  }
+  return row['refunded_at'] != null
+    ? 'A refund is recorded once and cannot be changed'
+    : 'An Invoice is refunded exactly when its Receipt records the refund';
+}
+
+function guardReceiptInsert(row: FakeRow, db: FakeSupabase): string | null {
+  return db.rows('receipts').some((receipt) => receipt['invoice_id'] === row['invoice_id'])
+    ? 'duplicate key value violates unique constraint "receipts_one_per_invoice"'
+    : 'An unpaid Invoice cannot have a Receipt';
 }
 
 // Who may read, insert and update each modelled table, as
@@ -466,6 +607,33 @@ const TABLE_ACCESS: Record<string, TableAccess> = {
     update: ['admin', 'content_writer'],
     notNull: ['booking_id', 'text'],
   },
+  // Admin and Accounting manage Invoices and Receipts.
+  invoices: {
+    seeAll: ['admin', 'accounting'],
+    seeActive: [],
+    insert: ['admin', 'accounting'],
+    update: ['admin', 'accounting'],
+    notNull: ['booking_id', 'amount', 'kind'],
+    checks: {
+      invoices_amount_positive: (row) => Number(row['amount']) > 0,
+      invoices_only_unpaid_deactivated: (row) => row['is_active'] === true || row['status'] === 'unpaid',
+    },
+    guardInsert: (row) =>
+      (row['status'] ?? 'unpaid') === 'unpaid'
+        ? null
+        : 'An Invoice is raised unpaid; record its payment with mark_invoice_paid()',
+    guardUpdate: guardInvoiceChange,
+  },
+  receipts: {
+    seeAll: ['admin', 'accounting'],
+    seeActive: [],
+    insert: ['admin', 'accounting'],
+    update: ['admin', 'accounting'],
+    notNull: ['invoice_id', 'paid_at', 'amount'],
+    checks: { receipts_always_active: (row) => row['is_active'] === true },
+    guardInsert: guardReceiptInsert,
+    guardUpdate: guardReceiptChange,
+  },
   events_log: { seeAll: ['admin'], seeActive: [], insert: [], update: [] },
   staff_accounts: {
     seeAll: ['admin'],
@@ -497,6 +665,8 @@ const COLUMN_DEFAULTS: Record<string, FakeRow> = {
   bookings: { customer_email: null, delivery_zone_id: null, status: 'pending', idempotency_key: null },
   booking_items: { unit_id: null, unit_price: null, bar_service_session_id: null },
   quotes: { booking_id: null, status: 'draft' },
+  invoices: { status: 'unpaid', provider_ref: null },
+  receipts: { refunded_at: null, refund_amount: null, refund_note: null },
   reviews: { rating: null, status: 'pending' },
   inquiries: { status: 'new' },
 };
@@ -510,6 +680,14 @@ const KEYED_BY_COLUMN = new Set(['settings', 'roles']);
 const EMBEDS: Record<string, Record<string, string>> = {
   bookings: { delivery_zones: 'delivery_zone_id' },
   booking_items: { catalog_items: 'catalog_item_id' },
+  invoices: { bookings: 'booking_id' },
+};
+
+// Foreign keys pointing back at a table through a unique column, which
+// PostgREST embeds as the one referencing row or null, e.g.
+// 'receipts(amount)' on invoices (receipts_one_per_invoice).
+const ONE_TO_ONE_EMBEDS: Record<string, Record<string, string>> = {
+  invoices: { receipts: 'invoice_id' },
 };
 
 // Foreign keys pointing back at a table, which embed as a list of the
@@ -665,8 +843,13 @@ class FakeQuery implements PromiseLike<FakeResult> {
       rows = db.visibleRows(table).filter((row) => this.matches(row));
       if (this.write?.kind === 'update') {
         rows = db.mayWrite(table, 'update') ? rows : [];
+        const values = this.write.values;
+        const refused = rows.map((row) => db.refuseUpdate(table, row, { ...row, ...values })).find((error) => error);
+        if (refused) {
+          return { data: null, error: refused };
+        }
         for (const row of rows) {
-          Object.assign(row, this.write.values, { date_modified: new Date().toISOString() });
+          Object.assign(row, values, { date_modified: new Date().toISOString() });
         }
       }
     }
@@ -745,6 +928,12 @@ function project(db: FakeSupabase, table: string, row: FakeRow, columns: string)
       continue;
     }
     const [, target, targetColumns] = embed;
+    const oneToOneKey = ONE_TO_ONE_EMBEDS[table]?.[target];
+    if (oneToOneKey) {
+      const match = db.visibleRows(target).find((candidate) => candidate[oneToOneKey] === row['id']);
+      result[target] = match ? project(db, target, match, targetColumns) : null;
+      continue;
+    }
     const backKey = LIST_EMBEDS[table]?.[target];
     if (backKey) {
       result[target] = db
