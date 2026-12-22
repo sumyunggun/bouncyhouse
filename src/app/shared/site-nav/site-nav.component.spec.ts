@@ -63,6 +63,24 @@ describe('SiteNavComponent', () => {
     expect(getComputedStyle(link('/book')!).display).not.toBe('none');
   });
 
+  describe('mobile breakpoint styles', () => {
+    const mobileRules = (): CSSStyleRule[] =>
+      Array.from(document.styleSheets)
+        .flatMap((sheet) => Array.from(sheet.cssRules))
+        .filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule && rule.conditionText.includes('720px'))
+        .flatMap((media) => Array.from(media.cssRules) as CSSStyleRule[]);
+    const ruleFor = (cls: string) => mobileRules().find((rule) => rule.selectorText.includes(`.${cls}`));
+
+    it('hides the Booking link at or below 720px', () => {
+      expect(ruleFor('cta-primary')?.style.display).toBe('none');
+    });
+
+    it('right-aligns the menu button on the same row as the brand at or below 720px', () => {
+      expect(ruleFor('menu-toggle')?.style.justifySelf).toBe('end');
+      expect(ruleFor('site-nav')?.style.gridTemplateAreas).toBe('"brand toggle"');
+    });
+  });
+
   it('is exactly --nav-height tall with the menu closed, so the hero fills the rest of the screen', () => {
     const navHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-height'));
     expect(navHeight).toBeGreaterThan(0);
@@ -92,6 +110,12 @@ describe('SiteNavComponent', () => {
     expect(list?.id).toBeTruthy();
     expect(toggle().getAttribute('aria-controls')).toBe(list!.id);
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('shows a hamburger icon with an accessible Menu name and no visible text', () => {
+    expect(toggle().getAttribute('aria-label')).toBe('Menu');
+    expect(toggle().textContent?.trim()).toBe('');
+    expect(toggle().querySelectorAll('.bars span').length).toBe(3);
   });
 
   it('opens and closes the menu from the menu button', () => {
