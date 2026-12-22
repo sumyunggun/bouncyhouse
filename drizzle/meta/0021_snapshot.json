@@ -1,5 +1,5 @@
 {
-  "id": "d1dbbe80-4e50-4072-ad33-efee25217f1a",
+  "id": "bf391e19-eea3-438b-85f6-184754b9622c",
   "prevId": "1e40919f-4fc9-4c07-a95f-db733e4fa2bf",
   "version": "7",
   "dialect": "postgresql",
@@ -1902,6 +1902,233 @@
         }
       },
       "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.promotion_items": {
+      "name": "promotion_items",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "promotion_id": {
+          "name": "promotion_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "catalog_item_id": {
+          "name": "catalog_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date_created": {
+          "name": "date_created",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "date_modified": {
+          "name": "date_modified",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "modified_by": {
+          "name": "modified_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "promotion_items_promotion_id_promotions_id_fk": {
+          "name": "promotion_items_promotion_id_promotions_id_fk",
+          "tableFrom": "promotion_items",
+          "tableTo": "promotions",
+          "columnsFrom": [
+            "promotion_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "promotion_items_catalog_item_id_catalog_items_id_fk": {
+          "name": "promotion_items_catalog_item_id_catalog_items_id_fk",
+          "tableFrom": "promotion_items",
+          "tableTo": "catalog_items",
+          "columnsFrom": [
+            "catalog_item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "promotion_items_promotion_catalog_item": {
+          "name": "promotion_items_promotion_catalog_item",
+          "nullsNotDistinct": false,
+          "columns": [
+            "promotion_id",
+            "catalog_item_id"
+          ]
+        }
+      },
+      "policies": {
+        "promotion_items_public_select": {
+          "name": "promotion_items_public_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "anon",
+            "authenticated"
+          ],
+          "using": "\"promotion_items\".\"is_active\" and exists (select 1 from \"promotions\" where \"promotions\".\"id\" = \"promotion_items\".\"promotion_id\" and \"promotions\".\"is_active\" and \"promotions\".\"starts_at\" <= now() and now() < \"promotions\".\"ends_at\")"
+        },
+        "promotion_items_admin_all": {
+          "name": "promotion_items_admin_all",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "authenticated"
+          ],
+          "using": "(select public.has_role('admin'))",
+          "withCheck": "(select public.has_role('admin'))"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.promotions": {
+      "name": "promotions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "percent_off": {
+          "name": "percent_off",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date_created": {
+          "name": "date_created",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "date_modified": {
+          "name": "date_modified",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "modified_by": {
+          "name": "modified_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "promotions_public_select": {
+          "name": "promotions_public_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "anon",
+            "authenticated"
+          ],
+          "using": "\"promotions\".\"is_active\" and \"promotions\".\"starts_at\" <= now() and now() < \"promotions\".\"ends_at\""
+        },
+        "promotions_admin_all": {
+          "name": "promotions_admin_all",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "authenticated"
+          ],
+          "using": "(select public.has_role('admin'))",
+          "withCheck": "(select public.has_role('admin'))"
+        }
+      },
+      "checkConstraints": {
+        "promotions_percent_off_range": {
+          "name": "promotions_percent_off_range",
+          "value": "\"promotions\".\"percent_off\" between 1 and 100"
+        },
+        "promotions_ends_after_starts": {
+          "name": "promotions_ends_after_starts",
+          "value": "\"promotions\".\"ends_at\" > \"promotions\".\"starts_at\""
+        }
+      },
       "isRLSEnabled": true
     }
   },

@@ -15,6 +15,7 @@ export interface AdminSection {
 export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { path: 'bookings', label: 'Bookings', roles: ['admin', 'accounting'] },
   { path: 'inventory', label: 'Inventory', roles: ['admin'] },
+  { path: 'promotions', label: 'Promotions', roles: ['admin'] },
   { path: 'inquiries', label: 'Inquiries', roles: ['admin'] },
   { path: 'staff', label: 'Staff', roles: ['admin'] },
   { path: 'settings', label: 'Settings', roles: ['admin'] },

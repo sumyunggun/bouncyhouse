@@ -65,6 +65,7 @@ Generated from the YAML. Do not edit by hand.
 | `admin-bookings` | `/admin/bookings` | admin, accounting | live |
 | `admin-inquiries` | `/admin/inquiries` | admin | live |
 | `admin-inventory` | `/admin/inventory` | admin | live |
+| `admin-promotions` | `/admin/promotions` | admin | in-progress |
 | `admin-staff` | `/admin/staff` | admin | planned |
 | `admin-settings` | `/admin/settings` | admin | live |
 | `admin-events-log` | `/admin/events-log` | admin | live |

@@ -125,6 +125,45 @@ describe('ProductsComponent', () => {
       expect(total()).toContain('850');
     });
 
+    it('prices a promoted item at its discount while the Promotion is live, card and total alike', async () => {
+      const supabase = catalog();
+      const promotion = supabase.seed('promotions', {
+        name: 'Generator week',
+        percent_off: 20,
+        starts_at: new Date(Date.now() - 3_600_000).toISOString(),
+        ends_at: new Date(Date.now() + 3_600_000).toISOString(),
+      });
+      supabase.seed('promotion_items', { promotion_id: promotion['id'], catalog_item_id: '2' });
+      await render(supabase);
+
+      const card = [...el.querySelectorAll('app-catalog-item-card')].find(
+        (candidate) => candidate.querySelector('h3')?.textContent?.trim() === 'Generator',
+      )!;
+      expect(card.querySelector('.price .now')?.textContent).toContain('400');
+      expect(card.querySelector('.price del')?.textContent).toContain('500');
+
+      await add('Generator');
+      await add('Generator');
+      expect(sidebar().querySelector('.line-price')?.textContent).toContain('800');
+      expect(total()).toContain('800');
+    });
+
+    it('shows the regular price once a Promotion has ended', async () => {
+      const supabase = catalog();
+      const promotion = supabase.seed('promotions', {
+        name: 'Last week',
+        percent_off: 20,
+        starts_at: new Date(Date.now() - 7_200_000).toISOString(),
+        ends_at: new Date(Date.now() - 3_600_000).toISOString(),
+      });
+      supabase.seed('promotion_items', { promotion_id: promotion['id'], catalog_item_id: '2' });
+      await render(supabase);
+
+      expect(el.querySelector('.price del')).toBeNull();
+      await add('Generator');
+      expect(total()).toContain('500');
+    });
+
     it('says delivery to a Price On Application zone is quoted separately', async () => {
       await render(catalog());
       await add('Generator');

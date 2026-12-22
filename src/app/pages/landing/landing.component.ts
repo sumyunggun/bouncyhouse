@@ -11,7 +11,7 @@ import { CatalogItemCardComponent } from '../../shared/catalog-item-card/catalog
 import { CatalogService } from '../../core/catalog.service';
 import { SHOWCASE } from '../../core/landing-content/showcase';
 import { LandingContentService } from '../../core/landing-content.service';
-import { CatalogItem } from '../../core/catalog-item.model';
+import { PricedCatalogItem } from '../../core/catalog-item.model';
 
 const FEATURED_COUNT = 6;
 
@@ -37,7 +37,7 @@ export class LandingComponent implements OnInit {
   readonly content = inject(LandingContentService);
   readonly showcase = SHOWCASE;
 
-  featuredItems: CatalogItem[] = [];
+  featuredItems: PricedCatalogItem[] = [];
   loadError: string | null = null;
 
   ngOnInit(): void {

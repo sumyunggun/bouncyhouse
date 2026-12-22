@@ -4,6 +4,7 @@ import { AdminShellComponent } from './admin-shell/admin-shell.component';
 import { AdminHomeComponent } from './home/admin-home.component';
 import { BookingsComponent } from './bookings/bookings.component';
 import { InventoryComponent } from './inventory/inventory.component';
+import { PromotionsComponent } from './promotions/promotions.component';
 import { InquiriesComponent } from './inquiries/inquiries.component';
 import { StaffComponent } from './staff/staff.component';
 import { SettingsComponent } from './settings/settings.component';
@@ -26,6 +27,7 @@ import { noStaffAccessGuard, roleGuard } from '../core/role.guard';
 const ADMIN_SECTION_COMPONENTS: Record<(typeof ADMIN_SECTIONS)[number]['path'], Type<unknown>> = {
   bookings: BookingsComponent,
   inventory: InventoryComponent,
+  promotions: PromotionsComponent,
   inquiries: InquiriesComponent,
   staff: StaffComponent,
   settings: SettingsComponent,

@@ -110,7 +110,7 @@
               @for (line of draft.lines(); track line.item.id) {
                 <li>
                   <span>{{ line.item.name }} × {{ line.quantity }}</span>
-                  <span>{{ line.item.price * line.quantity | currency: 'ZAR ' : 'symbol' : '1.0-0' }}</span>
+                  <span>{{ line.item.effectivePrice * line.quantity | currency: 'ZAR ' : 'symbol' : '1.0-0' }}</span>
                 </li>
               }
             </ul>

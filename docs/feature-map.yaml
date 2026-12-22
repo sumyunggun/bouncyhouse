@@ -69,6 +69,7 @@ features:
       - Lists every active Catalog Item, sorted by name, as a card with a "Request" label.
       - Shows a loading line until the Catalog loads, and an error line if the read fails.
       - Links to /book; items cannot be added to a Booking from this page yet.
+      - The sidebar totals each picked item at its effective price, after any live Promotion.
     notes: Being redesigned on branch more_cowbell-redesign. The behaviour above is the current code.
     tests:
       - src/app/pages/products/products.component.spec.ts
@@ -144,12 +145,13 @@ features:
       - src/app/shared/placeholder-image.ts
       - src/app/shared/placeholder-image.spec.ts
     tables:
-      read: [catalog_items]
+      read: [catalog_items, promotions, promotion_items]
       written: []
     behaviour:
-      - CatalogService returns active Catalog Items only, sorted by name, with price as a number.
+      - CatalogService returns active Catalog Items only, sorted by name, with the regular price and the effective price (the database's effective_price(), after the best live Promotion) as numbers.
       - It rejects with a readable error when Supabase returns one.
       - The card shows a Catalog Item's name, description and price in rand, and a button labelled by the page that uses it (default "Add").
+      - While a Promotion is live on the item, the card shows the discounted price with the regular price struck through; otherwise the regular price only.
       - The card emits the item when its button is clicked.
       - The card shows a placeholder SVG picked by the Catalog Item's name, falling back to a generic drawing for names with none of their own.
     notes: Redesigned in the storefront redesign (PR #52).
@@ -298,8 +300,8 @@ features:
     owns:
       - src/app/core/testing/**
     tables:
-      read: [bookings, inquiries, delivery_zones, quotes, events_log, staff_accounts, settings, catalog_items, units, staff_roles, content]
-      written: [bookings, inquiries, delivery_zones, quotes, events_log, staff_accounts, settings, catalog_items, units, content]
+      read: [bookings, inquiries, delivery_zones, quotes, events_log, staff_accounts, settings, catalog_items, units, staff_roles, content, promotions, promotion_items]
+      written: [bookings, inquiries, delivery_zones, quotes, events_log, staff_accounts, settings, catalog_items, units, content, promotions, promotion_items]
     behaviour:
       - The single in-memory Supabase stand-in for Angular specs; specs never mock the client or services by hand.
       - Covers Auth (session, password sign-in, sign-out, auth events) and one query builder over its listed tables plus staff_roles.
@@ -423,6 +425,7 @@ features:
     roles: [admin]
     owns:
       - src/app/admin/inventory/**
+      - src/app/admin/data/update-row.ts
     tables:
       read: [catalog_items, units]
       written: [catalog_items, units]
@@ -440,6 +443,27 @@ features:
       - docs/screenshots/t34/after-units.png
     tickets: [34, 36]
     status: live
+
+  - id: admin-promotions
+    name: Promotions section
+    routes: ['/admin/promotions']
+    roles: [admin]
+    owns:
+      - src/app/admin/promotions/**
+    tables:
+      read: [promotions, promotion_items, catalog_items]
+      written: [promotions, promotion_items]
+    behaviour:
+      - Lists active Promotions with their percentage off, Catalog Items, start, end and whether each is Live, Scheduled or Ended; inactive ones show under "Show inactive".
+      - Creates and edits a Promotion; a name, a whole percentage from 1 to 100, a start and a later end, and at least one active Catalog Item are required.
+      - Removing a Catalog Item from a Promotion deactivates its link; adding it back reactivates the same link.
+      - Deactivates a Promotion, ending its discount at once, and reactivates it from "Show inactive".
+      - Reports why a load or save failed and keeps the form open.
+    tests:
+      - src/app/admin/promotions/promotions.component.spec.ts
+    screenshots: []
+    tickets: [55]
+    status: in-progress
 
   - id: admin-staff
     name: Staff section
@@ -603,8 +627,8 @@ features:
       - drizzle/**
       - tests/rls/**
     tables:
-      read: [bookings, booking_items, catalog_items, units, content, delivery_zones, events_log, inquiries, quotes, invoices, receipts, reviews, settings, roles, staff_accounts, staff_roles]
-      written: [bookings, booking_items, catalog_items, units, content, delivery_zones, events_log, inquiries, quotes, invoices, receipts, reviews, settings, roles, staff_accounts, staff_roles]
+      read: [bookings, booking_items, catalog_items, units, content, delivery_zones, events_log, inquiries, quotes, invoices, receipts, reviews, settings, roles, staff_accounts, staff_roles, promotions, promotion_items]
+      written: [bookings, booking_items, catalog_items, units, content, delivery_zones, events_log, inquiries, quotes, invoices, receipts, reviews, settings, roles, staff_accounts, staff_roles, promotions, promotion_items]
     behaviour:
       - db/schema/ is the source of truth; drizzle/ holds the generated migrations, and CI fails when they drift.
       - Every table has explicit grants and row-level security policies; none are granted to anon or authenticated by default.
@@ -614,14 +638,16 @@ features:
       - Roles are a table with names and descriptions; deactivating one revokes it from every Staff Account holding it, and Admin cannot be deactivated.
       - tests/rls runs against a throwaway postgres:17 and asserts the access matrix that core/testing/fake-supabase.ts mirrors.
       - db/seed/ holds the Delivery Zone and Catalog Item seed scripts.
+      - The public reads only live Promotions (active, starts_at <= now() < ends_at); effective_price() prices a Catalog Item at its largest live percentage off, and submit_booking() records that price on each Booking Item.
     tests:
       - tests/rls/matrix.test.ts
       - tests/rls/audit.test.ts
       - tests/rls/roles.test.ts
       - tests/rls/rules.test.ts
       - tests/rls/content.test.ts
+      - tests/rls/promotions.test.ts
     screenshots: []
-    tickets: [44, 51]
+    tickets: [44, 51, 55]
     status: live
 
   - id: scripts-ci

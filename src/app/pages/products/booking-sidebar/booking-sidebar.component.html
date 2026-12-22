@@ -36,7 +36,7 @@
       @for (line of draft.lines(); track line.item.id) {
         <li>
           <span class="line-name">{{ line.item.name }} × {{ line.quantity }}</span>
-          <span class="line-price">{{ line.item.price * line.quantity | currency: 'ZAR ' : 'symbol' : '1.0-0' }}</span>
+          <span class="line-price">{{ line.item.effectivePrice * line.quantity | currency: 'ZAR ' : 'symbol' : '1.0-0' }}</span>
           <span class="line-actions">
             <button type="button" [attr.aria-label]="'Remove one ' + line.item.name" (click)="draft.removeOne(line.item.id)">−</button>
             <button type="button" [attr.aria-label]="'Add one more ' + line.item.name" (click)="draft.add(line.item)">+</button>

@@ -1,4 +1,0 @@
-ALTER TABLE "content" ADD CONSTRAINT "content_section_key_locale_unique" UNIQUE("section_key","locale");--> statement-breakpoint
-ALTER TABLE "content" ADD CONSTRAINT "content_value_not_blank" CHECK (btrim("content"."value") <> '');--> statement-breakpoint
-ALTER TABLE "content" ADD CONSTRAINT "content_value_length" CHECK (char_length("content"."value") <= 2000);--> statement-breakpoint
-ALTER TABLE "content" ADD CONSTRAINT "content_image_object_name" CHECK ("content"."section_key" not like '%.image' or ("content"."value" ~ '^[a-z0-9_.]+/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|webp)$' and split_part("content"."value", '/', 1) = "content"."section_key"));

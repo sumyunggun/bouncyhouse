@@ -23,7 +23,11 @@ import {
 // drizzle/0011 does: active assignments, on an active Staff Account, of
 // Roles active in `roles`; row-level security uses the same answer. The
 // `submit_booking` function saves a Booking and its items as drizzle/0014
-// does: all of them under the caller's insert rights, or none. A
+// does: all of them under the caller's insert rights, or none, each item
+// priced at its effective price. catalog_items carries the computed
+// column `effective_price`, worked out as public.effective_price() does
+// (migration effective_price_submit_booking). Promotion windows are
+// read against the real clock (Date.now()). A
 // failed sign-out request clears the stored session only
 // with scope 'local', as auth-js does. Storage models the one bucket the
 // app uses, landing-images, as drizzle/0022 configures it and
@@ -54,7 +58,9 @@ export type FakeTable =
   | 'units'
   | 'roles'
   | 'reviews'
-  | 'content';
+  | 'content'
+  | 'promotions'
+  | 'promotion_items';
 
 interface FakeSession {
   user: { id: string; email: string };
@@ -86,6 +92,8 @@ export class FakeSupabase {
     roles: ALL_ROLES.map((key) => ({ key, is_active: true })),
     reviews: [],
     content: [],
+    promotions: [],
+    promotion_items: [],
   };
   // Objects in Storage, by `<bucket>/<name>`.
   readonly storageObjects = new Map<string, FakeStorageObject>();
@@ -340,7 +348,7 @@ export class FakeSupabase {
   // stored, so a failure stores nothing. A retry of an already-submitted
   // idempotency_key (drizzle/0019) reports success without storing a
   // second Booking. Each item's unit_price is snapshotted from the
-  // Catalog Item's current price, as submit_booking() does.
+  // Catalog Item's effective price, as submit_booking() does.
   private async submitBooking(args: FakeRow): Promise<FakeResult> {
     await delay();
     if (this.failingTables.has('bookings') || this.failingTables.has('booking_items')) {
@@ -363,8 +371,7 @@ export class FakeSupabase {
       booking_id: bookingId,
       catalog_item_id: item['catalog_item_id'] ?? null,
       quantity: item['quantity'] ?? null,
-      unit_price:
-        this.tables.catalog_items.find((row) => row['id'] === item['catalog_item_id'])?.['price'] ?? null,
+      unit_price: this.effectivePrice(item['catalog_item_id']),
     }));
     const refused = this.refuseInsert('bookings', [booking]) ?? this.refuseInsert('booking_items', lines);
     if (refused) {
@@ -377,6 +384,28 @@ export class FakeSupabase {
     return { data: null, error: null };
   }
 
+  // public.effective_price(): the Catalog Item's price less its largest
+  // live Promotion's percent_off, rounded to the cent, half up; null for
+  // a Catalog Item the caller cannot see. Like the real function it
+  // checks liveness itself, so Admin, who reads every Promotion, gets the
+  // same answer as the public.
+  effectivePrice(catalogItemId: unknown): string | null {
+    const item = this.visibleRows('catalog_items').find((row) => row['id'] === catalogItemId);
+    if (!item) {
+      return null;
+    }
+    const percentOff = Math.max(
+      0,
+      ...this.tables.promotion_items
+        .filter((link) => link['catalog_item_id'] === catalogItemId && link['is_active'] === true)
+        .map((link) => this.tables.promotions.find((promotion) => promotion['id'] === link['promotion_id']))
+        .filter((promotion): promotion is FakeRow => promotion !== undefined && isLive(promotion))
+        .map((promotion) => Number(promotion['percent_off'])),
+    );
+    const cents = Math.round(Number(item['price']) * 100);
+    return (Math.round((cents * (100 - percentOff)) / 100) / 100).toFixed(2);
+  }
+
   // Why the database would refuse to insert these rows into the table, as
   // the caller: its insert policies, not-null columns and checks. Null
   // when it would accept them.
@@ -386,18 +415,6 @@ export class FakeSupabase {
       holds(this.heldRoles(), access.seeAll) || (access.insertWhere?.(value, this) ?? true);
     if (!this.mayWrite(table, 'insert') || !values.every(policyAllows)) {
       return { message: `new row violates row-level security policy for table "${table}"`, code: '42501' };
-    }
-    for (const columns of access.unique ?? []) {
-      const taken = (value: FakeRow) => {
-        const stored = { ...COLUMN_DEFAULTS[table], ...value };
-        return this.rows(table).some((row) => columns.every((column) => row[column] === stored[column]));
-      };
-      if (values.some(taken)) {
-        return {
-          message: `duplicate key value violates unique constraint "${table}_${columns.join('_')}_unique"`,
-          code: '23505',
-        };
-      }
     }
     const missing = values.flatMap((value) => (access.notNull ?? []).filter((column) => value[column] == null));
     if (missing.length > 0) {
@@ -409,6 +426,17 @@ export class FakeSupabase {
     for (const [name, holdsFor] of Object.entries(access.checks ?? {})) {
       if (!values.every(holdsFor)) {
         return { message: `new row for relation "${table}" violates check constraint "${name}"`, code: '23514' };
+      }
+    }
+    for (const [name, columns] of Object.entries(access.unique ?? {})) {
+      const key = (row: FakeRow) => JSON.stringify(columns.map((column) => row[column]));
+      const taken = new Set(this.rows(table).map(key));
+      for (const value of values) {
+        const stored = { ...COLUMN_DEFAULTS[table], ...value };
+        if (taken.has(key(stored))) {
+          return { message: `duplicate key value violates unique constraint "${name}"`, code: '23505' };
+        }
+        taken.add(key(stored));
       }
     }
     return null;
@@ -442,7 +470,7 @@ export class FakeSupabase {
       (row) =>
         (holds(roles, access.seeActive) &&
           row['is_active'] === true &&
-          (access.activeWhere?.(row, roles) ?? true)) ||
+          (access.activeWhere?.(row, roles, this) ?? true)) ||
         (own !== undefined && userId !== undefined && row[own.column] === userId && own.where(row, roles)),
     );
   }
@@ -479,7 +507,7 @@ interface TableAccess {
   // Roles that see active rows only.
   seeActive: Who;
   // Narrows the active rows seeActive roles see.
-  activeWhere?: (row: FakeRow, roles: readonly Role[]) => boolean;
+  activeWhere?: (row: FakeRow, roles: readonly Role[], db: FakeSupabase) => boolean;
   // A column holding a Staff Account id: a signed-in user also sees the
   // rows that carry their own id and pass `where`.
   own?: { column: string; where: (row: FakeRow, roles: readonly Role[]) => boolean };
@@ -492,8 +520,20 @@ interface TableAccess {
   notNull?: readonly string[];
   // The table's check constraints, by name.
   checks?: Record<string, (row: FakeRow) => boolean>;
-  // Column sets no two rows may share.
-  unique?: readonly (readonly string[])[];
+  // The table's unique constraints, by name: the columns no two rows
+  // may share.
+  unique?: Record<string, readonly string[]>;
+}
+
+// Whether a promotions row is live: active, and now inside its window,
+// which includes starts_at and excludes ends_at.
+function isLive(promotion: FakeRow): boolean {
+  const now = Date.now();
+  return (
+    promotion['is_active'] === true &&
+    Date.parse(String(promotion['starts_at'])) <= now &&
+    now < Date.parse(String(promotion['ends_at']))
+  );
 }
 
 // Who may read, insert and update each modelled table, as
@@ -569,7 +609,7 @@ const TABLE_ACCESS: Record<string, TableAccess> = {
     insert: ['admin', 'content_writer'],
     update: ['admin', 'content_writer'],
     notNull: ['section_key', 'value'],
-    unique: [['section_key', 'locale']],
+    unique: { content_section_key_locale_unique: ['section_key', 'locale'] },
     checks: {
       content_value_not_blank: (row) => String(row['value'] ?? '').trim() !== '',
       content_value_length: (row) => String(row['value'] ?? '').length <= LANDING_TEXT_MAX_LENGTH,
@@ -579,6 +619,31 @@ const TABLE_ACCESS: Record<string, TableAccess> = {
         return !key.endsWith('.image') || (LANDING_IMAGE_NAME.test(value) && value.split('/')[0] === key);
       },
     },
+  },
+  // Everyone reads live Promotions only; Admin manages all of them.
+  promotions: {
+    seeAll: ['admin'],
+    seeActive: 'anyone',
+    activeWhere: (row) => isLive(row),
+    insert: ['admin'],
+    update: ['admin'],
+    notNull: ['name', 'percent_off', 'starts_at', 'ends_at'],
+    checks: {
+      promotions_percent_off_range: (row) => Number(row['percent_off']) >= 1 && Number(row['percent_off']) <= 100,
+      promotions_ends_after_starts: (row) =>
+        Date.parse(String(row['ends_at'])) > Date.parse(String(row['starts_at'])),
+    },
+  },
+  // Everyone reads the active links of live Promotions.
+  promotion_items: {
+    seeAll: ['admin'],
+    seeActive: 'anyone',
+    activeWhere: (row, _roles, db) =>
+      db.rows('promotions').some((promotion) => promotion['id'] === row['promotion_id'] && isLive(promotion)),
+    insert: ['admin'],
+    update: ['admin'],
+    notNull: ['promotion_id', 'catalog_item_id'],
+    unique: { promotion_items_promotion_catalog_item: ['promotion_id', 'catalog_item_id'] },
   },
   events_log: { seeAll: ['admin'], seeActive: [], insert: [], update: [] },
   staff_accounts: {
@@ -632,6 +697,13 @@ const EMBEDS: Record<string, Record<string, string>> = {
 // items whose booking_id is the booking's id.
 const LIST_EMBEDS: Record<string, Record<string, string>> = {
   bookings: { booking_items: 'booking_id' },
+  promotions: { promotion_items: 'promotion_id' },
+};
+
+// Computed columns: functions PostgREST exposes as columns of a table,
+// e.g. 'effective_price' on catalog_items calls public.effective_price().
+const COMPUTED: Record<string, Record<string, (db: FakeSupabase, row: FakeRow) => unknown>> = {
+  catalog_items: { effective_price: (db, row) => db.effectivePrice(row['id']) },
 };
 
 function accessOf(table: string): TableAccess {
@@ -875,6 +947,11 @@ function project(db: FakeSupabase, table: string, row: FakeRow, columns: string)
   for (const token of splitColumns(columns)) {
     const embed = /^(\w+)\((.*)\)$/.exec(token);
     if (!embed) {
+      const computed = COMPUTED[table]?.[token];
+      if (computed) {
+        result[token] = computed(db, row);
+        continue;
+      }
       if (!(token in row)) {
         throw new Error(`FakeSupabase: ${table} has no column ${token}`);
       }

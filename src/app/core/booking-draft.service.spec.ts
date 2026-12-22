@@ -1,9 +1,31 @@
 import { TestBed } from '@angular/core/testing';
 import { BookingDraftService } from './booking-draft.service';
-import { CatalogItem } from './catalog-item.model';
+import { PricedCatalogItem } from './catalog-item.model';
 
-const CASTLE: CatalogItem = { id: 'c-1', name: 'Jumping Castle', description: null, price: 500, kind: 'equipment' };
-const BAR: CatalogItem = { id: 'c-2', name: 'Bar Service', description: null, price: 1200, kind: 'bar_service' };
+const CASTLE: PricedCatalogItem = {
+  id: 'c-1',
+  name: 'Jumping Castle',
+  description: null,
+  price: 500,
+  effectivePrice: 500,
+  kind: 'equipment',
+};
+const BAR: PricedCatalogItem = {
+  id: 'c-2',
+  name: 'Bar Service',
+  description: null,
+  price: 1200,
+  effectivePrice: 1200,
+  kind: 'bar_service',
+};
+const PROMOTED_TENT: PricedCatalogItem = {
+  id: 'c-3',
+  name: 'Cabana Tent',
+  description: null,
+  price: 800,
+  effectivePrice: 600,
+  kind: 'equipment',
+};
 
 describe('BookingDraftService', () => {
   let draft: BookingDraftService;
@@ -50,6 +72,15 @@ describe('BookingDraftService', () => {
 
     draft.deliveryZone.set({ id: 'z-2', name: 'Regional', fee: 350 });
     expect(draft.total()).toBe(2550);
+  });
+
+  it('totals a promoted item at its effective price, not its regular price', () => {
+    draft.add(PROMOTED_TENT);
+    draft.add(PROMOTED_TENT);
+    draft.add(CASTLE);
+    expect(draft.itemsTotal()).toBe(1700);
+    draft.deliveryZone.set({ id: 'z-2', name: 'Regional', fee: 350 });
+    expect(draft.total()).toBe(2050);
   });
 
   it('leaves delivery out of the total for a Price On Application zone', () => {

@@ -54,12 +54,13 @@ export function roleSelect(table: string, r: StaffRole): PgPolicy {
   });
 }
 
-// Anyone (anon or signed in) may read every active row.
-export function publicSelect(table: string): PgPolicy {
+// Anyone (anon or signed in) may read every active row, or only the active
+// rows that also pass `where`.
+export function publicSelect(table: string, where?: SQL): PgPolicy {
   return pgPolicy(`${table}_public_select`, {
     for: 'select',
     to: publicRoles,
-    using: active(table),
+    using: where ? sql`${active(table)} and ${where}` : active(table),
   });
 }
 

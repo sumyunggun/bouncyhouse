@@ -152,15 +152,29 @@
     {
       "idx": 21,
       "version": "7",
-      "when": 1797909733684,
-      "tag": "0021_content_constraints",
+      "when": 1797910582032,
+      "tag": "0021_content_promotions",
       "breakpoints": true
     },
     {
       "idx": 22,
       "version": "7",
-      "when": 1797909734041,
+      "when": 1797910582408,
       "tag": "0022_landing_content",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797910582795,
+      "tag": "0023_promotions_grants_triggers",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797910583190,
+      "tag": "0024_effective_price_submit_booking",
       "breakpoints": true
     }
   ]
