@@ -371,3 +371,213 @@ describe('the events log records every Promotion change', () => {
     expect(events[2]['changes']).toEqual({ percent_off: { old: 20, new: 25 } });
   });
 });
+
+describe('save_promotion(): a Promotion and its Catalog Items in one transaction', () => {
+  const MISSING_ITEM = '10000000-0000-4000-8000-0000000000ff';
+
+  interface Save {
+    id?: string | null;
+    name?: string;
+    percentOff?: number;
+    items: string[];
+  }
+
+  const save = (tx: Tx, { id = null, name = 'Weekend rate', percentOff = 20, items }: Save) =>
+    tx`select public.save_promotion(
+         name => ${name},
+         percent_off => ${percentOff},
+         starts_at => '2030-01-04T00:00:00Z'::timestamptz,
+         ends_at => '2030-01-06T00:00:00Z'::timestamptz,
+         catalog_item_ids => ${items}::uuid[],
+         promotion_id => ${id}::uuid
+       ) as id`.then(([row]) => row['id'] as string);
+
+  // The Promotion's links, as [catalog item, active], by catalog item id.
+  const links = (tx: Tx, id: string) =>
+    asSuperuser(tx, async () =>
+      (
+        await tx`select catalog_item_id, is_active from promotion_items
+                 where promotion_id = ${id} order by catalog_item_id`
+      ).map((r) => [r['catalog_item_id'], r['is_active']]),
+    );
+
+  const promotion = (tx: Tx, id: string) =>
+    asSuperuser(tx, async () =>
+      (
+        await tx`select name, percent_off, is_active,
+                        to_char(starts_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI"Z"') as starts_at,
+                        to_char(ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI"Z"') as ends_at
+                 from promotions where id = ${id}`
+      )[0],
+    );
+
+  const promotionsNamed = (tx: Tx, name: string) =>
+    asSuperuser(tx, async () => (await tx`select count(*)::int as n from promotions where name = ${name}`)[0]['n']);
+
+  // Runs fn inside a savepoint, rolled back, and returns its error, as
+  // a failed API request leaves the database.
+  async function failed(tx: Tx, fn: () => Promise<unknown>): Promise<Error> {
+    await tx`savepoint attempt`;
+    const err = await errorOf(fn());
+    await tx`rollback to savepoint attempt`;
+    return err;
+  }
+
+  test('Admin creates a Promotion with its Catalog Items and gets its id back', async () => {
+    const saved = await as(db.sql, 'admin', async (tx) => {
+      const id = await save(tx, { items: [ID.catalogItem, ID.catalogItemLeaf] });
+      return { promotion: await promotion(tx, id), links: await links(tx, id) };
+    });
+    expect(saved.promotion).toEqual({
+      name: 'Weekend rate',
+      percent_off: 20,
+      is_active: true,
+      starts_at: '2030-01-04T00:00Z',
+      ends_at: '2030-01-06T00:00Z',
+    });
+    expect(saved.links).toEqual([
+      [ID.catalogItem, true],
+      [ID.catalogItemLeaf, true],
+    ]);
+  });
+
+  test('links a Catalog Item named twice only once', async () => {
+    const saved = await as(db.sql, 'admin', async (tx) =>
+      links(tx, await save(tx, { items: [ID.catalogItem, ID.catalogItem] })),
+    );
+    expect(saved).toEqual([[ID.catalogItem, true]]);
+  });
+
+  test('editing replaces the links: a removed item is deactivated, a re-added one reactivated, a new one added', async () => {
+    const steps = await as(db.sql, 'admin', async (tx) => {
+      const id = await save(tx, { items: [ID.catalogItem, ID.catalogItemLeaf] });
+      expect(await save(tx, { id, percentOff: 25, items: [ID.catalogItemLeaf, ID.catalogItemPromo] })).toBe(id);
+      const afterRemove = await links(tx, id);
+      await save(tx, { id, percentOff: 25, items: [ID.catalogItem] });
+      return { afterRemove, afterReadd: await links(tx, id), promotion: await promotion(tx, id) };
+    });
+    expect(steps.afterRemove).toEqual([
+      [ID.catalogItem, false],
+      [ID.catalogItemLeaf, true],
+      [ID.catalogItemPromo, true],
+    ]);
+    expect(steps.afterReadd).toEqual([
+      [ID.catalogItem, true],
+      [ID.catalogItemLeaf, false],
+      [ID.catalogItemPromo, false],
+    ]);
+    expect(steps.promotion).toMatchObject({ percent_off: 25 });
+  });
+
+  test('editing leaves whether the Promotion is active as it was', async () => {
+    const saved = await as(db.sql, 'admin', async (tx) => {
+      const id = await save(tx, { items: [ID.catalogItem] });
+      await tx`update promotions set is_active = false where id = ${id}`;
+      await save(tx, { id, name: 'Renamed', items: [ID.catalogItem] });
+      return promotion(tx, id);
+    });
+    expect(saved).toMatchObject({ name: 'Renamed', is_active: false });
+  });
+
+  test('refuses a Promotion with no Catalog Items', async () => {
+    const err = await errorOf(as(db.sql, 'admin', (tx) => save(tx, { items: [] })));
+    expect(err.message).toBe('a Promotion needs at least one Catalog Item');
+  });
+
+  test('refuses to edit a Promotion that does not exist', async () => {
+    const err = await errorOf(as(db.sql, 'admin', (tx) => save(tx, { id: MISSING_ITEM, items: [ID.catalogItem] })));
+    expect(err.message).toBe('Promotion not found');
+  });
+
+  test('a failing item on create saves no Promotion at all', async () => {
+    const outcome = await as(db.sql, 'admin', async (tx) => {
+      const err = await failed(tx, () => save(tx, { name: 'Doomed', items: [ID.catalogItem, MISSING_ITEM] }));
+      return { err: err.message, saved: await promotionsNamed(tx, 'Doomed') };
+    });
+    expect(outcome.err).toContain('promotion_items_catalog_item_id_catalog_items_id_fk');
+    expect(outcome.saved).toBe(0);
+  });
+
+  test('a failing item on edit leaves the Promotion and its links as they were', async () => {
+    const outcome = await as(db.sql, 'admin', async (tx) => {
+      const id = await save(tx, { items: [ID.catalogItem, ID.catalogItemLeaf] });
+      await failed(tx, () => save(tx, { id, name: 'Changed', percentOff: 90, items: [ID.catalogItemPromo, MISSING_ITEM] }));
+      return { promotion: await promotion(tx, id), links: await links(tx, id) };
+    });
+    expect(outcome.promotion).toMatchObject({ name: 'Weekend rate', percent_off: 20 });
+    expect(outcome.links).toEqual([
+      [ID.catalogItem, true],
+      [ID.catalogItemLeaf, true],
+    ]);
+  });
+
+  test('a Promotion that breaks its own rules saves none of its links', async () => {
+    const outcome = await as(db.sql, 'admin', async (tx) => {
+      const err = await failed(tx, () => save(tx, { name: 'Too much', percentOff: 101, items: [ID.catalogItem] }));
+      return { err: err.message, saved: await promotionsNamed(tx, 'Too much') };
+    });
+    expect(outcome.err).toContain('promotions_percent_off_range');
+    expect(outcome.saved).toBe(0);
+  });
+
+  for (const actor of PUBLIC_AND_NON_ADMIN_STAFF) {
+    test(`${actor} can neither create nor edit a Promotion with it`, async () => {
+      const outcome = await as(db.sql, actor, async (tx) => {
+        const create = await failed(tx, () => save(tx, { name: 'Sneaky', items: [ID.catalogItem] }));
+        const edit = await failed(tx, () =>
+          save(tx, { id: ID.promotionLive, name: 'Sneaky', percentOff: 99, items: [ID.catalogItem] }),
+        );
+        return {
+          create: create.message,
+          edit: edit.message,
+          created: await promotionsNamed(tx, 'Sneaky'),
+          live: await promotion(tx, ID.promotionLive),
+          liveLinks: await links(tx, ID.promotionLive),
+        };
+      });
+      const refusal = actor === 'anon' ? /permission denied for function save_promotion/ : /violates row-level security policy/;
+      expect(outcome.create).toMatch(refusal);
+      expect(outcome.edit).toMatch(actor === 'anon' ? refusal : /Promotion not found/);
+      expect(outcome.created).toBe(0);
+      expect(outcome.live).toMatchObject({ name: 'Live promotion', percent_off: 10 });
+      expect(outcome.liveLinks).toEqual([[ID.catalogItemPromo, true]]);
+    });
+  }
+
+  test('only signed-in users and the service role may call it, and it runs with the caller’s rights', async () => {
+    const rows = await db.sql`
+      select has_function_privilege('anon', p.oid, 'execute') as anon,
+             has_function_privilege('authenticated', p.oid, 'execute') as authenticated,
+             has_function_privilege('service_role', p.oid, 'execute') as service_role,
+             p.prosecdef as security_definer, p.proconfig as config
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.proname = 'save_promotion'`;
+    expect(rows).toEqual([
+      { anon: false, authenticated: true, service_role: true, security_definer: false, config: ['search_path=""'] },
+    ]);
+  });
+
+  test('the events log records the save, row by row, as Admin', async () => {
+    const events = await as(db.sql, 'admin', async (tx) => {
+      const [last] = await asSuperuser(tx, () => tx`select coalesce(max(id), 0)::int as id from events_log`);
+      const id = await save(tx, { items: [ID.catalogItem] });
+      await save(tx, { id, percentOff: 25, items: [ID.catalogItemLeaf] });
+      await save(tx, { id, percentOff: 25, items: [ID.catalogItem, ID.catalogItemLeaf] });
+      await save(tx, { id, percentOff: 25, items: [ID.catalogItem, ID.catalogItemLeaf] });
+      return asSuperuser(
+        tx,
+        () => tx`select actor_id, table_name, action, changes from events_log where id > ${last['id']} order by id`,
+      );
+    });
+    expect(events.map((e) => [e['actor_id'], e['table_name'], e['action']])).toEqual([
+      [ID.admin, 'promotions', 'insert'],
+      [ID.admin, 'promotion_items', 'insert'],
+      [ID.admin, 'promotions', 'update'],
+      [ID.admin, 'promotion_items', 'deactivate'],
+      [ID.admin, 'promotion_items', 'insert'],
+      [ID.admin, 'promotion_items', 'reactivate'],
+    ]);
+    expect(events[2]['changes']).toEqual({ percent_off: { old: 20, new: 25 } });
+    expect(events[4]['changes']).toMatchObject({ catalog_item_id: ID.catalogItemLeaf, is_active: true });
+  });
+});

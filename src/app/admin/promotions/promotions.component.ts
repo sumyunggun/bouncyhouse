@@ -142,7 +142,7 @@ export class PromotionsComponent implements OnInit {
     const id = this.editingId();
     this.saving.set(true);
     const saved = await this.change(this.saveError, 'Could not save the Promotion', () =>
-      id ? this.promotionsService.update(id, input) : this.promotionsService.create(input),
+      this.promotionsService.save(id, input),
     );
     this.saving.set(false);
     if (saved) {

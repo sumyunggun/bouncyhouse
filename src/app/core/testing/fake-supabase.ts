@@ -44,7 +44,9 @@ import {
 // `submit_review` functions answer as migration review_link does, against
 // `review_requests` rows that hold the SHA-256 of each link's token
 // (`withReviewLink` adds one), with today taken as South Africa's date on
-// the real clock. Storage models the one bucket the
+// the real clock. The `save_promotion` function saves a Promotion and its
+// Catalog Item links as migration save_promotion does: all or nothing,
+// under the caller's rights. Storage models the one bucket the
 // app uses, landing-images, as drizzle/0022 configures it and
 // tests/rls/content.test.ts asserts: Admin and Content Writer may upload
 // (never overwriting, as the app asks), list and remove objects named
@@ -392,6 +394,9 @@ export class FakeSupabase {
     if (name === 'submit_review') {
       return this.submitReview(args);
     }
+    if (name === 'save_promotion') {
+      return this.savePromotion(args);
+    }
     if (name !== 'held_roles') {
       throw new Error(`FakeSupabase does not model function ${name}`);
     }
@@ -590,6 +595,73 @@ export class FakeSupabase {
     });
     link.request['used_at'] = new Date().toISOString();
     return { data: null, error: null };
+  }
+
+  // One transaction, as save_promotion() is: the Promotion and every
+  // link change are checked before any is stored, so a failure stores
+  // nothing. A new Promotion is inserted under the caller's insert
+  // rights; an edit finds only a Promotion the caller may update. Links
+  // are deactivated, reactivated or added, never removed, and each
+  // Catalog Item is linked once.
+  private async savePromotion(args: FakeRow): Promise<FakeResult> {
+    await delay();
+    if (this.failingTables.has('promotions') || this.failingTables.has('promotion_items')) {
+      return { data: null, error: CONNECTION_LOST };
+    }
+    if (!this.session) {
+      return { data: null, error: { message: 'permission denied for function save_promotion', code: '42501' } };
+    }
+    const ids = Array.isArray(args['catalog_item_ids']) ? (args['catalog_item_ids'] as unknown[]) : [];
+    if (ids.some((id) => id == null)) {
+      return { data: null, error: { message: 'a Catalog Item id is missing', code: '23502' } };
+    }
+    const chosen = [...new Set(ids as string[])].sort();
+    if (chosen.length === 0) {
+      return { data: null, error: { message: 'a Promotion needs at least one Catalog Item', code: '23514' } };
+    }
+    const columns = {
+      name: args['name'],
+      percent_off: args['percent_off'],
+      starts_at: args['starts_at'],
+      ends_at: args['ends_at'],
+    };
+    const id = (args['promotion_id'] as string | null | undefined) ?? null;
+    const existing = id === null ? undefined : this.visibleRows('promotions').find((row) => row['id'] === id);
+    if (id !== null && (!existing || !this.mayWrite('promotions', 'update'))) {
+      return { data: null, error: { message: 'Promotion not found', code: 'P0002' } };
+    }
+    const refused = existing
+      ? this.refuseUpdate('promotions', existing, { ...existing, ...columns })
+      : this.refuseInsert('promotions', [columns]);
+    if (refused) {
+      return { data: null, error: refused };
+    }
+    const links = this.tables.promotion_items.filter((link) => id !== null && link['promotion_id'] === id);
+    const added = chosen.filter((itemId) => !links.some((link) => link['catalog_item_id'] === itemId));
+    const unknown = added.find((itemId) => !this.tables.catalog_items.some((item) => item['id'] === itemId));
+    if (unknown !== undefined) {
+      return {
+        data: null,
+        error: {
+          message:
+            'insert or update on table "promotion_items" violates foreign key constraint "promotion_items_catalog_item_id_catalog_items_id_fk"',
+          code: '23503',
+        },
+      };
+    }
+    const promotion = existing
+      ? Object.assign(existing, columns, { date_modified: new Date().toISOString() })
+      : this.seed('promotions', columns);
+    for (const link of links) {
+      const wanted = chosen.includes(link['catalog_item_id'] as string);
+      if (link['is_active'] !== wanted) {
+        Object.assign(link, { is_active: wanted, date_modified: new Date().toISOString() });
+      }
+    }
+    for (const itemId of added) {
+      this.seed('promotion_items', { promotion_id: promotion['id'], catalog_item_id: itemId });
+    }
+    return { data: promotion['id'], error: null };
   }
 
   // public.effective_price(): the Catalog Item's price less its largest
