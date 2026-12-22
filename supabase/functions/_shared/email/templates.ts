@@ -21,6 +21,7 @@ type Template = (payload: unknown) => RenderedEmail;
 
 const TEMPLATES: Record<string, Template> = {
   booking_confirmation: bookingConfirmation,
+  review_request: reviewRequest,
 };
 
 export function renderEmail(template: string, payload: unknown): RenderedEmail {
@@ -111,6 +112,43 @@ function bookingConfirmation(payload: unknown): RenderedEmail {
       `<p>Event date: ${escapeHtml(date)}<br>Delivery zone: ${escapeHtml(zone)}</p>`,
       '<p>Items:</p>',
       `<ul>${items.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>`,
+      `<p>${escapeHtml(note)}</p>`,
+    ].join('\n'),
+  };
+}
+
+// The link queue_review_requests() builds: the site_url origin, then
+// /review/ and the 43-character URL-safe token. Nothing else is accepted,
+// so a payload can never put other text, markup or a header into the email.
+const REVIEW_LINK = /^https:\/\/[A-Za-z0-9.-]+(:\d{1,5})?\/review\/[A-Za-z0-9_-]{43}$/;
+
+// Payload: customer_name, event_date and expires_on (YYYY-MM-DD), and
+// secret_review_url, the single-use review link. Queued by
+// queue_review_requests() (migration review_link). The outbox drops every
+// secret_ key once the row is sent or failed, so a row reset to pending
+// afterwards fails here instead of sending a link-less email.
+function reviewRequest(payload: unknown): RenderedEmail {
+  const t = 'review_request';
+  const p = record(t, payload);
+  const name = text(t, p['customer_name'], 'customer_name');
+  const date = longDate(t, p['event_date'], 'event_date');
+  const expires = longDate(t, p['expires_on'], 'expires_on');
+  const link = p['secret_review_url'];
+  if (typeof link !== 'string' || !REVIEW_LINK.test(link)) {
+    throw new TemplateError(`${t}: secret_review_url is not a review link`);
+  }
+
+  const intro = `Thank you for celebrating with us on ${date}. We would love to hear how it went.`;
+  const ask = 'You can leave a short review here:';
+  const note = `The link is yours alone and works once, until ${expires}. Your review appears on our website once we have read it.`;
+
+  return {
+    subject: `How was your event on ${date}?`,
+    text: [`Hi ${name},`, '', intro, ask, '', link, '', note, ''].join('\n'),
+    html: [
+      `<p>Hi ${escapeHtml(name)},</p>`,
+      `<p>${escapeHtml(intro)} ${escapeHtml(ask)}</p>`,
+      `<p><a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>`,
       `<p>${escapeHtml(note)}</p>`,
     ].join('\n'),
   };
