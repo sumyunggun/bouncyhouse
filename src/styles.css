@@ -101,14 +101,6 @@
   }
 }
 
-/* Below this width the nav wraps to two rows (brand + Menu, then Request a
-   Booking); see site-nav.component.css. */
-@media (max-width: 720px) {
-  :root {
-    --nav-height: 117px;
-  }
-}
-
 html,
 body {
   margin: 0;

@@ -75,6 +75,29 @@ const RULES: Record<string, TableRules> = {
     doDelete: (tx) => tx`delete from units where id = ${ID.unitLeaf}`,
     setActive: (tx, isActive) => tx`update units set is_active = ${isActive} where id = ${ID.unitLeaf}`,
   },
+  promotions: {
+    // The public and non-Admin staff read only live Promotions: active
+    // and inside their window (tests/rls/promotions.test.ts).
+    select: { ...everyone('filtered'), admin: 'all' },
+    insert: ADMIN,
+    update: ADMIN,
+    doInsert: (tx) =>
+      tx`insert into promotions (name, percent_off, starts_at, ends_at) values ('New', 5, now(), now() + interval '1 day')`,
+    doUpdate: (tx) => tx`update promotions set name = name where id = ${ID.promotionLive}`,
+    doDelete: (tx) => tx`delete from promotions where id = ${ID.promotionLive}`,
+    setActive: (tx, isActive) => tx`update promotions set is_active = ${isActive} where id = ${ID.promotionLive}`,
+  },
+  promotion_items: {
+    // Links of live Promotions only, as promotions.
+    select: { ...everyone('filtered'), admin: 'all' },
+    insert: ADMIN,
+    update: ADMIN,
+    doInsert: (tx) =>
+      tx`insert into promotion_items (promotion_id, catalog_item_id) values (${ID.promotionLive}, ${ID.catalogItem})`,
+    doUpdate: (tx) => tx`update promotion_items set catalog_item_id = catalog_item_id where id = ${ID.promotionItemLive}`,
+    doDelete: (tx) => tx`delete from promotion_items where id = ${ID.promotionItemLive}`,
+    setActive: (tx, isActive) => tx`update promotion_items set is_active = ${isActive} where id = ${ID.promotionItemLive}`,
+  },
   delivery_zones: {
     select: everyone('all'),
     insert: ADMIN,
@@ -113,8 +136,10 @@ const RULES: Record<string, TableRules> = {
     setActive: (tx, isActive) => tx`update reviews set is_active = ${isActive} where id = ${ID.reviewRejected}`,
   },
   bookings: {
+    // Only submit_booking() may create a Booking now (drizzle/0015): a
+    // direct insert is denied for everyone but Admin, pending or not.
     select: { ...everyone('none'), admin: 'all', accounting: 'all', multi: 'all' },
-    insert: PUBLIC_INSERT,
+    insert: ADMIN,
     update: ADMIN,
     doInsert: (tx) =>
       tx`insert into bookings (customer_name, customer_contact, event_date) values ('New', '+27000', '2027-05-05')`,
@@ -123,13 +148,26 @@ const RULES: Record<string, TableRules> = {
     setActive: (tx, isActive) => tx`update bookings set is_active = ${isActive} where id = ${ID.bookingLeaf}`,
   },
   booking_items: {
+    // Same as bookings: only submit_booking() may create one now.
     select: { ...everyone('none'), admin: 'all', accounting: 'all', multi: 'all' },
-    insert: PUBLIC_INSERT,
+    insert: ADMIN,
     update: ADMIN,
-    doInsert: (tx) => tx`insert into booking_items (booking_id, unit_id) values (${ID.booking}, ${ID.unitLeaf})`,
+    doInsert: (tx) => tx`insert into booking_items (booking_id, catalog_item_id, quantity) values (${ID.booking}, ${ID.catalogItem}, 1)`,
     doUpdate: (tx) => tx`update booking_items set unit_id = unit_id where id = ${ID.bookingItem}`,
     doDelete: (tx) => tx`delete from booking_items where id = ${ID.bookingItem}`,
     setActive: (tx, isActive) => tx`update booking_items set is_active = ${isActive} where id = ${ID.bookingItem}`,
+  },
+  booking_item_units: {
+    // Same as bookings/booking_items: only submit_booking() may create
+    // one (issue #36).
+    select: { ...everyone('none'), admin: 'all', accounting: 'all', multi: 'all' },
+    insert: ADMIN,
+    update: ADMIN,
+    doInsert: (tx) =>
+      tx`insert into booking_item_units (booking_item_id, unit_id, event_date) values (${ID.bookingItem}, ${ID.unitLeaf}, '2029-06-01')`,
+    doUpdate: (tx) => tx`update booking_item_units set unit_id = unit_id where id = ${ID.bookingItemUnit}`,
+    doDelete: (tx) => tx`delete from booking_item_units where id = ${ID.bookingItemUnit}`,
+    setActive: (tx, isActive) => tx`update booking_item_units set is_active = ${isActive} where id = ${ID.bookingItemUnit}`,
   },
   inquiries: {
     select: { ...everyone('none'), admin: 'all' },
@@ -157,19 +195,26 @@ const RULES: Record<string, TableRules> = {
     insert: MONEY_STAFF,
     update: MONEY_STAFF,
     doInsert: (tx) => tx`insert into invoices (booking_id, amount, kind) values (${ID.booking}, 10, 'full')`,
-    doUpdate: (tx) => tx`update invoices set status = 'paid' where id = ${ID.invoiceLeaf}`,
+    doUpdate: (tx) => tx`update invoices set amount = amount where id = ${ID.invoiceLeaf}`,
     doDelete: (tx) => tx`delete from invoices where id = ${ID.invoiceLeaf}`,
     setActive: (tx, isActive) => tx`update invoices set is_active = ${isActive} where id = ${ID.invoiceLeaf}`,
+    // Only an unpaid Invoice can be deactivated (invoices_only_unpaid_deactivated).
+    deactivateAll: (tx) => tx`update invoices set is_active = false where status = 'unpaid'`,
   },
   receipts: {
     manage: MONEY_STAFF,
     select: { ...everyone('none'), admin: 'all', accounting: 'all', multi: 'all' },
     insert: MONEY_STAFF,
     update: MONEY_STAFF,
-    doInsert: (tx) => tx`insert into receipts (invoice_id, paid_at, amount) values (${ID.invoice}, now(), 1)`,
+    // A Receipt goes with its Invoice being paid, in the same transaction.
+    doInsert: async (tx) => {
+      await tx`update invoices set status = 'paid' where id = ${ID.invoiceLeaf}`;
+      return tx`insert into receipts (invoice_id, paid_at, amount) values (${ID.invoiceLeaf}, now(), 400)`;
+    },
     doUpdate: (tx) => tx`update receipts set amount = amount where id = ${ID.receipt}`,
     doDelete: (tx) => tx`delete from receipts where id = ${ID.receipt}`,
-    setActive: (tx, isActive) => tx`update receipts set is_active = ${isActive} where id = ${ID.receipt}`,
+    // No setActive: a Receipt is never deactivated (receipts_always_active);
+    // tests/rls/money.test.ts asserts that.
   },
   staff_accounts: {
     select: { anon: 'none', nonstaff: 'none', admin: 'all', writer: 'filtered', accounting: 'filtered', multi: 'filtered' },
@@ -208,6 +253,33 @@ const RULES: Record<string, TableRules> = {
     doDelete: (tx) => tx`delete from roles where key = 'accounting'`,
     setActive: (tx, isActive) => tx`update roles set is_active = ${isActive} where key = 'accounting'`,
     deactivateAll: (tx) => tx`update roles set is_active = false where key <> 'admin'`,
+  },
+  email_outbox: {
+    // Customer personal data: Admin reads it, nobody else sees it, and only
+    // the sender (the database owner) and submit_booking(), through
+    // queue_booking_confirmation(), write it (tests/rls/email-outbox.test.ts).
+    // No setActive: no API role may update a row.
+    select: { ...everyone('none'), admin: 'all' },
+    insert: [],
+    update: [],
+    doInsert: (tx) =>
+      tx`insert into email_outbox (template, idempotency_key, to_address, payload) values ('booking_confirmation', 'matrix', 'a@example.test', '{}')`,
+    doUpdate: (tx) => tx`update email_outbox set to_address = to_address where id = ${ID.emailOutbox}`,
+    doDelete: (tx) => tx`delete from email_outbox where id = ${ID.emailOutbox}`,
+  },
+  review_requests: {
+    // Holds only token hashes, but nobody outside Admin needs to see which
+    // Bookings were asked for a Review. Only the database owner writes it,
+    // through queue_review_requests() and submit_review()
+    // (tests/rls/review-link.test.ts). No setActive: no API role may
+    // update a row.
+    select: { ...everyone('none'), admin: 'all' },
+    insert: [],
+    update: [],
+    doInsert: (tx) =>
+      tx`insert into review_requests (booking_id, token_hash, expires_at) values (${ID.booking}, repeat('a', 64), now())`,
+    doUpdate: (tx) => tx`update review_requests set used_at = now() where id = ${ID.reviewRequest}`,
+    doDelete: (tx) => tx`delete from review_requests where id = ${ID.reviewRequest}`,
   },
   events_log: {
     select: { ...everyone('none'), admin: 'all' },
@@ -248,19 +320,24 @@ type Operation = 'select' | 'insert' | 'update' | 'delete';
 const ANON_GRANTS: Record<string, Operation[]> = {
   catalog_items: ['select'],
   units: ['select'],
+  promotions: ['select'],
+  promotion_items: ['select'],
   content: ['select'],
   delivery_zones: ['select'],
   reviews: ['select'],
   settings: ['select'],
   bookings: ['insert'],
   booking_items: ['insert'],
+  booking_item_units: ['insert'],
   inquiries: ['insert'],
 };
 
 // authenticated may select, insert and update every table but events_log,
-// which it may only read. Nobody may delete.
+// email_outbox and review_requests, which it may only read. Nobody may
+// delete.
+const READ_ONLY_TABLES = ['events_log', 'email_outbox', 'review_requests'];
 const authenticatedGrants = (table: string): Operation[] =>
-  table === 'events_log' ? ['select'] : ['select', 'insert', 'update'];
+  READ_ONLY_TABLES.includes(table) ? ['select'] : ['select', 'insert', 'update'];
 
 const lacksGrant = (actor: Actor, table: string, op: Operation) =>
   !(actor === 'anon' ? (ANON_GRANTS[table] ?? []) : authenticatedGrants(table)).includes(op);

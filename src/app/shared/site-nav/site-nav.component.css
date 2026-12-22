@@ -83,27 +83,49 @@
 .menu-toggle {
   display: none;
   grid-area: toggle;
+  min-width: 44px;
   min-height: 44px;
-  padding: 0 var(--space-16);
+  padding: 0;
   border: var(--rule);
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--ink-black);
-  font-family: var(--font-body);
-  font-size: var(--type-label-size);
-  font-weight: var(--type-label-weight);
   cursor: pointer;
 }
 
-/* Mobile: brand on the first row; Menu and Request a Booking share the
-   second; the opened link list spans the full width below them. */
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 18px;
+}
+
+.bars span {
+  display: block;
+  height: 2px;
+  background: var(--ink-black);
+  transition: transform 150ms ease, opacity 150ms ease;
+}
+
+.menu-toggle[aria-expanded='true'] .bars span:nth-child(1) {
+  transform: translateY(6px) rotate(45deg);
+}
+
+.menu-toggle[aria-expanded='true'] .bars span:nth-child(2) {
+  opacity: 0;
+}
+
+.menu-toggle[aria-expanded='true'] .bars span:nth-child(3) {
+  transform: translateY(-6px) rotate(-45deg);
+}
+
+/* Mobile: wordmark left and Menu button right on one row, Request a Booking
+   hidden; the opened link list spans the full width below. */
 @media (max-width: 720px) {
   .site-nav {
-    grid-template-columns: auto 1fr;
-    grid-template-areas:
-      'brand brand'
-      'toggle cta';
-    gap: var(--space-8) var(--space-12);
+    grid-template-columns: 1fr auto;
+    grid-template-areas: 'brand toggle';
+    gap: 0 var(--space-12);
     padding: var(--space-12) var(--space-16);
   }
 
@@ -114,13 +136,19 @@
   .menu-toggle {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    justify-self: end;
   }
 
-  /* An implicit third row, so the closed list adds no row gap and the bar
+  .cta-primary {
+    display: none;
+  }
+
+  /* An implicit second row, so the closed list adds no height and the bar
      stays at --nav-height. */
   .links {
     display: none;
-    grid-area: 3 / 1 / 4 / -1;
+    grid-area: 2 / 1 / 3 / -1;
     flex-direction: column;
     align-items: stretch;
     gap: 0;

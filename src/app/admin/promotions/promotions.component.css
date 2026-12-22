@@ -1,0 +1,30 @@
+@import '../admin-shared.css';
+
+.promotion-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.promotion-form input[type='number'],
+.promotion-form input[type='datetime-local'] {
+  display: block;
+  margin-top: 0.25rem;
+}
+
+.promotion-items {
+  margin: 1rem 0;
+  border: var(--rule);
+}
+
+.promotion-items label {
+  display: block;
+}
+
+.promotion-form-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}

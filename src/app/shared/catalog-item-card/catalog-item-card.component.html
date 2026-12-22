@@ -2,11 +2,32 @@
   <div class="media">
     <img [src]="image" alt="" width="400" height="400" loading="lazy" />
     <span class="tag">{{ kindLabel }}</span>
-    <a routerLink="/book" class="action" aria-label="Request a Booking" [attr.aria-describedby]="nameId">→</a>
+    @if (availabilityNote) {
+      <span class="tag availability" role="status">{{ availabilityNote }}</span>
+    }
+    @if (addable) {
+      <button
+        type="button"
+        class="action"
+        aria-label="Add to booking"
+        [attr.aria-describedby]="nameId"
+        [disabled]="!canAdd"
+        (click)="add.emit(item)"
+      >+</button>
+    } @else {
+      <a routerLink="/book" class="action" aria-label="Request a Booking" [attr.aria-describedby]="nameId">→</a>
+    }
   </div>
   <div class="info">
     <h3 class="name" [id]="nameId" [title]="item.name">{{ item.name }}</h3>
-    <p class="price">{{ item.price | currency: 'ZAR ' : 'symbol' : '1.0-0' }}</p>
+    <p class="price">
+      @if (discounted) {
+        <span class="now">{{ item.effectivePrice | currency: 'ZAR ' : 'symbol' : '1.0-0' }}</span>
+        <del><span class="visually-hidden">was</span> {{ item.price | currency: 'ZAR ' : 'symbol' : '1.0-0' }}</del>
+      } @else {
+        {{ item.price | currency: 'ZAR ' : 'symbol' : '1.0-0' }}
+      }
+    </p>
     <p class="description">{{ item.description }}</p>
   </div>
 </article>

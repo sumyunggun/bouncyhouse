@@ -1,4 +1,4 @@
-import { pgEnum, pgPolicy, pgTable, text, uuid, primaryKey } from 'drizzle-orm/pg-core';
+import { boolean, pgEnum, pgPolicy, pgTable, text, uuid, primaryKey } from 'drizzle-orm/pg-core';
 import { authenticatedRole, authUid } from 'drizzle-orm/supabase';
 import { sql } from 'drizzle-orm';
 import { audited } from './audit';
@@ -37,12 +37,22 @@ export const roles = pgTable(
 // the row is created alongside the auth user, not generated independently.
 // A signed-in user may read their own row while it is active; only Admin
 // manages staff.
+//
+// notify_new_items: whether the account is emailed about each new Booking
+// and Inquiry (issue #38, docs/email.md). Null means the default for its
+// Roles, on while it holds the admin Role and off otherwise, so granting or
+// revoking Admin moves the default with it; true or false is the account's
+// own choice and stays put. A Staff Account sets only its own value, and
+// only through set_my_notifications(); staff_notified_of_new_items()
+// (migration staff_new_item_notifications) is the one place that resolves
+// it.
 export const staffAccounts = pgTable(
   'staff_accounts',
   {
     id: uuid('id').primaryKey(),
     email: text('email').notNull(),
     displayName: text('display_name'),
+    notifyNewItems: boolean('notify_new_items'),
     ...audited(),
   },
   (table) => [
@@ -59,6 +69,10 @@ export const staffAccounts = pgTable(
 // A signed-in user may read their own rows for the Roles they hold (the app
 // needs its Roles): public.held_roles() (drizzle/0011) leaves out inactive
 // rows, every row of an inactive Staff Account, and Roles inactive in roles.
+//
+// There is always an active Admin: an active admin row on an active Staff
+// Account. The keep_an_admin triggers (migration last_admin_guard) refuse any
+// change to either table that would leave none, whoever makes it.
 export const staffRoles = pgTable(
   'staff_roles',
   {

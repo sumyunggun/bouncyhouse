@@ -1,23 +1,56 @@
-import { Component } from '@angular/core';
-import { ReviewRow, SAMPLE_REVIEWS } from './reviews.data';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { AdminReview, AdminReviewsService, ReviewStatus } from '../data/admin-reviews.service';
 
-// Approve/Reject are stubbed — no Supabase mutation yet this phase. Each
-// instance works on its own copy of the sample rows so the shared module
-// stays unchanged.
+type ReviewsState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; reviews: AdminReview[] };
+
+// The moderation queue (docs/spec.md §4): Content Writer and Admin approve
+// or reject each Review; approved ones show on the storefront.
 @Component({
   selector: 'app-admin-reviews',
   imports: [],
   templateUrl: './reviews.component.html',
   styleUrl: './reviews.component.css',
 })
-export class ReviewsComponent {
-  readonly reviews: ReviewRow[] = SAMPLE_REVIEWS.map((review) => ({ ...review }));
+export class ReviewsComponent implements OnInit {
+  private readonly reviewsService = inject(AdminReviewsService);
 
-  approve(review: ReviewRow): void {
-    review.status = 'approved';
+  readonly state = signal<ReviewsState>({ status: 'loading' });
+  // The Review whose last change failed, by id, with what to tell the user.
+  readonly rowError = signal<{ id: string; message: string } | null>(null);
+
+  ngOnInit(): void {
+    void this.load();
   }
 
-  reject(review: ReviewRow): void {
-    review.status = 'rejected';
+  async load(): Promise<void> {
+    this.state.set({ status: 'loading' });
+    try {
+      this.state.set({ status: 'ready', reviews: await this.reviewsService.list() });
+    } catch {
+      this.state.set({ status: 'error' });
+    }
+  }
+
+  approve(review: AdminReview): Promise<void> {
+    return this.setStatus(review, 'approved');
+  }
+
+  reject(review: AdminReview): Promise<void> {
+    return this.setStatus(review, 'rejected');
+  }
+
+  private async setStatus(review: AdminReview, status: ReviewStatus): Promise<void> {
+    this.rowError.set(null);
+    try {
+      await this.reviewsService.setStatus(review.id, status);
+      this.state.update((current) =>
+        current.status === 'ready'
+          ? { status: 'ready', reviews: current.reviews.map((row) => (row.id === review.id ? { ...row, status } : row)) }
+          : current,
+      );
+    } catch {
+      const action = status === 'approved' ? 'approve' : 'reject';
+      this.rowError.set({ id: review.id, message: `Could not ${action} this review. Try again.` });
+    }
   }
 }

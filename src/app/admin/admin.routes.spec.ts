@@ -51,6 +51,16 @@ describe('lazy-loaded admin routes', () => {
     });
   }
 
+  it('opens Promotions for an Admin', async () => {
+    expect(await navigateAs(['admin'], '/admin/promotions')).toBe('/admin/promotions');
+  });
+
+  for (const roles of [['content_writer'], ['accounting'], ['content_writer', 'accounting']] as Role[][]) {
+    it(`redirects ${roles.join(' + ')} from Promotions to the admin Home`, async () => {
+      expect(await navigateAs(roles, '/admin/promotions')).toBe('/admin');
+    });
+  }
+
   it('keeps Content Writers out of Quotes', async () => {
     expect(await navigateAs(['content_writer'], '/admin/quotes')).toBe('/admin');
   });

@@ -54,12 +54,13 @@ export function roleSelect(table: string, r: StaffRole): PgPolicy {
   });
 }
 
-// Anyone (anon or signed in) may read every active row.
-export function publicSelect(table: string): PgPolicy {
+// Anyone (anon or signed in) may read every active row, or only the active
+// rows that also pass `where`.
+export function publicSelect(table: string, where?: SQL): PgPolicy {
   return pgPolicy(`${table}_public_select`, {
     for: 'select',
     to: publicRoles,
-    using: active(table),
+    using: where ? sql`${active(table)} and ${where}` : active(table),
   });
 }
 
@@ -71,4 +72,17 @@ export function publicInsert(table: string, withCheck?: SQL): PgPolicy {
     to: publicRoles,
     withCheck: withCheck ? sql`${withCheck} and ${active(table)}` : active(table),
   });
+}
+
+// True only while submit_booking() (drizzle/0015) is running: it sets this,
+// local to its own transaction, before either insert. The public insert
+// policies on bookings and booking_items require it, so a Booking and its
+// items can only be created by going through submit_booking() — which
+// stays SECURITY INVOKER, so the insert still runs, and is still checked,
+// under the caller's own role and rights. Nothing grants the public roles
+// a way to set this other than calling submit_booking() itself; direct SQL
+// access (this test suite, a service-role script) could set it by hand,
+// but the public API surface (PostgREST) exposes no way to.
+export function submittingBooking(): SQL {
+  return sql.raw(`coalesce(current_setting('app.submitting_booking', true), '') = 'on'`);
 }

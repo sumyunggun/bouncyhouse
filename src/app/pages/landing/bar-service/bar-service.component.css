@@ -61,3 +61,8 @@
     padding: var(--space-64) var(--gutter);
   }
 }
+
+/* Line breaks a Content Writer types into this copy are kept. */
+.lines {
+  white-space: pre-line;
+}

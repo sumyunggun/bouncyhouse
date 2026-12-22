@@ -1,6 +1,5 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
-import { isAuthApiError } from '@supabase/supabase-js';
-import { SupabaseService } from './supabase.service';
+import { computed, inject, Injectable, InjectionToken, signal } from '@angular/core';
+import { SupabaseService, isAuthApiError } from './supabase.service';
 
 // Role — one of the three permission sets a Staff Account can hold
 // (see GLOSSARY.md "Role"). Mirrors db/schema/staff.ts's `role` pgEnum.
@@ -12,6 +11,12 @@ export type Role = (typeof ALL_ROLES)[number];
 // 'invalid-credentials' covers a wrong password and an unknown email alike,
 // so the sign-in page cannot reveal which accounts exist.
 export type SignInResult = 'ok' | 'invalid-credentials' | 'unavailable';
+
+// Shortest gap between two reads of the held Roles that a navigation or a
+// returning tab may cause, so quick clicking costs one read.
+export const ROLE_REFRESH_MIN_INTERVAL_MS = new InjectionToken<number>('ROLE_REFRESH_MIN_INTERVAL_MS', {
+  factory: () => 5000,
+});
 
 type AuthState =
   | { status: 'loading' }
@@ -31,6 +36,21 @@ export class AuthService {
   private readonly state = signal<AuthState>({ status: 'loading' });
   private restored: Promise<void> | null = null;
   private loadingRolesFor: string | null = null;
+  private readonly minRefreshGap = inject(ROLE_REFRESH_MIN_INTERVAL_MS);
+  private lastRolesReadAt = 0;
+  private refreshing: Promise<void> | null = null;
+
+  constructor() {
+    if (typeof window !== 'undefined') {
+      const onReturn = () => {
+        if (document.visibilityState !== 'hidden') {
+          void this.refreshRoles();
+        }
+      };
+      window.addEventListener('focus', onReturn);
+      document.addEventListener('visibilitychange', onReturn);
+    }
+  }
 
   readonly signedIn = computed(() => this.state().status === 'signed-in');
   readonly roles = computed<readonly Role[]>(() => {
@@ -78,6 +98,44 @@ export class AuthService {
     }
   }
 
+  // Re-reads the held Roles of the signed-in Staff Account so a Role
+  // revoked or granted since sign-in shows without a reload. At most one
+  // read runs at a time and none starts within the throttle window of the
+  // last; a failed read keeps the Roles already held. Unchanged Roles leave
+  // the state alone, so nothing re-renders.
+  async refreshRoles(): Promise<void> {
+    await this.whenReady();
+    const state = this.state();
+    if (state.status !== 'signed-in') {
+      return;
+    }
+    if (this.refreshing) {
+      return this.refreshing;
+    }
+    if (Date.now() - this.lastRolesReadAt < this.minRefreshGap) {
+      return;
+    }
+    this.refreshing = this.reloadRoles(state.userId).finally(() => (this.refreshing = null));
+    return this.refreshing;
+  }
+
+  private async reloadRoles(userId: string): Promise<void> {
+    this.lastRolesReadAt = Date.now();
+    try {
+      const roles = await this.loadRoles();
+      const current = this.state();
+      if (
+        current.status === 'signed-in' &&
+        current.userId === userId &&
+        (roles.length !== current.roles.length || roles.some((role, i) => role !== current.roles[i]))
+      ) {
+        this.state.set({ status: 'signed-in', userId, roles });
+      }
+    } catch {
+      // Keep the Roles already held.
+    }
+  }
+
   hasRole(role: Role): boolean {
     return this.roles().includes(role);
   }
@@ -121,7 +179,9 @@ export class AuthService {
   private async adopt(userId: string): Promise<void> {
     this.loadingRolesFor = userId;
     try {
-      this.state.set({ status: 'signed-in', userId, roles: await this.loadRoles() });
+      const roles = await this.loadRoles();
+      this.lastRolesReadAt = Date.now();
+      this.state.set({ status: 'signed-in', userId, roles });
     } finally {
       this.loadingRolesFor = null;
     }

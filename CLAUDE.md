@@ -36,6 +36,15 @@ Check workers' branches while they run, and move a struggling worker up a model 
 - **History is never rewritten.** No amend, rebase, `reset --hard` or force-push; fix mistakes with a new commit. Commit messages carry no attribution trailers or tool mentions.
 - **Commit identity**: commit as `sumyunggun <126447063+sumyunggun@users.noreply.github.com>` (pass `-c user.name=... -c user.email=...` if the machine's git config differs).
 
+## Architecture checks
+
+CI runs both after install; run them locally before pushing.
+
+- `bun run check:deps` (dependency-cruiser, rules in `.dependency-cruiser.cjs`) enforces: no circular imports; admin sections never import each other (shared admin code goes in `src/app/admin/data/`, top-level `src/app/admin/*.ts`, `src/app/core` or `src/app/shared`); `src/app/admin/data/` holds admin-only data access, may import only `core`, and is importable only from admin; pages never import other pages or admin; `core`/`shared` never import `pages`/`admin`; `admin` and `pages` never import each other; test helpers (`fake-*.ts`, `testing/`) live only in `src/app/core/testing/`; production code never imports `core/testing/`; no orphan modules in `src/app`; `@supabase/supabase-js` is imported only by `src/app/core/supabase.service.ts` (type-only imports are allowed elsewhere; re-export from that file when you need a value).
+- Reading a failure: each line is `error <rule>: <from> -> <to>`. Find the rule by name in `.dependency-cruiser.cjs`; its `comment` says how to fix it. Fix the code (move the file or extract the shared part); do not add ignores.
+- `bun run check:dupes` (jscpd, `.jscpd.json`) scans `src/` and `scripts/` TypeScript and HTML for copy-pasted blocks of 60+ tokens and fails when total duplication exceeds the `threshold` percentage. Failures list both file ranges of each clone; extract the shared code. The JSON report is written to `.jscpd-report/` (gitignored). Lower the threshold when duplication drops; never raise it.
+- `bun run graph:deps` regenerates `docs/architecture/dependency-graph.md` (Mermaid, collapsed to `core` and `<area>/<section>`). Rerun it when the module layout changes. `bun test scripts/depcruise-rules.test.ts` proves each rule fires on a fixture.
+
 ## Database
 
 - The live Supabase project's connection string is in `.env` (gitignored) in the main checkout as `SUPABASE_DB_URL`, using the session pooler on port 5432 (the 6543 transaction pooler breaks prepared statements). Never print it, and never put it in Netlify: Netlify only gets `SUPABASE_URL` and `SUPABASE_ANON_KEY`, which the build guard checks.
@@ -48,3 +57,9 @@ Check workers' branches while they run, and move a struggling worker up a model 
 - Specs never mock the Supabase client or app services by hand. Use the single fake in `src/app/core/testing/fake-supabase.ts`; it mirrors row-level security per table as `tests/rls/matrix.test.ts` asserts.
 - A feature that needs a new table in the fake adds that table to the existing store and access model. Never start a second fake or a per-feature fake file.
 - Every table except `events_log` must have the audit columns, `is_active`, and the audit and events-log triggers; a test enforces it.
+
+## Feature map and claims
+
+- `docs/feature-map.yaml` says where each feature lives, who can use it, what it does today and which tests prove it; `docs/feature-map.md` explains the format. Read your feature's entry first, and never edit files another feature owns or a `shared` file; if the work needs one, stop and report to the conductor.
+- Update the feature map in the same PR whenever a feature's routes, files or behaviour change, run `bun scripts/feature-map.ts write` to refresh the table, and `bun scripts/feature-map.ts check` (also part of `bun run test:scripts`) must pass.
+- The conductor writes a claim per worker in `.orchestra/claims/` (not committed): `branch`, `ticket`, `features`, `extra`. Run `bun scripts/claims.ts overlap <claims...>` before spawning workers and `bun scripts/claims.ts diff <claim> [base]` on each worker's branch before merging it.

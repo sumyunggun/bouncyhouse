@@ -23,7 +23,7 @@ describe('BookingsComponent', () => {
   function seed(roles: Role[], bookings: FakeRow[]): void {
     supabase = FakeSupabase.signedInWith(roles);
     supabase.tables.delivery_zones.push({ id: 'z-local', name: 'Local', is_active: true });
-    supabase.tables.bookings.push(...bookings);
+    supabase.withRows('bookings', bookings);
   }
 
   async function render(): Promise<ComponentFixture<BookingsComponent>> {
@@ -66,6 +66,35 @@ describe('BookingsComponent', () => {
     expect(rows[0].textContent).toContain('2027-01-17');
     expect(rows[0].textContent).toContain('Local');
     expect(rows[1].textContent).toContain('POA');
+  });
+
+  it("shows each Booking's items with how many, and its email address", async () => {
+    seed(['admin'], [bookingRow({ id: 'b-1', customer_email: 'naledi@example.com' }), bookingRow({ id: 'b-2', customer_name: 'Johan Pretorius' })]);
+    supabase.withRows('catalog_items', [
+      { id: 'c-castle', name: 'Jumping Castle', price: '500.00', kind: 'equipment' },
+      { id: 'c-bar', name: 'Bar Service', price: '1200.00', kind: 'bar_service' },
+    ]);
+    supabase.withRows('booking_items', [
+      { booking_id: 'b-1', catalog_item_id: 'c-castle', quantity: 2 },
+      { booking_id: 'b-1', catalog_item_id: 'c-bar', quantity: 1 },
+      { booking_id: 'b-1', catalog_item_id: 'c-bar', quantity: 5, is_active: false },
+    ]);
+    const fixture = await render();
+
+    const rows = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr'));
+    const items = (row: Element) => Array.from(row.querySelectorAll('.booking-items li')).map((li) => li.textContent?.trim());
+    expect(items(rows[0])).toEqual(['Bar Service × 1', 'Jumping Castle × 2']);
+    expect(rows[0].textContent).toContain('naledi@example.com');
+    expect(items(rows[1])).toEqual([]);
+    expect(rows[1].textContent).toContain('No items');
+  });
+
+  it('shows Accounting the items too', async () => {
+    seed(['accounting'], [bookingRow({ id: 'b-1' })]);
+    supabase.withRows('catalog_items', [{ id: 'c-castle', name: 'Jumping Castle', price: '500.00', kind: 'equipment' }]);
+    supabase.withRows('booking_items', [{ booking_id: 'b-1', catalog_item_id: 'c-castle', quantity: 3 }]);
+    const fixture = await render();
+    expect(text(fixture)).toContain('Jumping Castle × 3');
   });
 
   it('hides Inactive Bookings from the normal view', async () => {

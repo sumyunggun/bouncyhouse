@@ -1,0 +1,2 @@
+ALTER POLICY "booking_items_public_insert" ON "booking_items" TO anon,authenticated WITH CHECK (coalesce(current_setting('app.submitting_booking', true), '') = 'on' and exists (select 1 from "catalog_items" where "catalog_items"."id" = "booking_items"."catalog_item_id" and "catalog_items"."is_active") and "booking_items"."is_active");--> statement-breakpoint
+ALTER POLICY "bookings_public_insert" ON "bookings" TO anon,authenticated WITH CHECK (coalesce(current_setting('app.submitting_booking', true), '') = 'on' and "bookings"."status" = 'pending' and "bookings"."is_active");

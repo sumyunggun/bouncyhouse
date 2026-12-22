@@ -1,0 +1,29 @@
+@import '../admin-shared.css';
+
+.admin-form .notifications-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.notifications-note {
+  color: var(--ink-muted);
+  font-size: var(--type-caption-size);
+  margin-bottom: var(--space-8);
+}
+
+.admin-form button:disabled,
+.notifications-choice input:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.notifications-current {
+  margin-bottom: var(--space-16);
+}
+
+.notifications-error {
+  margin-bottom: var(--space-16);
+  color: var(--brand-pink-deep);
+  font-weight: 600;
+}

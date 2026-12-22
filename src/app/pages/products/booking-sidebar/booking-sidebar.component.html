@@ -1,0 +1,101 @@
+<aside class="sidebar" aria-labelledby="booking-sidebar-heading">
+  <h2 id="booking-sidebar-heading" class="sidebar-heading">Your booking</h2>
+
+  <label>
+    Event date
+    <input
+      name="eventDate"
+      type="date"
+      [ngModel]="draft.eventDate()"
+      (ngModelChange)="chooseDate($event)"
+    />
+  </label>
+  @switch (availability.status()) {
+    @case ('idle') {
+      <p class="hint">Choose your event date first to see what's free on the day.</p>
+    }
+    @case ('out-of-range') {
+      <p class="field-error" role="alert">Choose a date from today up to two years ahead.</p>
+    }
+    @case ('error') {
+      <p class="hint" role="status">Could not check availability right now. We'll confirm it when you submit.</p>
+    }
+  }
+
+  @if (zonesLoadError()) {
+    <p class="field-error">Could not load delivery zones right now. You can choose one in the next step.</p>
+  } @else {
+    <label>
+      Delivery zone
+      <select
+        name="deliveryZoneId"
+        [ngModel]="draft.deliveryZone()?.id ?? ''"
+        (ngModelChange)="chooseZone($event)"
+      >
+        <option value="" disabled>Choose a zone</option>
+        @for (zone of zones(); track zone.id) {
+          <option [value]="zone.id">{{ zone.name }}</option>
+        }
+      </select>
+    </label>
+  }
+
+  @if (draft.isEmpty()) {
+    <p class="empty">Nothing picked yet. Add items from the catalog with their + button.</p>
+  } @else {
+    <ul class="lines">
+      @for (line of draft.lines(); track line.item.id) {
+        @let free = shortBy(line.item.id);
+        <li [class.flagged]="free !== null">
+          <span class="line-name">{{ line.item.name }} × {{ line.quantity }}</span>
+          <span class="line-price">{{ line.item.effectivePrice * line.quantity | currency: 'ZAR ' : 'symbol' : '1.0-0' }}</span>
+          <span class="line-actions">
+            <button type="button" [attr.aria-label]="'Remove one ' + line.item.name" (click)="draft.removeOne(line.item.id)">−</button>
+            <button
+              type="button"
+              [attr.aria-label]="'Add one more ' + line.item.name"
+              [disabled]="!availability.canAdd(line.item.id)"
+              (click)="addOne(line.item)"
+            >+</button>
+          </span>
+          @if (free !== null) {
+            <span class="line-flag">{{ free === 0 ? 'Not available on this date' : 'Only ' + free + ' free on this date' }}</span>
+          }
+        </li>
+      }
+    </ul>
+  }
+
+  <dl class="sums">
+    <div>
+      <dt>Items</dt>
+      <dd>{{ draft.itemsTotal() | currency: 'ZAR ' : 'symbol' : '1.0-0' }}</dd>
+    </div>
+    <div>
+      <dt>Delivery</dt>
+      <dd>
+        @let zone = draft.deliveryZone();
+        @if (zone === null) {
+          Choose a zone
+        } @else if (zone.fee === null) {
+          Price on application
+        } @else {
+          {{ zone.fee | currency: 'ZAR ' : 'symbol' : '1.0-0' }}
+        }
+      </dd>
+    </div>
+    <div class="total">
+      <dt>Total</dt>
+      <dd>{{ draft.total() | currency: 'ZAR ' : 'symbol' : '1.0-0' }}</dd>
+    </div>
+  </dl>
+
+  @if (!draft.isEmpty()) {
+    @if (availability.problems().length > 0) {
+      <p class="field-error" role="alert">Change the date or remove the flagged items to continue.</p>
+    }
+    <button type="button" class="pill pill-primary" [disabled]="!canContinue()" (click)="continueToBooking()">
+      Continue to booking
+    </button>
+  }
+</aside>

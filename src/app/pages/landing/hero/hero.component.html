@@ -1,12 +1,8 @@
 <section class="hero">
   <div class="copy block-dark">
-    <p class="eyebrow">Event hire · North West, South Africa</p>
-    <h1 class="headline">Bouncy castles, bars &amp; everything <em>in between.</em></h1>
-    <p class="lede">
-      Jumping castles, tents, a mobile fridge, generators, decor and a staffed
-      bar. Send us your date and delivery zone, and we'll confirm the details
-      with you.
-    </p>
+    <p class="eyebrow">{{ content.text(fields.eyebrow) }}</p>
+    <h1 class="headline">{{ content.text(fields.headline) }} <em>{{ content.text(fields.headlineAccent) }}</em></h1>
+    <p class="lede lines">{{ content.text(fields.lede) }}</p>
     <div class="ctas">
       <a routerLink="/book" class="pill pill-primary">Request a Booking</a>
       <a routerLink="/inquire" class="pill pill-secondary">Ask a question</a>
@@ -14,17 +10,17 @@
   </div>
 
   <div class="photo fill-photo">
-    <img src="placeholders/hero.svg" alt="" width="800" height="900" />
+    <img [src]="content.imageUrl(fields.image)" alt="" width="800" height="900" />
   </div>
 
   <div class="sticker" aria-hidden="true">
-    <span>Free<br />Local<br />delivery</span>
+    <span class="lines">{{ content.text(fields.sticker) }}</span>
   </div>
 
   <div class="ticker" aria-hidden="true">
     <div class="track">
       @for (pass of [0, 1]; track pass) {
-        @for (item of tickerItems; track item) {
+        @for (item of content.lines(fields.ticker); track $index) {
           <span class="item">{{ item }}</span>
         }
       }

@@ -1,9 +1,9 @@
 <section class="promo-wrap" aria-labelledby="promo-heading">
   <div class="promo block-dark">
-    <p class="eyebrow">Peak season</p>
-    <h2 id="promo-heading" class="headline">Booking for December?<br /><em>Get in early.</em></h2>
-    <p class="lede">Send us your date now and we'll confirm what's available.</p>
+    <p class="eyebrow">{{ content.text(fields.eyebrow) }}</p>
+    <h2 id="promo-heading" class="headline">{{ content.text(fields.headline) }}<br /><em>{{ content.text(fields.headlineAccent) }}</em></h2>
+    <p class="lede lines">{{ content.text(fields.lede) }}</p>
     <a routerLink="/book" class="pill pill-primary">Request a Booking</a>
-    <div class="sticker" aria-hidden="true"><span>Book<br />early</span></div>
+    <div class="sticker" aria-hidden="true"><span class="lines">{{ content.text(fields.sticker) }}</span></div>
   </div>
 </section>

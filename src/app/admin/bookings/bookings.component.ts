@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { CurrencyPipe } from '@angular/common';
 import { AuthService } from '../../core/auth.service';
-import { AdminBookingsService, BOOKING_STATUSES, Booking, BookingStatus } from './admin-bookings.service';
+import { AdminBookingsService, BOOKING_STATUSES, Booking, BookingStatus } from '../data/admin-bookings.service';
 
 type BookingsState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; bookings: Booking[] };
 
@@ -8,7 +9,7 @@ type BookingsState = { status: 'loading' } | { status: 'error' } | { status: 're
 // controls are shown to Admin only; RLS is what stops anyone else.
 @Component({
   selector: 'app-admin-bookings',
-  imports: [],
+  imports: [CurrencyPipe],
   templateUrl: './bookings.component.html',
   styleUrl: './bookings.component.css',
 })

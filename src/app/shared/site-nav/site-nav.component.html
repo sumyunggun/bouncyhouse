@@ -6,11 +6,12 @@
       #toggleButton
       type="button"
       class="menu-toggle"
+      aria-label="Menu"
       aria-controls="site-nav-links"
       [attr.aria-expanded]="menuOpen()"
       (click)="toggleMenu()"
     >
-      Menu
+      <span class="bars" aria-hidden="true"><span></span><span></span><span></span></span>
     </button>
 
     <ul id="site-nav-links" class="links" [class.open]="menuOpen()">

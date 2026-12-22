@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, CanActivateFn, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
 
-import { noStaffAccessGuard, roleGuard } from './role.guard';
-import { FakeSupabase } from './testing/fake-supabase';
+import { noStaffAccessGuard, refreshRolesGuard, roleGuard } from './role.guard';
+import { AuthService, ROLE_REFRESH_MIN_INTERVAL_MS, Role } from './auth.service';
+import { FakeStaffAccount, FakeSupabase } from './testing/fake-supabase';
 
 describe('roleGuard', () => {
   async function decide(
@@ -48,6 +49,53 @@ describe('roleGuard', () => {
       expect(
         await decide(FakeSupabase.signedInWith(['admin']), '/admin/no-access', noStaffAccessGuard),
       ).toBe('/admin');
+    });
+  });
+
+  describe('refreshRolesGuard', () => {
+    const account = (roles: Role[]): FakeStaffAccount => ({
+      id: 'u-staff',
+      email: 'staff@example.com',
+      password: 'right-pass',
+      roles,
+    });
+
+    function setup(acct: FakeStaffAccount) {
+      const supabase = new FakeSupabase([acct]).signInAs(acct.email);
+      TestBed.configureTestingModule({
+        providers: [supabase.provider(), { provide: ROLE_REFRESH_MIN_INTERVAL_MS, useValue: 0 }],
+      });
+      return supabase;
+    }
+
+    async function navigate(): Promise<string | true> {
+      const result = await TestBed.runInInjectionContext(() =>
+        refreshRolesGuard({} as ActivatedRouteSnapshot, { url: '/admin/staff' } as RouterStateSnapshot),
+      );
+      return result instanceof UrlTree ? TestBed.inject(Router).serializeUrl(result) : (result as true);
+    }
+
+    it('lets a navigation through and reads the Roles once', async () => {
+      const supabase = setup(account(['admin']));
+      await TestBed.inject(AuthService).whenReady();
+      const before = supabase.rolesQueryCount;
+      expect(await navigate()).toBe(true);
+      expect(supabase.rolesQueryCount - before).toBe(1);
+    });
+
+    it('sends the account to no-access when its last Role was revoked', async () => {
+      const acct = account(['admin']);
+      setup(acct);
+      await TestBed.inject(AuthService).whenReady();
+      acct.roles = [];
+      expect(await navigate()).toBe('/admin/no-access');
+    });
+
+    it('lets the navigation through when the read fails', async () => {
+      const supabase = setup(account(['admin']));
+      await TestBed.inject(AuthService).whenReady();
+      supabase.rolesQueryFails = true;
+      expect(await navigate()).toBe(true);
     });
   });
 });

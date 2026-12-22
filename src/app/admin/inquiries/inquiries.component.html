@@ -9,6 +9,15 @@
     />
     Show inactive inquiries
   </label>
+  <label class="status-filter">
+    Filter by status
+    <select #statusSelect (change)="setStatusFilter(statusSelect.value)">
+      <option value="">All</option>
+      @for (option of statuses; track option) {
+        <option [value]="option">{{ option }}</option>
+      }
+    </select>
+  </label>
   @let current = state();
   @if (current.status === 'loading') {
     <p class="admin-note" role="status">Loading inquiries…</p>
@@ -29,6 +38,7 @@
           <th>Guests</th>
           <th>Message</th>
           <th>Received</th>
+          <th>Status</th>
           <th><span class="visually-hidden">Actions</span></th>
         </tr>
       </thead>
@@ -48,6 +58,18 @@
               @if (rowError()?.id === inquiry.id) {
                 <p class="row-error" role="alert">{{ rowError()?.message }}</p>
               }
+            </td>
+            <td>
+              <select
+                #statusSelect
+                [attr.aria-label]="'Status for ' + inquiry.customerName"
+                [value]="inquiry.status"
+                (change)="setStatus(inquiry, statusSelect.value)"
+              >
+                @for (option of statuses; track option) {
+                  <option [value]="option">{{ option }}</option>
+                }
+              </select>
             </td>
             <td class="admin-actions">
               @if (inquiry.isActive) {

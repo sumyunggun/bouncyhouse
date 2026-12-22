@@ -1,4 +1,4 @@
-import { Role } from '../core/auth.service';
+import { ALL_ROLES, Role } from '../core/auth.service';
 
 // Single source of truth for admin sections: path, nav label, and which
 // Role(s) grant access (docs/spec.md §4 — hidden entirely for out-of-role
@@ -15,6 +15,7 @@ export interface AdminSection {
 export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { path: 'bookings', label: 'Bookings', roles: ['admin', 'accounting'] },
   { path: 'inventory', label: 'Inventory', roles: ['admin'] },
+  { path: 'promotions', label: 'Promotions', roles: ['admin'] },
   { path: 'inquiries', label: 'Inquiries', roles: ['admin'] },
   { path: 'staff', label: 'Staff', roles: ['admin'] },
   { path: 'settings', label: 'Settings', roles: ['admin'] },
@@ -23,4 +24,6 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { path: 'reviews', label: 'Reviews', roles: ['admin', 'content_writer'] },
   { path: 'quotes', label: 'Quotes', roles: ['admin', 'accounting'] },
   { path: 'invoices', label: 'Invoices', roles: ['admin', 'accounting'] },
+  // Every Staff Account manages its own notifications, whatever its Role.
+  { path: 'notifications', label: 'My notifications', roles: ALL_ROLES },
 ] as const;

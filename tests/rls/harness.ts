@@ -27,6 +27,7 @@ export const ID = {
   staffLeaf: '00000000-0000-4000-8000-000000000006',
   catalogItem: '10000000-0000-4000-8000-000000000001',
   catalogItemLeaf: '10000000-0000-4000-8000-000000000002',
+  catalogItemPromo: '10000000-0000-4000-8000-000000000003',
   unit: '11000000-0000-4000-8000-000000000001',
   unitLeaf: '11000000-0000-4000-8000-000000000002',
   zone: '12000000-0000-4000-8000-000000000001',
@@ -39,6 +40,7 @@ export const ID = {
   booking: '20000000-0000-4000-8000-000000000001',
   bookingLeaf: '20000000-0000-4000-8000-000000000002',
   bookingItem: '21000000-0000-4000-8000-000000000001',
+  bookingItemUnit: '21100000-0000-4000-8000-000000000001',
   inquiry: '22000000-0000-4000-8000-000000000001',
   reviewApproved: '23000000-0000-4000-8000-000000000001',
   reviewPending: '23000000-0000-4000-8000-000000000002',
@@ -47,6 +49,12 @@ export const ID = {
   invoice: '31000000-0000-4000-8000-000000000001',
   invoiceLeaf: '31000000-0000-4000-8000-000000000002',
   receipt: '32000000-0000-4000-8000-000000000001',
+  emailOutbox: '40000000-0000-4000-8000-000000000001',
+  reviewRequest: '41000000-0000-4000-8000-000000000001',
+  promotionLive: '15000000-0000-4000-8000-000000000001',
+  promotionFuture: '15000000-0000-4000-8000-000000000002',
+  promotionItemLive: '15100000-0000-4000-8000-000000000001',
+  promotionItemFuture: '15100000-0000-4000-8000-000000000002',
 } as const;
 
 const SUBJECT: Record<Exclude<Actor, 'anon'>, string> = {
@@ -124,7 +132,16 @@ async function seed(sql: Sql): Promise<void> {
       (${ID.multi}, 'accounting')`;
     await tx`insert into catalog_items (id, name, price, kind) values
       (${ID.catalogItem}, 'Jumping Castle', 500, 'equipment'),
-      (${ID.catalogItemLeaf}, 'Generator', 300, 'equipment')`;
+      (${ID.catalogItemLeaf}, 'Generator', 300, 'equipment'),
+      (${ID.catalogItemPromo}, 'Cabana Tent', 400, 'equipment')`;
+    // One live Promotion and one that has not started, both on the
+    // Cabana Tent only, so no other fixture's price changes.
+    await tx`insert into promotions (id, name, percent_off, starts_at, ends_at) values
+      (${ID.promotionLive}, 'Live promotion', 10, now() - interval '1 day', now() + interval '3650 days'),
+      (${ID.promotionFuture}, 'Future promotion', 50, now() + interval '3650 days', now() + interval '3660 days')`;
+    await tx`insert into promotion_items (id, promotion_id, catalog_item_id) values
+      (${ID.promotionItemLive}, ${ID.promotionLive}, ${ID.catalogItemPromo}),
+      (${ID.promotionItemFuture}, ${ID.promotionFuture}, ${ID.catalogItemPromo})`;
     await tx`insert into units (id, catalog_item_id, label) values
       (${ID.unit}, ${ID.catalogItem}, 'Castle 1'),
       (${ID.unitLeaf}, ${ID.catalogItem}, 'Castle 2')`;
@@ -139,8 +156,10 @@ async function seed(sql: Sql): Promise<void> {
     await tx`insert into bookings (id, customer_name, customer_contact, event_date, delivery_zone_id) values
       (${ID.booking}, 'Customer One', '+27111111111', '2027-01-10', ${ID.zone}),
       (${ID.bookingLeaf}, 'Customer Two', '+27222222222', '2027-02-10', null)`;
-    await tx`insert into booking_items (id, booking_id, unit_id) values
-      (${ID.bookingItem}, ${ID.booking}, ${ID.unit})`;
+    await tx`insert into booking_items (id, booking_id, catalog_item_id, quantity, unit_id) values
+      (${ID.bookingItem}, ${ID.booking}, ${ID.catalogItem}, 1, ${ID.unit})`;
+    await tx`insert into booking_item_units (id, booking_item_id, unit_id, event_date) values
+      (${ID.bookingItemUnit}, ${ID.bookingItem}, ${ID.unit}, '2027-01-10')`;
     await tx`insert into inquiries (id, customer_name, customer_contact, event_date) values
       (${ID.inquiry}, 'Prospect', '+27333333333', '2027-03-10')`;
     await tx`insert into reviews (id, booking_id, text, rating, status) values
@@ -152,8 +171,14 @@ async function seed(sql: Sql): Promise<void> {
     await tx`insert into invoices (id, booking_id, amount, kind) values
       (${ID.invoice}, ${ID.booking}, 400, 'deposit'),
       (${ID.invoiceLeaf}, ${ID.booking}, 400, 'balance')`;
+    await tx`update invoices set status = 'paid' where id = ${ID.invoice}`;
     await tx`insert into receipts (id, invoice_id, paid_at, amount) values
-      (${ID.receipt}, ${ID.invoice}, now(), 400)`;
+      (${ID.receipt}, ${ID.invoice}, now() - interval '1 day', 400)`;
+    await tx`insert into review_requests (id, booking_id, token_hash, expires_at) values
+      (${ID.reviewRequest}, ${ID.bookingLeaf}, encode(sha256('matrix-token'::bytea), 'hex'), now() + interval '60 days')`;
+    await tx`insert into email_outbox (id, template, idempotency_key, booking_id, to_address, payload) values
+      (${ID.emailOutbox}, 'booking_confirmation', ${`booking_confirmation:${ID.booking}`}, ${ID.booking},
+       'customer.one@example.test', ${JSON.stringify({ customer_name: 'Customer One', event_date: '2027-01-10', delivery_zone: 'Local', items: [] })}::jsonb)`;
   });
 }
 

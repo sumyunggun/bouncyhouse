@@ -231,8 +231,10 @@ describe('the events log records every change', () => {
       'anon',
       (tx) => tx`insert into inquiries (customer_name, customer_contact, event_date) values ('Logged', '+27', '2027-01-01')`,
     );
+    // The Inquiry, then the staff notification it queues for Admin.
     expect(events.map((e) => [e['actor_id'], e['actor_roles'], e['table_name'], e['action']])).toEqual([
       [null, [], 'inquiries', 'insert'],
+      [null, [], 'email_outbox', 'insert'],
     ]);
     expect((events[0]['changes'] as Record<string, unknown>)['customer_name']).toBe('Logged');
   });
@@ -247,6 +249,21 @@ describe('the events log records every change', () => {
         row_id: { id: ID.quote },
         action: 'update',
         changes: { amount: { old: 800, new: 900 }, status: { old: 'draft', new: 'sent' } },
+        now: true,
+      },
+    ]);
+  });
+
+  test('an Inquiry status change is recorded', async () => {
+    const events = await logged('admin', (tx) => tx`update inquiries set status = 'replied' where id = ${ID.inquiry}`);
+    expect(events).toEqual([
+      {
+        actor_id: ID.admin,
+        actor_roles: ['admin'],
+        table_name: 'inquiries',
+        row_id: { id: ID.inquiry },
+        action: 'update',
+        changes: { status: { old: 'new', new: 'replied' } },
         now: true,
       },
     ]);
@@ -471,8 +488,9 @@ describe('rows are deactivated, not deleted', () => {
 });
 
 // Each Role deactivates and reactivates rows only in the tables it manages
-// (issues #39, #40, #41): Content Writer on content, Accounting on quotes,
-// invoices and receipts. Everyone else still sees only active rows.
+// (issues #39, #40, #41): Content Writer on content, Accounting on quotes
+// and unpaid invoices (receipts are never deactivated, see
+// tests/rls/money.test.ts). Everyone else still sees only active rows.
 describe('the managing Role deactivates and reactivates its own records', () => {
   // Deactivates the row as actor, then reads it back as actor and as each
   // observer, then reactivates it as actor.
@@ -503,7 +521,6 @@ describe('the managing Role deactivates and reactivates its own records', () => 
   for (const [table, id] of [
     ['quotes', ID.quote],
     ['invoices', ID.invoiceLeaf],
-    ['receipts', ID.receipt],
   ] as const) {
     test(`accounting deactivates and reactivates a row in ${table}, hidden from the content writer meanwhile`, async () => {
       expect(await cycle('accounting', table, id, ['writer', 'nonstaff'])).toEqual({

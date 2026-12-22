@@ -4,6 +4,7 @@ describe('validateBookingForm', () => {
   const validInput = {
     customerName: 'Thandi Mokoena',
     customerContact: '0821234567',
+    customerEmail: '',
     eventDate: '2099-01-01',
     deliveryZoneId: 'local',
   };
@@ -30,6 +31,17 @@ describe('validateBookingForm', () => {
   it('requires a delivery zone to be chosen', () => {
     const errors = validateBookingForm({ ...validInput, deliveryZoneId: '' });
     expect(errors['deliveryZoneId']).toBe('Please choose a delivery zone.');
+  });
+
+  it('accepts a booking with an email address', () => {
+    expect(validateBookingForm({ ...validInput, customerEmail: ' thandi@example.co.za ' })).toEqual({});
+  });
+
+  it('refuses an email address that cannot be one', () => {
+    for (const customerEmail of ['thandi', 'thandi@', '@example.com', 'thandi @example.com', 'thandi@example']) {
+      const errors = validateBookingForm({ ...validInput, customerEmail });
+      expect(errors['customerEmail']).withContext(customerEmail).toBe('Please enter a valid email address, or leave it blank.');
+    }
   });
 });
 

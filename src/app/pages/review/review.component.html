@@ -1,0 +1,78 @@
+<section class="section review-page" aria-labelledby="review-heading">
+  <div class="section-inner form-page">
+    @let current = state();
+    <div class="intro">
+      <p class="eyebrow">Leave a review</p>
+      <h1 id="review-heading" class="headline">How was <em>your event?</em></h1>
+      @if (current.status === 'form') {
+        <p class="lede">
+          Hi {{ current.firstName ?? 'there' }}, thank you for celebrating with us. Tell us how it went:
+          your review appears on our website once we have read it.
+        </p>
+      }
+    </div>
+
+    @switch (current.status) {
+      @case ('loading') {
+        <p class="note" role="status">Checking your review link…</p>
+      }
+      @case ('error') {
+        <div class="note" role="alert">
+          <p>We could not check your review link. Check your connection and try again.</p>
+          <button type="button" class="pill pill-primary" (click)="load()">Try again</button>
+        </div>
+      }
+      @case ('unusable') {
+        <div class="note" role="alert">
+          <p>This review link is no longer valid. Each link works once, for a limited time.</p>
+          <p>Still want to tell us about your event? <a routerLink="/inquire">Send us a message</a>.</p>
+        </div>
+      }
+      @case ('sent') {
+        <p class="note" role="status">Thank you! We have your review, and it will appear on our website once we have read it.</p>
+      }
+      @case ('form') {
+        <form class="form-card" (ngSubmit)="onSubmit()" novalidate>
+          <fieldset class="rating">
+            <legend>Your rating</legend>
+            <div class="rating-options">
+              @for (value of ratings; track value) {
+                <label class="rating-option">
+                  <input type="radio" name="rating" [value]="value" [checked]="form.rating === value" (change)="form.rating = value" />
+                  {{ value }} {{ value === 1 ? 'star' : 'stars' }}
+                </label>
+              }
+            </div>
+          </fieldset>
+          @if (errors().rating) {
+            <p class="field-error">{{ errors().rating }}</p>
+          }
+
+          <label>
+            Your review
+            <textarea name="text" [(ngModel)]="form.text" rows="6" [attr.maxlength]="textMaxLength"></textarea>
+          </label>
+          @if (errors().text) {
+            <p class="field-error">{{ errors().text }}</p>
+          }
+
+          <label>
+            Name to show with your review (optional)
+            <input name="displayName" [(ngModel)]="form.displayName" type="text" [attr.maxlength]="nameMaxLength" />
+          </label>
+          @if (errors().displayName) {
+            <p class="field-error">{{ errors().displayName }}</p>
+          }
+
+          @if (submitError()) {
+            <p class="field-error" role="alert">{{ submitError() }}</p>
+          }
+
+          <button type="submit" class="pill pill-primary" [disabled]="sending()">
+            {{ sending() ? 'Sending…' : 'Send review' }}
+          </button>
+        </form>
+      }
+    }
+  </div>
+</section>

@@ -1,8 +1,8 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { LinkableBooking, QUOTE_STATUSES, Quote } from './quote';
+import { LinkableBooking, QUOTE_STATUSES, Quote } from '../data/quote';
 import { QuoteFormErrors, QuoteFormValues, parseQuoteForm } from './quote-form';
-import { QuotesService } from './quotes.service';
+import { QuotesService } from '../data/quotes.service';
 
 type ListState =
   | { status: 'loading' }

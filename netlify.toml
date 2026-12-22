@@ -19,3 +19,13 @@
   from = "/*"
   to = "/index.html"
   status = 200
+
+# The review link page carries its secret token in the URL path. No-referrer
+# stops that URL leaking to third-party hosts through the Referer header, and
+# noindex keeps search engines from indexing it.
+[[headers]]
+  for = "/review/*"
+
+  [headers.values]
+    Referrer-Policy = "no-referrer"
+    X-Robots-Tag = "noindex"

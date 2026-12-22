@@ -1,0 +1,139 @@
+<section class="admin-section">
+  <h1>Promotions</h1>
+  <p class="promotion-note">
+    A Promotion takes a whole percentage off its Catalog Items from its start until its end. Where live
+    Promotions overlap on an item, the largest discount applies; they never add up.
+  </p>
+
+  <div class="promotion-toolbar">
+    <label>
+      <input
+        type="checkbox"
+        class="show-inactive"
+        [checked]="showInactive()"
+        (change)="showInactive.set(!showInactive())"
+      />
+      Show inactive
+    </label>
+    <div class="admin-actions">
+      <button type="button" class="primary" (click)="openAddForm()">Add Promotion</button>
+    </div>
+  </div>
+
+  @if (formOpen()) {
+    <form class="admin-form promotion-form" (ngSubmit)="save()" novalidate>
+      <h2>{{ editingId() ? 'Edit Promotion' : 'New Promotion' }}</h2>
+      <label>
+        Name
+        <input
+          name="name"
+          type="text"
+          aria-describedby="promotion-name-error"
+          [attr.aria-invalid]="formErrors().name ? true : null"
+          [(ngModel)]="draft.name"
+        />
+      </label>
+      @if (formErrors().name) {
+        <p id="promotion-name-error" class="field-error">{{ formErrors().name }}</p>
+      }
+      <label>
+        Percentage off
+        <input
+          name="percentOff"
+          type="number"
+          min="1"
+          max="100"
+          step="1"
+          aria-describedby="promotion-percent-error"
+          [attr.aria-invalid]="formErrors().percentOff ? true : null"
+          [(ngModel)]="draft.percentOff"
+        />
+      </label>
+      @if (formErrors().percentOff) {
+        <p id="promotion-percent-error" class="field-error">{{ formErrors().percentOff }}</p>
+      }
+      <label>
+        Starts
+        <input name="startsAt" type="datetime-local" [(ngModel)]="draft.startsAt" />
+      </label>
+      <label>
+        Ends
+        <input name="endsAt" type="datetime-local" [(ngModel)]="draft.endsAt" />
+      </label>
+      @if (formErrors().window) {
+        <p class="field-error">{{ formErrors().window }}</p>
+      }
+      <fieldset class="promotion-items">
+        <legend>Catalog Items</legend>
+        @for (item of activeCatalogItems(); track item.id) {
+          <label>
+            <input
+              type="checkbox"
+              [value]="item.id"
+              [checked]="isChosen(item.id)"
+              (change)="toggleItem(item.id, $any($event.target).checked)"
+            />
+            {{ item.name }}
+          </label>
+        }
+      </fieldset>
+      @if (formErrors().items) {
+        <p class="field-error">{{ formErrors().items }}</p>
+      }
+      @if (saveError()) {
+        <p class="promotion-error" role="alert">{{ saveError() }}</p>
+      }
+      <div class="promotion-form-actions">
+        <button type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save' }}</button>
+        <button type="button" class="secondary" (click)="closeForm()">Cancel</button>
+      </div>
+    </form>
+  }
+
+  @if (actionError()) {
+    <p class="promotion-error" role="alert">{{ actionError() }}</p>
+  }
+
+  @if (loading() && promotions().length === 0) {
+    <p class="promotion-status">Loading Promotions…</p>
+  } @else if (loadError()) {
+    <p class="promotion-error"><span role="alert">{{ loadError() }}</span> <button type="button" (click)="load()">Retry</button></p>
+  } @else if (visiblePromotions().length === 0) {
+    <p class="promotion-status">No Promotions yet.</p>
+  } @else {
+    <table class="admin-table promotion-list">
+      <thead>
+        <tr>
+          <th>Promotion</th>
+          <th>Discount</th>
+          <th>Catalog Items</th>
+          <th>Starts</th>
+          <th>Ends</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (promotion of visiblePromotions(); track promotion.id) {
+          @let state = status(promotion);
+          <tr>
+            <td>{{ promotion.name }}</td>
+            <td>{{ promotion.percentOff }}% off</td>
+            <td>{{ itemNames(promotion) }}</td>
+            <td>{{ promotion.startsAt | date: 'd MMM y, HH:mm' }}</td>
+            <td>{{ promotion.endsAt | date: 'd MMM y, HH:mm' }}</td>
+            <td><span class="admin-status" [class.inactive]="state !== 'Live'">{{ state }}</span></td>
+            <td class="admin-actions">
+              <button type="button" (click)="openEditForm(promotion)">Edit</button>
+              @if (promotion.isActive) {
+                <button type="button" class="secondary" (click)="setActive(promotion, false)">Deactivate</button>
+              } @else {
+                <button type="button" (click)="setActive(promotion, true)">Reactivate</button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</section>

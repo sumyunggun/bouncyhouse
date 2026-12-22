@@ -21,13 +21,22 @@
                 <span class="kpi-label">Bookings in the next 7 days</span>
               </a>
               <a class="kpi" routerLink="/admin/inquiries">
-                <span class="kpi-value">{{ summary.inquiries }}</span>
-                <span class="kpi-label">Inquiries received</span>
+                <span class="kpi-value">{{ summary.openInquiries }}</span>
+                <span class="kpi-label">Open inquiries</span>
               </a>
-              <a class="kpi" routerLink="/admin/invoices">
-                <span class="kpi-value">{{ unpaidInvoices.rows.length }}</span>
-                <span class="kpi-label">Unpaid invoices (R{{ unpaidInvoices.total }}), sample data</span>
-              </a>
+              @if (unpaidInvoices(); as unpaid) {
+                <a class="kpi" routerLink="/admin/invoices">
+                  <span class="kpi-value">{{ unpaid.rows.length }}</span>
+                  <span class="kpi-label">Unpaid invoices ({{ rand(unpaid.totalCents) }})</span>
+                </a>
+              } @else if (invoices().status === 'error') {
+                <div class="home-empty" role="alert">
+                  <p>Could not load invoice figures.</p>
+                  <button type="button" (click)="loadInvoices()">Try again</button>
+                </div>
+              } @else {
+                <p class="home-empty" role="status">Loading invoice figures…</p>
+              }
             </div>
             <h3>Upcoming bookings</h3>
             @if (summary.upcomingBookings.length > 0) {
@@ -62,14 +71,23 @@
         <section class="home-panel" data-panel="accounting" aria-labelledby="home-panel-accounting">
           <h2 id="home-panel-accounting">Invoices and quotes</h2>
           <div class="kpi-row">
-            <a class="kpi" routerLink="/admin/invoices">
-              <span class="kpi-value">{{ unpaidInvoices.rows.length }}</span>
-              <span class="kpi-label">Unpaid invoices (sample data)</span>
-            </a>
-            <a class="kpi" routerLink="/admin/invoices">
-              <span class="kpi-value">R{{ unpaidInvoices.total }}</span>
-              <span class="kpi-label">Outstanding on unpaid invoices (sample data)</span>
-            </a>
+            @if (unpaidInvoices(); as unpaid) {
+              <a class="kpi" routerLink="/admin/invoices">
+                <span class="kpi-value">{{ unpaid.rows.length }}</span>
+                <span class="kpi-label">Unpaid invoices</span>
+              </a>
+              <a class="kpi" routerLink="/admin/invoices">
+                <span class="kpi-value">{{ rand(unpaid.totalCents) }}</span>
+                <span class="kpi-label">Outstanding on unpaid invoices</span>
+              </a>
+            } @else if (invoices().status === 'error') {
+              <div class="home-empty" role="alert">
+                <p>Could not load invoice figures.</p>
+                <button type="button" (click)="loadInvoices()">Try again</button>
+              </div>
+            } @else {
+              <p class="home-empty" role="status">Loading invoice figures…</p>
+            }
             @switch (quotes().status) {
               @case ('ready') {
                 <a class="kpi" routerLink="/admin/quotes">
@@ -92,28 +110,30 @@
               }
             }
           </div>
-          <h3>Unpaid invoices (sample data)</h3>
-          @if (unpaidInvoices.rows.length > 0) {
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>Customer</th>
-                  <th>Amount (ZAR)</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (invoice of unpaidInvoices.rows; track invoice.customerName) {
+          <h3>Unpaid invoices</h3>
+          @if (unpaidInvoices(); as unpaid) {
+            @if (unpaid.rows.length > 0) {
+              <table class="admin-table">
+                <thead>
                   <tr>
-                    <td>{{ invoice.customerName }}</td>
-                    <td>R{{ invoice.amount }}</td>
-                    <td><span class="admin-status">{{ invoice.status }}</span></td>
+                    <th>Booking</th>
+                    <th>Kind</th>
+                    <th>Amount (ZAR)</th>
                   </tr>
-                }
-              </tbody>
-            </table>
-          } @else {
-            <p class="home-empty">No unpaid invoices.</p>
+                </thead>
+                <tbody>
+                  @for (invoice of unpaid.rows; track invoice.id) {
+                    <tr>
+                      <td>{{ invoice.booking ? invoice.booking.customerName + ', ' + invoice.booking.eventDate : 'Booking not available' }}</td>
+                      <td>{{ invoice.kind }}</td>
+                      <td>{{ rand(invoice.amountCents) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            } @else {
+              <p class="home-empty">No unpaid invoices.</p>
+            }
           }
           <a class="home-more" routerLink="/admin/invoices">All invoices</a>
         </section>
@@ -121,34 +141,43 @@
       @case ('content_writer') {
         <section class="home-panel" data-panel="content_writer" aria-labelledby="home-panel-content-writer">
           <h2 id="home-panel-content-writer">Reviews awaiting approval</h2>
-          <div class="kpi-row">
-            <a class="kpi" routerLink="/admin/reviews">
-              <span class="kpi-value">{{ pendingReviews.length }}</span>
-              <span class="kpi-label">Pending reviews (sample data)</span>
-            </a>
-          </div>
-          @if (pendingReviews.length > 0) {
-            <table class="admin-table">
-              <caption>Pending reviews (sample data)</caption>
-              <thead>
-                <tr>
-                  <th>Reviewer</th>
-                  <th>Rating</th>
-                  <th>Review</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (review of pendingReviews; track review.reviewerName) {
+          @if (pendingReviews(); as pending) {
+            <div class="kpi-row">
+              <a class="kpi" routerLink="/admin/reviews">
+                <span class="kpi-value">{{ pending.length }}</span>
+                <span class="kpi-label">Pending reviews</span>
+              </a>
+            </div>
+            @if (pending.length > 0) {
+              <table class="admin-table">
+                <caption>Pending reviews, newest first</caption>
+                <thead>
                   <tr>
-                    <td>{{ review.reviewerName }}</td>
-                    <td>{{ review.rating }}/5</td>
-                    <td>{{ review.snippet }}</td>
+                    <th>Reviewer</th>
+                    <th>Rating</th>
+                    <th>Review</th>
                   </tr>
-                }
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  @for (review of pending; track review.id) {
+                    <tr>
+                      <td>{{ review.displayName ?? 'No name given' }}</td>
+                      <td>{{ review.rating === null ? 'No rating' : review.rating + '/5' }}</td>
+                      <td>{{ review.text }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            } @else {
+              <p class="home-empty">No reviews are waiting for approval.</p>
+            }
+          } @else if (reviews().status === 'error') {
+            <div class="home-error" role="alert">
+              <p>Could not load the pending reviews. Check your connection and try again.</p>
+              <button type="button" (click)="loadReviews()">Try again</button>
+            </div>
           } @else {
-            <p class="home-empty">No reviews are waiting for approval.</p>
+            <p class="home-empty" role="status">Loading the pending reviews…</p>
           }
           <a class="home-more" routerLink="/admin/reviews">Approve or reject in Reviews</a>
         </section>
