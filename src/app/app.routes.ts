@@ -10,7 +10,8 @@ import { InquireComponent } from './pages/inquire/inquire.component';
 // The admin area (src/app/admin/admin.routes.ts) loads as its own chunk,
 // so storefront visitors never download staff code. The products page and
 // booking wizard load as their own chunks too, keeping the landing page's
-// first download small.
+// first download small, and so does the review page a Customer reaches
+// from their review link (issue #42).
 export const routes: Routes = [
   { path: '', component: LandingComponent },
   {
@@ -19,6 +20,10 @@ export const routes: Routes = [
   },
   { path: 'book', loadComponent: () => import('./pages/book/book.component').then((m) => m.BookComponent) },
   { path: 'inquire', component: InquireComponent },
+  {
+    path: 'review/:token',
+    loadComponent: () => import('./pages/review/review.component').then((m) => m.ReviewComponent),
+  },
   {
     path: 'admin',
     loadChildren: () => import('./admin/admin.routes').then((m) => m.ADMIN_ROUTES),

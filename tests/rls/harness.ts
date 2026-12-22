@@ -50,6 +50,7 @@ export const ID = {
   invoiceLeaf: '31000000-0000-4000-8000-000000000002',
   receipt: '32000000-0000-4000-8000-000000000001',
   emailOutbox: '40000000-0000-4000-8000-000000000001',
+  reviewRequest: '41000000-0000-4000-8000-000000000001',
   promotionLive: '15000000-0000-4000-8000-000000000001',
   promotionFuture: '15000000-0000-4000-8000-000000000002',
   promotionItemLive: '15100000-0000-4000-8000-000000000001',
@@ -173,6 +174,8 @@ async function seed(sql: Sql): Promise<void> {
     await tx`update invoices set status = 'paid' where id = ${ID.invoice}`;
     await tx`insert into receipts (id, invoice_id, paid_at, amount) values
       (${ID.receipt}, ${ID.invoice}, now() - interval '1 day', 400)`;
+    await tx`insert into review_requests (id, booking_id, token_hash, expires_at) values
+      (${ID.reviewRequest}, ${ID.bookingLeaf}, encode(sha256('matrix-token'::bytea), 'hex'), now() + interval '60 days')`;
     await tx`insert into email_outbox (id, template, idempotency_key, booking_id, to_address, payload) values
       (${ID.emailOutbox}, 'booking_confirmation', ${`booking_confirmation:${ID.booking}`}, ${ID.booking},
        'customer.one@example.test', ${JSON.stringify({ customer_name: 'Customer One', event_date: '2027-01-10', delivery_zone: 'Local', items: [] })}::jsonb)`;

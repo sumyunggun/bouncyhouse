@@ -67,6 +67,8 @@ describe('the new Booking staff email', () => {
     ['a non-https link', booking({ admin_url: 'http://shop.example.test/admin/bookings' })],
     ['a script link', booking({ admin_url: 'javascript:alert(1)' })],
     ['a link that breaks out of the attribute', booking({ admin_url: 'https://x.test/"><script>' })],
+    ['a link outside the admin area', booking({ admin_url: 'https://shop.example.test/review/x' })],
+    ['a link with a user part', booking({ admin_url: 'https://evil@shop.example.test/admin/bookings' })],
     ['a non-object payload', ['nope']],
   ] as const) {
     test(`refuses a payload with ${label}`, () => {

@@ -267,6 +267,20 @@ const RULES: Record<string, TableRules> = {
     doUpdate: (tx) => tx`update email_outbox set to_address = to_address where id = ${ID.emailOutbox}`,
     doDelete: (tx) => tx`delete from email_outbox where id = ${ID.emailOutbox}`,
   },
+  review_requests: {
+    // Holds only token hashes, but nobody outside Admin needs to see which
+    // Bookings were asked for a Review. Only the database owner writes it,
+    // through queue_review_requests() and submit_review()
+    // (tests/rls/review-link.test.ts). No setActive: no API role may
+    // update a row.
+    select: { ...everyone('none'), admin: 'all' },
+    insert: [],
+    update: [],
+    doInsert: (tx) =>
+      tx`insert into review_requests (booking_id, token_hash, expires_at) values (${ID.booking}, repeat('a', 64), now())`,
+    doUpdate: (tx) => tx`update review_requests set used_at = now() where id = ${ID.reviewRequest}`,
+    doDelete: (tx) => tx`delete from review_requests where id = ${ID.reviewRequest}`,
+  },
   events_log: {
     select: { ...everyone('none'), admin: 'all' },
     insert: [],
@@ -318,9 +332,10 @@ const ANON_GRANTS: Record<string, Operation[]> = {
   inquiries: ['insert'],
 };
 
-// authenticated may select, insert and update every table but events_log
-// and email_outbox, which it may only read. Nobody may delete.
-const READ_ONLY_TABLES = ['events_log', 'email_outbox'];
+// authenticated may select, insert and update every table but events_log,
+// email_outbox and review_requests, which it may only read. Nobody may
+// delete.
+const READ_ONLY_TABLES = ['events_log', 'email_outbox', 'review_requests'];
 const authenticatedGrants = (table: string): Operation[] =>
   READ_ONLY_TABLES.includes(table) ? ['select'] : ['select', 'insert', 'update'];
 

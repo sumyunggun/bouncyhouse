@@ -294,8 +294,14 @@ describe('what the staff emails hold', () => {
     }
   });
 
-  for (const value of ['http://shop.example.test', 'javascript:alert(1)', 'https://shop.example.test/a b']) {
-    test(`a site_url that is not a plain https address (${JSON.stringify(value)}) gives no link`, async () => {
+  for (const value of [
+    'http://shop.example.test',
+    'javascript:alert(1)',
+    'https://shop.example.test/a b',
+    'https://shop.example.test/shop',
+    'https://staff@shop.example.test',
+  ]) {
+    test(`a site_url that is not an https origin (${JSON.stringify(value)}) gives no link`, async () => {
       const [row] = await as(db.sql, 'anon', async (tx) => {
         await asSuperuser(tx, () => tx`insert into settings (key, value) values ('site_url', ${value})`);
         await submitInquiry(tx, 'Bad Link Inquiry');
@@ -388,7 +394,7 @@ describe('queuing never double-sends and never breaks a submission', () => {
 });
 
 describe('the public cannot use the queue', () => {
-  const internal = ['queue_staff_new_booking', 'queue_staff_new_inquiry', 'staff_notified_of_new_items', 'staff_admin_url'];
+  const internal = ['queue_staff_new_booking', 'queue_staff_new_inquiry', 'staff_notified_of_new_items', 'staff_admin_url', 'site_origin'];
 
   test('the queue functions are SECURITY DEFINER triggers with a fixed search_path', async () => {
     const rows = await db.sql`

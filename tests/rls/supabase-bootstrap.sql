@@ -19,6 +19,12 @@ $$;
 
 CREATE SCHEMA IF NOT EXISTS auth;
 
+-- Hosted projects keep extensions in their own schema, with pgcrypto
+-- installed there; migrations call its functions as extensions.<name>.
+CREATE SCHEMA IF NOT EXISTS extensions;
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+GRANT USAGE ON SCHEMA extensions TO anon, authenticated, service_role;
+
 -- Same body as Supabase's auth.uid(): the JWT "sub" claim PostgREST puts in
 -- request.jwt.claims, or NULL when there is none (anon).
 CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid

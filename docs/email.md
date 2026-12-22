@@ -1,6 +1,6 @@
 # Email
 
-How bouncyhouse sends email: today the booking confirmation ([#37](https://github.com/sumyunggun/bouncyhouse/issues/37)) and the new Booking and Inquiry staff notifications ([#38](https://github.com/sumyunggun/bouncyhouse/issues/38)); next the review links ([#42](https://github.com/sumyunggun/bouncyhouse/issues/42)), which reuse the same path.
+How bouncyhouse sends email: the booking confirmation ([#37](https://github.com/sumyunggun/bouncyhouse/issues/37)), the new Booking and Inquiry staff notifications ([#38](https://github.com/sumyunggun/bouncyhouse/issues/38)) and the review link after an event ([#42](https://github.com/sumyunggun/bouncyhouse/issues/42), see [Review links](#review-links)), all on the same path.
 
 ## How it works
 
@@ -28,7 +28,92 @@ pg_cron, every minute ──pg_net──> Edge Function send-email
 6. **Claimed once.** Each claim counts an attempt and leases the row for 5 minutes. Two senders running at once never get the same row. If a sender dies mid-send, the row comes back when the lease ends, so the worst case is one duplicate email, never a lost one.
 7. **Retries.** After a failed attempt the row waits 1 minute, then 5 minutes, 30 minutes and 2 hours. After 5 failed attempts it is marked `failed` and `last_error` keeps the server's reply. A row whose payload its template cannot render, or whose address is undeliverable, fails at once.
 8. **Escaping.** The subject and plain-text body put customer values on one line (`singleLine()`), so a name cannot add a header or a line. The HTML body escapes them (`escapeHtml()`). Addresses with CR, LF or header punctuation are refused both in the database and in the sender.
-9. **Secrets stay on the server.** SMTP credentials exist only as Edge Function secrets. They are not in the repo, the browser bundle, Netlify or the database. The sender logs counts only, never a body, an address or a credential.
+9. **Secrets stay on the server.** SMTP credentials exist only as Edge Function secrets. They are not in the repo, the browser bundle, Netlify or the database. The sender logs counts only, never a body, an address, a payload or a credential.
+10. **Secret payload values are dropped once used.** A payload key that starts with `secret_` (today only the review link) stays in `email_outbox` only while the row is `pending`. A trigger removes it when the row becomes `sent` or `failed`, and `log_event()` never writes it to `events_log`.
+
+## Review links
+
+After their event, a Customer who gave an email address gets one link to leave a Review for their Booking, with no login (`/review/<token>`). The Content Writer approves or rejects it in **Admin → Reviews**, and approved Reviews show on the landing page.
+
+```
+pg_cron, daily 06:00 UTC ──> queue_review_requests()          one transaction per run
+                      ├─ for each eligible Booking: 32 random bytes -> token (43 URL-safe characters)
+                      ├─ review_requests row: booking_id (unique), sha256(token), expires_at
+                      └─ email_outbox row: review_request, payload.secret_review_url = <site_url>/review/<token>
+
+send-email (every minute) ──> sends it, then the trigger drops secret_review_url from the payload
+
+/review/<token> ──rpc──> review_link_greeting(token)   first name, or null for any unusable link
+                ──rpc──> submit_review(token, rating, body, display_name)
+                      ├─ check rating 1-5, text 1-2000, name up to 60 (before looking at the token)
+                      ├─ find the request by sha256(token), lock it (FOR UPDATE)
+                      ├─ unused, not expired, active, Booking active and its event before today
+                      ├─ insert reviews (pending, booking_id and review_request_id of that request)
+                      └─ set used_at
+```
+
+1. **Who is asked.** A Booking that is active, whose status is not `cancelled` or `rejected`, whose event date was 1 to 14 days before today, with a deliverable email address, no review request yet and no Review yet. Booking status is free text and only `pending` is decided (docs/spec.md §2), so the sweep leaves out the two statuses that mean the event did not happen. Once a confirmed status exists, this should become "confirmed only". The 14-day window lets the sweep catch up after missed runs, and keeps the first run after go-live from writing to Customers whose events were long ago.
+2. **South African dates.** Event dates are South African calendar dates, and the database and pg_cron run in UTC. "Today" is `sa_today()`, the date in `Africa/Johannesburg`. Between 22:00 and 24:00 UTC the UTC date is a day behind.
+3. **One per Booking.** `review_requests.booking_id` is unique, the email's idempotency key is `review_request:<booking id>`, and `reviews.review_request_id` is unique. A second sweep, two sweeps at once, or a second submit with the same link add nothing.
+4. **Expiry.** A link works until the end of the 60th day after the event, South African time (`expires_at`). The email says until when.
+5. **The token is never stored.** `review_requests` holds only the hex SHA-256 of the token, and every lookup is by hash. A database read (or a backup) of that table cannot be turned into a working link.
+6. **Single use.** `submit_review()` locks the request row before it checks `used_at`. Of two submits at the same moment, the second waits, then finds the link used. tests/rls/review-link.test.ts runs that race on two connections.
+7. **No probing.** Every unusable link, whether unknown, used, expired, deactivated, or for a Booking that was deactivated or moved to a later date, gets the same error (`this review link is no longer valid`, SQLSTATE `22023`), and `review_link_greeting()` answers `null` for all of them. The input checks run first, so their answers are the same for a valid link and a made-up one. The page shows one "This review link is no longer valid" state.
+8. **No attempt limit.** A token is 256 random bits, so guessing one is not feasible however many requests are made. A wrong guess matches no row, so a per-link attempt counter would count nothing. Supabase's API has no per-function rate limit to add here.
+9. **What the public can do.** Anon and signed-in users may only execute `submit_review()` and `review_link_greeting()` (SECURITY DEFINER, `search_path = ''`). They cannot read `review_requests`, cannot read any Review that is not approved, and cannot run `queue_review_requests()`, `review_token_hash()`, `sa_today()` or `without_secrets()`. The page shows the Customer's first name only, never other Booking data.
+10. **Moderation is unchanged.** A link's Review is saved `pending`, like any other. The Content Writer sees it in Admin → Reviews and can change only its status (`reviews_guard_status_only` now compares every column, the two new ones included).
+
+### Where the plaintext link exists, and for how long
+
+The email has to carry the link, so the token exists in plaintext in a few places:
+
+1. **`email_outbox.payload.secret_review_url`, from the sweep until the row is `sent` or `failed`.** Admin can read the outbox, so in that window an Admin could copy a link and write a Review as the Customer. With the sender scheduled, the window is about a minute after the 06:00 UTC run. If SMTP keeps failing it lasts through the retries (about 2 hours 40 minutes), then the row fails and the link is removed. If the sender is not running, the window lasts until it is, so schedule the sweep only after the sender (go-live step 3 below).
+2. **Database backups and the write-ahead log** taken during that window still hold the old payload. Supabase keeps them for the plan's backup period.
+3. **The email itself**: the Customer's mailbox, and the SMTP provider's copy if it keeps sent mail.
+4. **The page URL** `/review/<token>`: the Customer's browser history, and Netlify's request logs. The browser's default referrer policy sends only the site's origin, not the path, to Google Fonts and Supabase.
+
+It never reaches `review_requests`, `events_log`, the sender's logs or the API's request logs (the token goes in the RPC's POST body, not its URL).
+
+### Configuration: `site_url`
+
+Every link into the site that an email carries, the review link and the staff emails' admin link, starts with `site_origin()`, which reads the `site_url` row in `settings`. Its value must be the site's https origin, with no path, such as `https://bouncyhouse.netlify.app` today or the custom domain later. A trailing `/` is dropped. Anything else (http, a path, a user part, spaces) counts as no value. Only Admin can read or change it (the admin Settings page does not show it today, so set it in the SQL editor); the public cannot read it.
+
+Without a valid value the review sweep raises an error (visible in `cron.job_run_details`) and queues nothing, because a review email is no use without its link. Staff emails still go out, without the link (see [Staff notifications](#staff-notifications-38)).
+
+### Go live (review links)
+
+None of these steps has been run. Do them after the email [Go live](#go-live) steps below.
+
+1. Apply the migrations (`notify_new_items_review_requests` and `review_link` files in drizzle/) with `bun run db:migrate`, as in step 1 of [Go live](#go-live).
+2. Store the site URL. Check first, in the SQL editor:
+   ```sql
+   select key, value, is_active from settings where key = 'site_url';
+   ```
+   ```sql
+   insert into settings (key, value) values ('site_url', 'https://<your site>');
+   ```
+3. Check the sender is scheduled (step 6 of [Go live](#go-live)):
+   ```sql
+   select jobname, active from cron.job where jobname = 'send-email-every-minute';
+   ```
+   Then try the sweep once by hand. It queues the emails for every eligible Booking from the last 14 days, so check who that is first:
+   ```sql
+   select id, customer_name, event_date from bookings
+   where is_active and status not in ('cancelled', 'rejected')
+     and event_date < public.sa_today() and event_date >= public.sa_today() - 14
+     and public.is_deliverable_address(btrim(customer_email));
+   ```
+   ```sql
+   select public.queue_review_requests();
+   ```
+4. Schedule it: run `supabase/sql/schedule-review-requests.sql` in the SQL editor. The checks are at the top of that file.
+5. Test with a Booking of your own whose event was yesterday: run the sweep, open the link from the email, send a Review, approve it in Admin → Reviews, and check it shows on the landing page. Opening the link again should say it is no longer valid.
+
+### Operating review links
+
+1. **Stop asking for Reviews**: `select cron.unschedule('queue-review-requests-daily');`.
+2. **A failed review email cannot be sent again** by resetting the outbox row: its link was removed when it failed, so the template refuses it and the row fails again. Nothing is sent without a link.
+3. **Withdraw a link** (SQL editor): `update review_requests set is_active = false where booking_id = '<id>';`. The page then says it is no longer valid.
 
 ## Staff notifications (#38)
 
@@ -43,7 +128,7 @@ pg_cron, every minute ──pg_net──> Edge Function send-email
    | `staff_new_booking` | Customer name, event date, Delivery Zone (or "price on application"), number of items booked, link to Bookings |
    | `staff_new_inquiry` | Customer name, event date, guest count, the start of the note (whitespace collapsed, at most 140 characters), link to Inquiries |
    Every customer value is kept on one line in the subject and text and HTML-escaped in the HTML, as in the confirmation.
-7. **The admin link.** The database does not know the site's address, so the link comes from an optional `site_url` Setting (for example `https://bouncyhouse.example`). Without one, or if it is not a plain `https://` address, the email says to open the section in the admin area instead of linking. The Settings page does not edit it yet; set it in the SQL editor (step 8 below).
+7. **The admin link.** The database does not know the site's address, so the link is `site_origin()` followed by `/admin/<section>`, from the optional `site_url` Setting (see [Configuration: `site_url`](#configuration-site_url)). Without a valid one the email says to open the section in the admin area instead of linking. The Settings page does not edit it yet; set it in the SQL editor (step 8 below).
 
 ## Why not "Supabase's SMTP"
 
@@ -70,7 +155,7 @@ The function also reads `SUPABASE_DB_URL`, which Supabase provides to every Edge
 
 None of these steps has been run. They need the live project, so you run them yourself. Each step starts with a check.
 
-1. Apply the migrations that add the outbox (the `is_deliverable_address`, `email_outbox`, `booking_confirmation_email`, `staff_notify_new_items` and `staff_new_item_notifications` files in drizzle/) with the usual `bun run db:migrate`. Check first how many migrations the live database has applied, in the SQL editor, and compare with the number of files in drizzle/:
+1. Apply the migrations that add the outbox (the `is_deliverable_address`, `email_outbox`, `booking_confirmation_email`, `notify_new_items_review_requests` and `staff_new_item_notifications` files in drizzle/) with the usual `bun run db:migrate`. Check first how many migrations the live database has applied, in the SQL editor, and compare with the number of files in drizzle/:
    ```sql
    select count(*) from drizzle.__drizzle_migrations;
    ```
@@ -130,7 +215,7 @@ None of these steps has been run. They need the live project, so you run them yo
 
 7. Submit a test Booking from the storefront with your own address. Within about a minute the row in `email_outbox` should be `sent`, and the email should arrive. Each Admin should also get a "New Booking request" email.
 
-8. Optional: give the staff emails a link to the admin area. Check first:
+8. Optional: give the staff emails a link to the admin area (the review links need it anyway; see [Configuration: `site_url`](#configuration-site_url)). Check first:
    ```sql
    select key, value, is_active from settings where key = 'site_url';
    ```
@@ -154,16 +239,16 @@ Change the `SMTP_*` and `EMAIL_FROM` secrets (`bunx supabase secrets set ...`). 
    ```
 3. **Stop sending** without losing anything: `select cron.unschedule('send-email-every-minute');`. Rows keep queuing and are sent once it is scheduled again.
 
-## Adding an email (#38, #42)
+## Adding an email (#38)
 
-1. Add a template to `TEMPLATES` in `supabase/functions/_shared/email/templates.ts`. It validates its payload, throws `TemplateError` when the payload is wrong, and passes every customer-supplied value through `singleLine()` (subject, text) and `escapeHtml()` (HTML). Add tests next to `email.test.ts` (the staff templates' are in `staff-notifications.test.ts`).
-2. Queue it from the database in the same transaction as the change it reports. Either a SECURITY DEFINER function like `queue_booking_confirmation()`, which takes ids only, reads the address and text itself and runs only from the code path it belongs to, or a SECURITY DEFINER trigger like `queue_staff_new_booking()`, which nobody can call. Either way set `idempotency_key` to something unique per email, such as `staff_new_booking:<booking id>:<staff account id>`. A link that carries a token (#42 review links) should store the token in its own table and put only what the template needs into the payload.
+1. Add a template to `TEMPLATES` in `supabase/functions/_shared/email/templates.ts`. It validates its payload, throws `TemplateError` when the payload is wrong, and passes every customer-supplied value through `singleLine()` (subject, text) and `escapeHtml()` (HTML). Add tests next to `email.test.ts` (the staff templates' are in `staff-notifications.test.ts`, the review request's in `review-request.test.ts`).
+2. Queue it from the database in the same transaction as the change it reports. Either a SECURITY DEFINER function like `queue_booking_confirmation()`, which takes ids only, reads the address and text itself and runs only from the code path it belongs to, or a SECURITY DEFINER trigger like `queue_staff_new_booking()`, which nobody can call. Either way set `idempotency_key` to something unique per email, such as `staff_new_booking:<booking id>:<staff account id>`. A scheduled email can instead come from an owner-only function run by pg_cron, like `queue_review_requests()`. Anything that must not outlive the send (a token, a link carrying one) goes under a `secret_` payload key: the outbox drops it once the row is sent or failed, and the events log never records it. Store only a hash of a token in its own table, as `review_requests` does. A link into the site starts with `site_origin()` (see [Configuration: `site_url`](#configuration-site_url)).
 3. Add RLS tests for the new queue function in the style of tests/rls/email-outbox.test.ts, and one that renders every payload the database queues with its template.
 
 The sender, retries and secrets need no change.
 
 ## Cost and limits (estimates)
 
-1. One invocation per minute is about 43,000 Edge Function invocations a month. Supabase's free plan includes 500,000. Each run with an empty queue is one short database query.
+1. One invocation per minute is about 43,000 Edge Function invocations a month. The daily review sweep runs inside the database and adds no invocations. Supabase's free plan includes 500,000. Each run with an empty queue is one short database query.
 2. Each run sends at most 20 emails, which keeps a run well inside the Edge Function time limit.
 3. Your mailbox provider's sending limit applies. At a few emails per Booking it is far from any limit.

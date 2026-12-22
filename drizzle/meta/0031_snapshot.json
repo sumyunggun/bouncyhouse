@@ -1,6 +1,6 @@
 {
-  "id": "0fb4a379-956d-4939-b654-2dfe6e277fd2",
-  "prevId": "8ae720ca-91c4-4b06-8ae0-896e86244e33",
+  "id": "189ecd7a-7172-4cbb-8d5e-1ccf306801f0",
+  "prevId": "0b676bd0-3369-4d00-b05d-829aa6d6786e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -843,6 +843,126 @@
       "checkConstraints": {},
       "isRLSEnabled": true
     },
+    "public.review_requests": {
+      "name": "review_requests",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "booking_id": {
+          "name": "booking_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "date_created": {
+          "name": "date_created",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "date_modified": {
+          "name": "date_modified",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "modified_by": {
+          "name": "modified_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "review_requests_booking_id_bookings_id_fk": {
+          "name": "review_requests_booking_id_bookings_id_fk",
+          "tableFrom": "review_requests",
+          "columnsFrom": [
+            "booking_id"
+          ],
+          "tableTo": "bookings",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "review_requests_booking_id_unique": {
+          "name": "review_requests_booking_id_unique",
+          "columns": [
+            "booking_id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "review_requests_token_hash_unique": {
+          "name": "review_requests_token_hash_unique",
+          "columns": [
+            "token_hash"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "review_requests_admin_select": {
+          "name": "review_requests_admin_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "authenticated"
+          ],
+          "using": "(select public.has_role('admin'))"
+        }
+      },
+      "checkConstraints": {
+        "review_requests_token_hash_sha256": {
+          "name": "review_requests_token_hash_sha256",
+          "value": "\"review_requests\".\"token_hash\" ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "public.reviews": {
       "name": "reviews",
       "schema": "",
@@ -879,6 +999,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'pending'"
+        },
+        "review_request_id": {
+          "name": "review_request_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "date_created": {
           "name": "date_created",
@@ -927,10 +1059,31 @@
           ],
           "onUpdate": "no action",
           "onDelete": "no action"
+        },
+        "reviews_review_request_id_review_requests_id_fk": {
+          "name": "reviews_review_request_id_review_requests_id_fk",
+          "tableFrom": "reviews",
+          "columnsFrom": [
+            "review_request_id"
+          ],
+          "tableTo": "review_requests",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "reviews_review_request_id_unique": {
+          "name": "reviews_review_request_id_unique",
+          "columns": [
+            "review_request_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
       "policies": {
         "reviews_public_select_approved": {
           "name": "reviews_public_select_approved",
@@ -972,7 +1125,12 @@
           "withCheck": "(select public.has_role('content_writer')) and \"reviews\".\"is_active\""
         }
       },
-      "checkConstraints": {},
+      "checkConstraints": {
+        "reviews_display_name_length": {
+          "name": "reviews_display_name_length",
+          "value": "char_length(\"reviews\".\"display_name\") between 1 and 60"
+        }
+      },
       "isRLSEnabled": true
     },
     "public.roles": {

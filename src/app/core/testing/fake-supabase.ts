@@ -40,7 +40,11 @@ import {
 // sign-out request clears the stored session only with scope 'local', as
 // auth-js does. `my_notifications` and `set_my_notifications` answer and
 // change the signed-in Staff Account's own notify_new_items as migration
-// staff_new_item_notifications does. Storage models the one bucket the
+// staff_new_item_notifications does. The `review_link_greeting` and
+// `submit_review` functions answer as migration review_link does, against
+// `review_requests` rows that hold the SHA-256 of each link's token
+// (`withReviewLink` adds one), with today taken as South Africa's date on
+// the real clock. Storage models the one bucket the
 // app uses, landing-images, as drizzle/0022 configures it and
 // tests/rls/content.test.ts asserts: Admin and Content Writer may upload
 // (never overwriting, as the app asks), list and remove objects named
@@ -72,6 +76,7 @@ export type FakeTable =
   | 'units'
   | 'roles'
   | 'reviews'
+  | 'review_requests'
   | 'content'
   | 'promotions'
   | 'promotion_items';
@@ -108,6 +113,7 @@ export class FakeSupabase {
     units: [],
     roles: ALL_ROLES.map((key) => ({ key, is_active: true })),
     reviews: [],
+    review_requests: [],
     content: [],
     promotions: [],
     promotion_items: [],
@@ -170,6 +176,27 @@ export class FakeSupabase {
   // The settings rows, as the `settings` table holds them.
   get settings(): FakeRow[] {
     return this.tables.settings;
+  }
+
+  // A Booking whose event was yesterday in South Africa, with a usable
+  // review link for `token`, as queue_review_requests() leaves them; the
+  // Booking's and the link's own columns may be overridden. Returns the
+  // Booking.
+  async withReviewLink(token: string, booking: FakeRow = {}, request: FakeRow = {}): Promise<FakeRow> {
+    const stored = this.seed('bookings', {
+      customer_name: 'Thandi Mokoena',
+      customer_contact: '+27555555555',
+      customer_email: 'thandi@example.test',
+      event_date: southAfricanDate(Date.now() - DAY_MS),
+      ...booking,
+    });
+    this.seed('review_requests', {
+      booking_id: stored['id'],
+      token_hash: await reviewTokenHash(token),
+      expires_at: new Date(Date.now() + 60 * DAY_MS).toISOString(),
+      ...request,
+    });
+    return stored;
   }
 
   // Adds rows to a table with the database's defaults.
@@ -359,6 +386,12 @@ export class FakeSupabase {
     if (name === 'my_notifications' || name === 'set_my_notifications') {
       return this.myNotifications(name, args);
     }
+    if (name === 'review_link_greeting') {
+      return this.reviewLinkGreeting(args);
+    }
+    if (name === 'submit_review') {
+      return this.submitReview(args);
+    }
     if (name !== 'held_roles') {
       throw new Error(`FakeSupabase does not model function ${name}`);
     }
@@ -481,6 +514,82 @@ export class FakeSupabase {
         };
       });
     return { data, error: null };
+  }
+
+  // The link and its Booking while the link can still be used: active and
+  // unused, before expires_at, for an active Booking whose event date is
+  // before today in South Africa. Null for every other link, alike.
+  // Synchronous, so a check and the writes after it cannot interleave
+  // with another call, as the database's row lock ensures.
+  private usableReviewLink(hash: string): { request: FakeRow; booking: FakeRow } | null {
+    const now = Date.now();
+    const request = this.tables.review_requests.find(
+      (row) =>
+        row['token_hash'] === hash &&
+        row['is_active'] === true &&
+        row['used_at'] === null &&
+        Date.parse(String(row['expires_at'])) > now,
+    );
+    const booking = this.tables.bookings.find(
+      (row) =>
+        request !== undefined &&
+        row['id'] === request['booking_id'] &&
+        row['is_active'] === true &&
+        String(row['event_date']) < southAfricanDate(now),
+    );
+    return request && booking ? { request, booking } : null;
+  }
+
+  private async reviewLinkGreeting(args: FakeRow): Promise<FakeResult> {
+    await delay();
+    if (this.failingTables.has('review_requests')) {
+      return { data: null, error: CONNECTION_LOST };
+    }
+    const link = this.usableReviewLink(await reviewTokenHash(String(args['token'] ?? '')));
+    if (!link) {
+      return { data: null, error: null };
+    }
+    const firstName = String(link.booking['customer_name']).trim().split(' ')[0].slice(0, 40);
+    return { data: { first_name: firstName === '' ? null : firstName }, error: null };
+  }
+
+  // One transaction, as submit_review() is: the rating, text and name are
+  // checked first, then the link; the Review is saved pending for the
+  // link's Booking and the link marked used together.
+  private async submitReview(args: FakeRow): Promise<FakeResult> {
+    await delay();
+    const hash = await reviewTokenHash(String(args['token'] ?? ''));
+    if (this.failingTables.has('review_requests') || this.failingTables.has('reviews')) {
+      return { data: null, error: CONNECTION_LOST };
+    }
+    const refuse = (message: string) => ({ data: null, error: { message, code: '23514' } });
+    const rating = args['rating'];
+    const body = typeof args['body'] === 'string' ? args['body'].trim() : '';
+    const rawName = typeof args['display_name'] === 'string' ? args['display_name'] : '';
+    const displayName = rawName.trim().replace(/\s+/g, ' ');
+    if (typeof rating !== 'number' || !Number.isInteger(rating) || rating < 1 || rating > 5) {
+      return refuse('the rating must be a whole number from 1 to 5');
+    }
+    if (body.length === 0 || body.length > 2000) {
+      return refuse('the review must be 1 to 2000 characters');
+    }
+    if (displayName.length > 60) {
+      return refuse('the name must be at most 60 characters');
+    }
+    const link = this.usableReviewLink(hash);
+    if (!link) {
+      return { data: null, error: { message: 'this review link is no longer valid', code: '22023' } };
+    }
+    this.seed('reviews', {
+      booking_id: link.booking['id'],
+      review_request_id: link.request['id'],
+      text: body,
+      rating,
+      display_name: displayName === '' ? null : displayName,
+      status: 'pending',
+    });
+    link.request['used_at'] = new Date().toISOString();
+    return { data: null, error: null };
   }
 
   // public.effective_price(): the Catalog Item's price less its largest
@@ -962,6 +1071,9 @@ const TABLE_ACCESS: Record<string, TableAccess> = {
     guardUpdate: guardReceiptChange,
   },
   events_log: { seeAll: ['admin'], seeActive: [], insert: [], update: [] },
+  // Admin reads the review links, which hold only token hashes; only
+  // queue_review_requests() and submit_review() write them.
+  review_requests: { seeAll: ['admin'], seeActive: [], insert: [], update: [] },
   staff_accounts: {
     seeAll: ['admin'],
     seeActive: [],
@@ -994,7 +1106,8 @@ const COLUMN_DEFAULTS: Record<string, FakeRow> = {
   quotes: { booking_id: null, status: 'draft' },
   invoices: { status: 'unpaid', provider_ref: null },
   receipts: { refunded_at: null, refund_amount: null, refund_note: null },
-  reviews: { rating: null, status: 'pending' },
+  reviews: { rating: null, status: 'pending', review_request_id: null, display_name: null },
+  review_requests: { used_at: null },
   inquiries: { status: 'new' },
   content: { locale: 'en', date_modified: null },
   staff_accounts: { display_name: null, notify_new_items: null },
@@ -1032,6 +1145,19 @@ const LIST_EMBEDS: Record<string, Record<string, string>> = {
 const COMPUTED: Record<string, Record<string, (db: FakeSupabase, row: FakeRow) => unknown>> = {
   catalog_items: { effective_price: (db, row) => db.effectivePrice(row['id']) },
 };
+
+const DAY_MS = 86_400_000;
+
+// The calendar date in South Africa (UTC+2 all year) at `ms`.
+function southAfricanDate(ms: number): string {
+  return new Date(ms + 2 * 3_600_000).toISOString().slice(0, 10);
+}
+
+// public.review_token_hash(): lower-case hex SHA-256 of the token.
+async function reviewTokenHash(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
 
 function accessOf(table: string): TableAccess {
   const access = TABLE_ACCESS[table];

@@ -36,22 +36,42 @@ REVOKE ALL ON FUNCTION "public"."staff_notified_of_new_items"(uuid) FROM PUBLIC,
 GRANT EXECUTE ON FUNCTION "public"."staff_notified_of_new_items"(uuid) TO "service_role";
 --> statement-breakpoint
 
--- staff_admin_url(): the full address of an admin section, from the active
--- site_url Setting, for the link in a staff email. Null, so the email has
--- no link, when there is no such Setting or it is not a plain https://
--- address (no whitespace, quotes or angle brackets). Internal, like the
--- function above.
+-- site_origin(): the site's https origin from the active site_url Setting,
+-- with any trailing / dropped, for every link into the site an email
+-- carries. Null when there is no such Setting or it is not an https origin
+-- (a host name, an optional port, no path, user part or other text).
+-- Internal: only the owner and service_role may execute it.
+CREATE FUNCTION "public"."site_origin"()
+RETURNS text
+LANGUAGE sql
+STABLE
+SET search_path = ''
+AS $$
+  SELECT origin
+  FROM (
+    SELECT rtrim(btrim(s."value"), '/') AS origin
+    FROM "public"."settings" AS s
+    WHERE s."key" = 'site_url' AND s."is_active"
+  ) AS site
+  WHERE origin ~* '^https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:[0-9]{1,5})?$';
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION "public"."site_origin"() FROM PUBLIC, "anon", "authenticated";
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "public"."site_origin"() TO "service_role";
+--> statement-breakpoint
+
+-- staff_admin_url(): the full address of an admin section, site_origin()
+-- then /admin/<section>, for the link in a staff email. Null, so the email
+-- has no link, when site_origin() is null. Internal, like the function
+-- above.
 CREATE FUNCTION "public"."staff_admin_url"("section" text)
 RETURNS text
 LANGUAGE sql
 STABLE
 SET search_path = ''
 AS $$
-  SELECT rtrim(btrim(s."value"), '/') || '/admin/' || staff_admin_url.section
-  FROM "public"."settings" AS s
-  WHERE s."key" = 'site_url'
-    AND s."is_active"
-    AND btrim(s."value") ~ '^https://[^][:space:][:cntrl:]"''<>\\/]+(/[^][:space:][:cntrl:]"''<>\\]*)?$';
+  SELECT "public"."site_origin"() || '/admin/' || staff_admin_url.section;
 $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION "public"."staff_admin_url"(text) FROM PUBLIC, "anon", "authenticated";

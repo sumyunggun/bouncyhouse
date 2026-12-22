@@ -1,6 +1,5 @@
-// Review — db/schema/reviews.ts. Pending approval queue for Content
-// Writer (also Admin). Shared by the Reviews section and the admin home
-// pending-Reviews panel.
+// Sample pending Reviews for the admin home's pending-Reviews panel. The
+// Reviews section reads the real ones (admin-reviews.service.ts).
 export type ReviewStatus = 'pending' | 'approved' | 'rejected';
 
 export interface ReviewRow {

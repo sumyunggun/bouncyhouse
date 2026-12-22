@@ -23,7 +23,7 @@ describe('row-level security is on', () => {
       select c.relname, c.relrowsecurity
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where n.nspname = 'public' and c.relkind = 'r'`;
-    expect(rows.length).toBe(20);
+    expect(rows.length).toBe(21);
     expect(rows.filter((r) => !r['relrowsecurity']).map((r) => r['relname'])).toEqual([]);
   });
 
@@ -66,24 +66,29 @@ describe('table grants', () => {
     });
   });
 
-  test('anon holds no privilege at all on quotes, invoices, receipts, staff_accounts, staff_roles, roles, email_outbox', async () => {
+  test('anon holds no privilege at all on quotes, invoices, receipts, staff_accounts, staff_roles, roles, email_outbox, review_requests', async () => {
     const [row] = await db.sql`
       select count(*)::int as n
-      from unnest(${['quotes', 'invoices', 'receipts', 'staff_accounts', 'staff_roles', 'roles', 'email_outbox']}::text[]) as t(name)
+      from unnest(${['quotes', 'invoices', 'receipts', 'staff_accounts', 'staff_roles', 'roles', 'email_outbox', 'review_requests']}::text[]) as t(name)
       cross join unnest(${['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN']}::text[]) as p(priv)
       where has_table_privilege('anon', 'public.' || t.name, p.priv)`;
     expect(row['n']).toBe(0);
   });
 
-  test('authenticated holds exactly SELECT, INSERT, UPDATE on every table and SELECT on events_log and email_outbox', async () => {
+  test('authenticated holds exactly SELECT, INSERT, UPDATE on every table and SELECT on events_log, email_outbox and review_requests', async () => {
     const expected = Object.fromEntries(TABLES.map((t) => [t, ['INSERT', 'SELECT', 'UPDATE']]));
-    expect(await privileges('authenticated')).toEqual({ ...expected, events_log: ['SELECT'], email_outbox: ['SELECT'] });
+    expect(await privileges('authenticated')).toEqual({
+      ...expected,
+      events_log: ['SELECT'],
+      email_outbox: ['SELECT'],
+      review_requests: ['SELECT'],
+    });
   });
 
   test('service_role holds every privilege on every table and only SELECT on events_log', async () => {
     const all = ['DELETE', 'INSERT', 'MAINTAIN', 'REFERENCES', 'SELECT', 'TRIGGER', 'TRUNCATE', 'UPDATE'];
     const expected = Object.fromEntries(TABLES.map((t) => [t, all]));
-    expect(await privileges('service_role')).toEqual({ ...expected, email_outbox: all, events_log: ['SELECT'] });
+    expect(await privileges('service_role')).toEqual({ ...expected, email_outbox: all, review_requests: all, events_log: ['SELECT'] });
   });
 
   test('no API role holds any privilege on the events_log id sequence', async () => {
