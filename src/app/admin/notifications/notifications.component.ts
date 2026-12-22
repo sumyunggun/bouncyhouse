@@ -22,7 +22,7 @@ export class NotificationsComponent {
   readonly saving = signal(false);
   readonly message = signal('');
   readonly editable = computed(() => this.loadState() === 'ready' && !this.saving());
-  enabled = false;
+  readonly enabled = signal(false);
 
   constructor() {
     void this.load();
@@ -45,7 +45,7 @@ export class NotificationsComponent {
     }
     this.saving.set(true);
     this.message.set('');
-    const on = await this.call('set_my_notifications', { enabled: this.enabled });
+    const on = await this.call('set_my_notifications', { enabled: this.enabled() });
     this.saving.set(false);
     if (on === null) {
       this.message.set('Could not save your notifications. Try again.');
@@ -57,7 +57,7 @@ export class NotificationsComponent {
 
   private show(on: boolean): void {
     this.saved.set(on);
-    this.enabled = on;
+    this.enabled.set(on);
   }
 
   // The function's boolean answer, or null when the call failed.

@@ -18,7 +18,8 @@
         type="checkbox"
         name="enabled"
         aria-describedby="notify-new-items-hint"
-        [(ngModel)]="enabled"
+        [checked]="enabled()"
+        (change)="enabled.set($any($event.target).checked)"
         [disabled]="!editable()"
       />
       Email me when a new Booking or Inquiry arrives
