@@ -231,8 +231,10 @@ describe('the events log records every change', () => {
       'anon',
       (tx) => tx`insert into inquiries (customer_name, customer_contact, event_date) values ('Logged', '+27', '2027-01-01')`,
     );
+    // The Inquiry, then the staff notification it queues for Admin.
     expect(events.map((e) => [e['actor_id'], e['actor_roles'], e['table_name'], e['action']])).toEqual([
       [null, [], 'inquiries', 'insert'],
+      [null, [], 'email_outbox', 'insert'],
     ]);
     expect((events[0]['changes'] as Record<string, unknown>)['customer_name']).toBe('Logged');
   });

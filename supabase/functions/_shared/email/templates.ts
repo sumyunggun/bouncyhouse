@@ -21,6 +21,8 @@ type Template = (payload: unknown) => RenderedEmail;
 
 const TEMPLATES: Record<string, Template> = {
   booking_confirmation: bookingConfirmation,
+  staff_new_booking: staffNewBooking,
+  staff_new_inquiry: staffNewInquiry,
 };
 
 export function renderEmail(template: string, payload: unknown): RenderedEmail {
@@ -114,4 +116,112 @@ function bookingConfirmation(payload: unknown): RenderedEmail {
       `<p>${escapeHtml(note)}</p>`,
     ].join('\n'),
   };
+}
+
+// Staff notifications (issue #38): sent to each Staff Account with
+// notifications on, so they carry customer personal data. They hold only
+// enough to triage: the Customer's name, the event date, a summary line or
+// two, and a link to the admin section. Never contact details or a whole
+// note. Queued by queue_staff_new_booking() and queue_staff_new_inquiry()
+// (migration staff_new_item_notifications).
+
+const STAFF_FOOTER =
+  'You get this email because new Booking and Inquiry notifications are on for your Staff Account. Switch them off under My notifications in the admin area.';
+
+// A plain https:// address with no whitespace, quotes or angle brackets,
+// as the database's staff_admin_url() builds it; null means no link.
+function adminUrl(template: string, value: unknown): string | null {
+  if (value === null) return null;
+  if (typeof value !== 'string' || !/^https:\/\/[^\s\p{Cc}"'<>\\/]+(\/[^\s\p{Cc}"'<>\\]*)?$/u.test(value)) {
+    throw new TemplateError(`${template}: admin_url is not an https address`);
+  }
+  return value;
+}
+
+function count(template: string, value: unknown, field: string, min: number): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < min) {
+    throw new TemplateError(`${template}: ${field} is not a whole number of at least ${min}`);
+  }
+  return value;
+}
+
+interface StaffNotice {
+  subject: string;
+  intro: string;
+  facts: [label: string, value: string][];
+  section: string;
+  url: string | null;
+}
+
+// Both staff emails share one shape: an intro, the facts as labelled
+// lines, and the admin link (or where to find it when there is none).
+function staffNotice({ subject, intro, facts, section, url }: StaffNotice): RenderedEmail {
+  const open = url ? `Open ${section}: ${url}` : `Open ${section} in the admin area to see the details.`;
+  return {
+    subject,
+    text: [intro, '', ...facts.map(([label, value]) => `${label}: ${value}`), '', open, '', STAFF_FOOTER, ''].join('\n'),
+    html: [
+      `<p>${escapeHtml(intro)}</p>`,
+      `<p>${facts.map(([label, value]) => `${escapeHtml(label)}: ${escapeHtml(value)}`).join('<br>')}</p>`,
+      url
+        ? `<p><a href="${escapeHtml(url)}">Open ${escapeHtml(section)}</a></p>`
+        : `<p>${escapeHtml(open)}</p>`,
+      `<p>${escapeHtml(STAFF_FOOTER)}</p>`,
+    ].join('\n'),
+  };
+}
+
+// Payload: customer_name, event_date (YYYY-MM-DD), delivery_zone (or null
+// outside every zone), item_count (the quantities booked, added up) and
+// admin_url (or null).
+function staffNewBooking(payload: unknown): RenderedEmail {
+  const t = 'staff_new_booking';
+  const p = record(t, payload);
+  const name = text(t, p['customer_name'], 'customer_name');
+  const date = longDate(t, p['event_date'], 'event_date');
+  const zone =
+    p['delivery_zone'] === null
+      ? 'outside the delivery zones (price on application)'
+      : text(t, p['delivery_zone'], 'delivery_zone');
+  const items = count(t, p['item_count'], 'item_count', 0);
+  return staffNotice({
+    subject: `New Booking request: ${name}, ${date}`,
+    intro: 'A new Booking request has arrived.',
+    facts: [
+      ['Customer', name],
+      ['Event date', date],
+      ['Delivery zone', zone],
+      ['Items', String(items)],
+    ],
+    section: 'Bookings',
+    url: adminUrl(t, p['admin_url']),
+  });
+}
+
+// Payload: customer_name, event_date (YYYY-MM-DD), guest_count (or null),
+// excerpt (the start of the note, at most 140 characters, or null) and
+// admin_url (or null).
+function staffNewInquiry(payload: unknown): RenderedEmail {
+  const t = 'staff_new_inquiry';
+  const p = record(t, payload);
+  const name = text(t, p['customer_name'], 'customer_name');
+  const date = longDate(t, p['event_date'], 'event_date');
+  const guests = p['guest_count'] === null ? 'not given' : String(count(t, p['guest_count'], 'guest_count', 1));
+  const facts: [string, string][] = [
+    ['Customer', name],
+    ['Event date', date],
+    ['Guests', guests],
+  ];
+  if (p['excerpt'] !== null) {
+    const excerpt = text(t, p['excerpt'], 'excerpt');
+    if ([...excerpt].length > 140) throw new TemplateError(`${t}: excerpt is longer than 140 characters`);
+    facts.push(['Note', excerpt]);
+  }
+  return staffNotice({
+    subject: `New Inquiry: ${name}, ${date}`,
+    intro: 'A new Inquiry has arrived.',
+    facts,
+    section: 'Inquiries',
+    url: adminUrl(t, p['admin_url']),
+  });
 }

@@ -31,7 +31,9 @@ import {
 // `record_manual_refund` functions, and the money rules on `invoices` and
 // `receipts`, answer as migration invoice_money_rules does. A failed
 // sign-out request clears the stored session only with scope 'local', as
-// auth-js does. Storage models the one bucket the
+// auth-js does. `my_notifications` and `set_my_notifications` answer and
+// change the signed-in Staff Account's own notify_new_items as migration
+// staff_new_item_notifications does. Storage models the one bucket the
 // app uses, landing-images, as drizzle/0022 configures it and
 // tests/rls/content.test.ts asserts: Admin and Content Writer may upload
 // (never overwriting, as the app asks), list and remove objects named
@@ -340,6 +342,9 @@ export class FakeSupabase {
     if (name === 'mark_invoice_paid' || name === 'record_manual_refund') {
       return this.settleInvoice(name, args);
     }
+    if (name === 'my_notifications' || name === 'set_my_notifications') {
+      return this.myNotifications(name, args);
+    }
     if (name !== 'held_roles') {
       throw new Error(`FakeSupabase does not model function ${name}`);
     }
@@ -468,6 +473,44 @@ export class FakeSupabase {
     Object.assign(receipt, { refunded_at: refundedAt, refund_amount: refundAmount, refund_note: note, date_modified: now });
     Object.assign(invoice, { status: 'manual_refund_recorded', date_modified: now });
     return { data: null, error: null };
+  }
+
+  // my_notifications() and set_my_notifications(), as migration
+  // staff_new_item_notifications defines them and
+  // tests/rls/staff-notifications.test.ts asserts: the caller's own
+  // notify_new_items choice, or with none (null) on while it holds Admin;
+  // false for anyone holding no Role. Only an account holding a Role may
+  // set it, to true or false, on its own row and nothing else. A signed-in
+  // user with no staff_accounts row counts as an active account with no
+  // choice made, as heldRoles() does.
+  private async myNotifications(name: string, args: FakeRow): Promise<FakeResult> {
+    await delay();
+    if (this.failingTables.has('staff_accounts')) {
+      return { data: null, error: CONNECTION_LOST };
+    }
+    const id = this.session?.user.id;
+    if (!id) {
+      return { data: null, error: { message: `permission denied for function ${name}`, code: '42501' } };
+    }
+    const roles = this.heldRoles();
+    let account = this.tables.staff_accounts.find((row) => row['id'] === id);
+    if (name === 'set_my_notifications') {
+      const enabled = args['enabled'];
+      if (typeof enabled !== 'boolean') {
+        return { data: null, error: { message: 'notifications must be on or off', code: '22004' } };
+      }
+      if (roles.length === 0) {
+        return {
+          data: null,
+          error: { message: 'only an active Staff Account with a Role can change its notifications', code: '42501' },
+        };
+      }
+      account ??= this.seed('staff_accounts', { id, email: this.session?.user.email });
+      account['notify_new_items'] = enabled;
+    }
+    const choice = account?.['notify_new_items'];
+    const on = roles.length > 0 && (typeof choice === 'boolean' ? choice : roles.includes('admin'));
+    return { data: on, error: null };
   }
 
   // Why the database would refuse to change the row to `next`: its
@@ -849,6 +892,7 @@ const COLUMN_DEFAULTS: Record<string, FakeRow> = {
   reviews: { rating: null, status: 'pending' },
   inquiries: { status: 'new' },
   content: { locale: 'en', date_modified: null },
+  staff_accounts: { display_name: null, notify_new_items: null },
 };
 
 // Tables identified by a natural key, whose rows carry no generated id or

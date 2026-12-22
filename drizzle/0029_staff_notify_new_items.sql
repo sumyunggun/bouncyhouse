@@ -1,0 +1,1 @@
+ALTER TABLE "staff_accounts" ADD COLUMN "notify_new_items" boolean;

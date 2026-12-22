@@ -13,6 +13,7 @@ import { ReviewsComponent } from './reviews/reviews.component';
 import { QuotesComponent } from './quotes/quotes.component';
 import { InvoicesComponent } from './invoices/invoices.component';
 import { EventsLogComponent } from './events-log/events-log.component';
+import { NotificationsComponent } from './notifications/notifications.component';
 import { ADMIN_SECTIONS } from './admin-sections';
 import { sectionRoleGuard } from './section-role.guard';
 import { SignInComponent } from './sign-in/sign-in.component';
@@ -36,6 +37,7 @@ const ADMIN_SECTION_COMPONENTS: Record<(typeof ADMIN_SECTIONS)[number]['path'], 
   reviews: ReviewsComponent,
   quotes: QuotesComponent,
   invoices: InvoicesComponent,
+  notifications: NotificationsComponent,
 };
 
 // Routes under /admin, lazy-loaded as one chunk from app.routes.ts. Sign-in
