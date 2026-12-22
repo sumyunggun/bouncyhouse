@@ -133,7 +133,7 @@ module.exports = {
     tsConfig: { fileName: "tsconfig.app.json" },
     tsPreCompilationDeps: true,
     doNotFollow: { path: "node_modules" },
-    includeOnly: "^(src|node_modules/@supabase/supabase-js)",
+    includeOnly: "^(src|supabase/functions|node_modules/@supabase/supabase-js)",
     exclude: { path: "^src/environments/" },
     moduleSystems: ["es6", "cjs"],
     enhancedResolveOptions: {

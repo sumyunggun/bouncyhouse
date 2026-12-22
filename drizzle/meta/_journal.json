@@ -183,6 +183,27 @@
       "when": 1797910660097,
       "tag": "0025_invoice_money_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797912129558,
+      "tag": "0026_is_deliverable_address",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797912140389,
+      "tag": "0027_email_outbox",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797912145219,
+      "tag": "0028_booking_confirmation_email",
+      "breakpoints": true
     }
   ]
 }
