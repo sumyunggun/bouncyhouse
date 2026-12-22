@@ -57,6 +57,14 @@ describe('AdminShellComponent', () => {
     expect(labels).not.toContain('Inquiries');
   });
 
+  for (const roles of [['admin'], ['content_writer'], ['accounting'], ['content_writer', 'accounting']] as Role[][]) {
+    it(`shows My notifications in the nav for ${roles.join(' + ')}`, async () => {
+      await configure(roles);
+      const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('nav a'));
+      expect(links.map((link) => link.textContent?.trim())).toContain('My notifications');
+    });
+  }
+
   it('shows the Events Log only to an Admin', async () => {
     await configure(['admin']);
     expect(component.visibleSections().map((section) => section.label)).toContain('Events Log');

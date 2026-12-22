@@ -1,6 +1,6 @@
 # Email
 
-How bouncyhouse sends email: today the booking confirmation ([#37](https://github.com/sumyunggun/bouncyhouse/issues/37)); next the staff notifications ([#38](https://github.com/sumyunggun/bouncyhouse/issues/38)) and review links ([#42](https://github.com/sumyunggun/bouncyhouse/issues/42)), which reuse the same path.
+How bouncyhouse sends email: today the booking confirmation ([#37](https://github.com/sumyunggun/bouncyhouse/issues/37)) and the new Booking and Inquiry staff notifications ([#38](https://github.com/sumyunggun/bouncyhouse/issues/38)); next the review links ([#42](https://github.com/sumyunggun/bouncyhouse/issues/42)), which reuse the same path.
 
 ## How it works
 
@@ -8,6 +8,10 @@ How bouncyhouse sends email: today the booking confirmation ([#37](https://githu
 storefront ──rpc──> submit_booking()                       one transaction
                       ├─ insert bookings, booking_items, booking_item_units
                       └─ queue_booking_confirmation()  ──> email_outbox row (pending)
+                    at commit: queue_staff_new_booking()   ──> one row per notified Staff Account
+
+storefront ──insert──> inquiries
+                      └─ queue_staff_new_inquiry()     ──> one row per notified Staff Account
 
 pg_cron, every minute ──pg_net──> Edge Function send-email
                       ├─ claim due rows (FOR UPDATE SKIP LOCKED, 5-minute lease)
@@ -20,11 +24,26 @@ pg_cron, every minute ──pg_net──> Edge Function send-email
 2. **No address, no email.** A blank or undeliverable address (see `is_deliverable_address()`, drizzle/0026) queues nothing, and the Booking is still saved.
 3. **Exactly one per Booking.** `email_outbox.idempotency_key` is unique and set to `<template>:<booking id>`. A retried submission returns before queuing, and a repeat queue is a no-op.
 4. **Who can see it.** The outbox holds customer personal data. The public and every Role but Admin have no access. Admin may read it but not change it. Only the database owner writes to it: `queue_booking_confirmation()` (SECURITY DEFINER) and the sender.
-5. **The public cannot queue mail.** `queue_booking_confirmation()` takes only a Booking id and reads the address and text from the Booking. It refuses unless `submit_booking()` is running (`app.submitting_booking`), and it queues only for a Booking created in the current transaction. tests/rls/email-outbox.test.ts covers each of these.
+5. **The public cannot queue mail.** `queue_booking_confirmation()` takes only a Booking id and reads the address and text from the Booking. It refuses unless `submit_booking()` is running (`app.submitting_booking`), and it queues only for a Booking created in the current transaction. tests/rls/email-outbox.test.ts covers each of these. The staff notification queue functions are triggers, which cannot be called at all, and nobody but the owner holds EXECUTE on them (tests/rls/staff-notifications.test.ts).
 6. **Claimed once.** Each claim counts an attempt and leases the row for 5 minutes. Two senders running at once never get the same row. If a sender dies mid-send, the row comes back when the lease ends, so the worst case is one duplicate email, never a lost one.
 7. **Retries.** After a failed attempt the row waits 1 minute, then 5 minutes, 30 minutes and 2 hours. After 5 failed attempts it is marked `failed` and `last_error` keeps the server's reply. A row whose payload its template cannot render, or whose address is undeliverable, fails at once.
 8. **Escaping.** The subject and plain-text body put customer values on one line (`singleLine()`), so a name cannot add a header or a line. The HTML body escapes them (`escapeHtml()`). Addresses with CR, LF or header punctuation are refused both in the database and in the sender.
 9. **Secrets stay on the server.** SMTP credentials exist only as Edge Function secrets. They are not in the repo, the browser bundle, Netlify or the database. The sender logs counts only, never a body, an address or a credential.
+
+## Staff notifications (#38)
+
+1. **Who gets them.** Every Staff Account that is active, holds at least one active Role and has notifications on, at the address it signs in with. An address that is not deliverable is skipped. `staff_notified_of_new_items()` is the one place that decides.
+2. **The default.** `staff_accounts.notify_new_items` is null until the account makes a choice. Null means on while the account holds the admin Role and off otherwise, so a new Staff Account starts on the default for its Roles, and granting or revoking Admin moves the default with it. Once the account chooses on or off, that choice stays, whatever its Roles do.
+3. **Who changes it.** Each Staff Account, in any Role, changes its own choice under **My notifications** in the admin area, through `set_my_notifications(boolean)`. That function changes only `notify_new_items`, only on the caller's own row, and only while the account is active and holds a Role. Non-Admin staff still have no UPDATE on `staff_accounts`. Admin, who manages Staff Accounts, can also set it on any account through the table.
+4. **When they are queued.** Triggers on the data queue them, so `submit_booking()` and the public Inquiry insert are unchanged. A Booking's notifications are queued by a deferred constraint trigger at commit, once its items are saved, so the item count is right. An Inquiry's are queued straight after its insert. The idempotency key is `staff_new_booking:<booking id>:<staff account id>` (or `staff_new_inquiry:...`), so a retried submission or a repeat never queues twice.
+5. **A failure never blocks a submission.** If queuing raises any error, the trigger catches it and logs a warning with the Booking or Inquiry id and the SQLSTATE only. The Booking (with its confirmation) or the Inquiry is still saved, and no staff email goes out for it. With nobody to notify, nothing is queued and the submission succeeds.
+6. **What they contain.** These emails go to staff mailboxes but carry customer personal data, so they hold only enough to triage, never contact details or a whole note:
+   | template | contents |
+   | --- | --- |
+   | `staff_new_booking` | Customer name, event date, Delivery Zone (or "price on application"), number of items booked, link to Bookings |
+   | `staff_new_inquiry` | Customer name, event date, guest count, the start of the note (whitespace collapsed, at most 140 characters), link to Inquiries |
+   Every customer value is kept on one line in the subject and text and HTML-escaped in the HTML, as in the confirmation.
+7. **The admin link.** The database does not know the site's address, so the link comes from an optional `site_url` Setting (for example `https://bouncyhouse.example`). Without one, or if it is not a plain `https://` address, the email says to open the section in the admin area instead of linking. The Settings page does not edit it yet; set it in the SQL editor (step 8 below).
 
 ## Why not "Supabase's SMTP"
 
@@ -51,7 +70,7 @@ The function also reads `SUPABASE_DB_URL`, which Supabase provides to every Edge
 
 None of these steps has been run. They need the live project, so you run them yourself. Each step starts with a check.
 
-1. Apply the migrations that add the outbox (the `is_deliverable_address`, `email_outbox` and `booking_confirmation_email` files in drizzle/) with the usual `bun run db:migrate`. Check first how many migrations the live database has applied, in the SQL editor, and compare with the number of files in drizzle/:
+1. Apply the migrations that add the outbox (the `is_deliverable_address`, `email_outbox`, `booking_confirmation_email`, `staff_notify_new_items` and `staff_new_item_notifications` files in drizzle/) with the usual `bun run db:migrate`. Check first how many migrations the live database has applied, in the SQL editor, and compare with the number of files in drizzle/:
    ```sql
    select count(*) from drizzle.__drizzle_migrations;
    ```
@@ -59,7 +78,7 @@ None of these steps has been run. They need the live project, so you run them yo
    ```sh
    bun run db:migrate
    ```
-   Once applied, a Booking with an email address queues a `pending` row in `email_outbox`. Nothing is sent until step 6.
+   Once applied, a Booking with an email address queues a `pending` row in `email_outbox`, and each new Booking or Inquiry queues one for each Admin. Nothing is sent until step 6.
 
 2. Install the Supabase CLI if it is not installed, and link the project. Check first:
    ```sh
@@ -109,7 +128,15 @@ None of these steps has been run. They need the live project, so you run them yo
 
 6. Schedule the sender: run `supabase/sql/schedule-send-email.sql` in the SQL editor. Check that it runs (the queries are at the top of that file).
 
-7. Submit a test Booking from the storefront with your own address. Within about a minute the row in `email_outbox` should be `sent`, and the email should arrive.
+7. Submit a test Booking from the storefront with your own address. Within about a minute the row in `email_outbox` should be `sent`, and the email should arrive. Each Admin should also get a "New Booking request" email.
+
+8. Optional: give the staff emails a link to the admin area. Check first:
+   ```sql
+   select key, value, is_active from settings where key = 'site_url';
+   ```
+   ```sql
+   insert into settings (key, value) values ('site_url', 'https://<your site>');
+   ```
 
 ## Switching SMTP provider
 
@@ -129,9 +156,9 @@ Change the `SMTP_*` and `EMAIL_FROM` secrets (`bunx supabase secrets set ...`). 
 
 ## Adding an email (#38, #42)
 
-1. Add a template to `TEMPLATES` in `supabase/functions/_shared/email/templates.ts`. It validates its payload, throws `TemplateError` when the payload is wrong, and passes every customer-supplied value through `singleLine()` (subject, text) and `escapeHtml()` (HTML). Add tests next to `email.test.ts`.
-2. Queue it from the database in the same transaction as the change it reports. Use a SECURITY DEFINER function like `queue_booking_confirmation()`: it takes ids only, reads the address and text itself, runs only from the code path it belongs to, and sets `idempotency_key` to something unique per email, such as `staff_new_booking:<booking id>:<staff account id>`. A link that carries a token (#42 review links) should store the token in its own table and put only what the template needs into the payload.
-3. Add RLS tests for the new queue function in the style of tests/rls/email-outbox.test.ts.
+1. Add a template to `TEMPLATES` in `supabase/functions/_shared/email/templates.ts`. It validates its payload, throws `TemplateError` when the payload is wrong, and passes every customer-supplied value through `singleLine()` (subject, text) and `escapeHtml()` (HTML). Add tests next to `email.test.ts` (the staff templates' are in `staff-notifications.test.ts`).
+2. Queue it from the database in the same transaction as the change it reports. Either a SECURITY DEFINER function like `queue_booking_confirmation()`, which takes ids only, reads the address and text itself and runs only from the code path it belongs to, or a SECURITY DEFINER trigger like `queue_staff_new_booking()`, which nobody can call. Either way set `idempotency_key` to something unique per email, such as `staff_new_booking:<booking id>:<staff account id>`. A link that carries a token (#42 review links) should store the token in its own table and put only what the template needs into the payload.
+3. Add RLS tests for the new queue function in the style of tests/rls/email-outbox.test.ts, and one that renders every payload the database queues with its template.
 
 The sender, retries and secrets need no change.
 

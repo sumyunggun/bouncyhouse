@@ -211,6 +211,20 @@
       "when": 1797912792326,
       "tag": "0029_item_availability",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797913944807,
+      "tag": "0030_staff_notify_new_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797913945174,
+      "tag": "0031_staff_new_item_notifications",
+      "breakpoints": true
     }
   ]
 }

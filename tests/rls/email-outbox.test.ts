@@ -51,7 +51,7 @@ async function queued(tx: Tx, name: string) {
       select o.template, o.idempotency_key, o.booking_id, o.to_address, o.payload, o.status::text as status,
              o.attempts, o.is_active, b.id as booking
       from email_outbox o join bookings b on b.id = o.booking_id
-      where b.customer_name = ${name}`,
+      where o.template = 'booking_confirmation' and b.customer_name = ${name}`,
   );
 }
 
@@ -180,7 +180,7 @@ describe('queue_booking_confirmation cannot be used to queue mail', () => {
 
   const outboxFor = (tx: Tx, bookingId: string) =>
     asSuperuser(tx, async () => {
-      const [row] = await tx`select count(*)::int as n from email_outbox where booking_id = ${bookingId}`;
+      const [row] = await tx`select count(*)::int as n from email_outbox where template = 'booking_confirmation' and booking_id = ${bookingId}`;
       return row['n'] as number;
     });
 

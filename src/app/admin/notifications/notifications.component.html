@@ -1,0 +1,33 @@
+<section class="admin-section">
+  <h1>My notifications</h1>
+  @if (loadState() === 'error') {
+    <div class="notifications-error" role="alert">
+      <p>Could not load your notifications. Check your connection and try again.</p>
+      <button type="button" (click)="load()">Try again</button>
+    </div>
+  }
+  @if (saved() !== null) {
+    <p class="notifications-current">
+      New Booking and Inquiry emails are <strong>{{ saved() ? 'on' : 'off' }}</strong> for your account.
+    </p>
+  }
+  <form class="admin-form" (ngSubmit)="save()">
+    <label class="notifications-choice" for="notify-new-items">
+      <input
+        id="notify-new-items"
+        type="checkbox"
+        name="enabled"
+        aria-describedby="notify-new-items-hint"
+        [(ngModel)]="enabled"
+        [disabled]="!editable()"
+      />
+      Email me when a new Booking or Inquiry arrives
+    </label>
+    <p id="notify-new-items-hint" class="notifications-note">
+      Sent to the email address you sign in with. Each email gives the Customer's name, the event date and a short
+      summary; the details stay in the admin area. Admin accounts start with this on, every other Role with it off.
+    </p>
+    <button type="submit" [disabled]="!editable()">Save</button>
+  </form>
+  <p role="status">{{ message() }}</p>
+</section>

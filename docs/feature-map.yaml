@@ -319,6 +319,7 @@ features:
       - Answers each request after a short delay and applies the row-level security of tests/rls/matrix.test.ts for the signed-in Staff Account's Roles.
       - Follows supabase-js response shapes, and fails wrong credentials the way Supabase Auth does.
       - Models the landing-images Storage bucket as tests/rls/content.test.ts asserts it: who may upload and remove, the object name pattern, the type and size limits, and public URLs.
+      - Answers my_notifications() and set_my_notifications() for the signed-in Staff Account as tests/rls/staff-notifications.test.ts asserts them.
       - A feature that needs a new table adds it to this store and access model; there is never a second fake.
     tests: []
     screenshots: []
@@ -517,6 +518,27 @@ features:
     tickets: [32]
     status: live
 
+  - id: admin-notifications
+    name: My notifications section
+    routes: ['/admin/notifications']
+    roles: [admin, content_writer, accounting]
+    owns:
+      - src/app/admin/notifications/**
+    tables:
+      read: [staff_accounts, staff_roles, roles]
+      written: [staff_accounts]
+    behaviour:
+      - Every Staff Account, in any Role, sees whether it gets an email for each new Booking and Inquiry, through my_notifications().
+      - It is on by default for an account holding Admin and off for every other Role, until the account chooses.
+      - Saving switches the account's own notifications on or off through set_my_notifications(); nothing else on the account changes.
+      - A failed load shows an error with Try again and keeps the form disabled; a failed save says so and keeps the saved state.
+    tests:
+      - src/app/admin/notifications/notifications.component.spec.ts
+      - tests/rls/staff-notifications.test.ts
+    screenshots: []
+    tickets: []
+    status: live
+
   - id: admin-events-log
     name: Events Log section
     routes: ['/admin/events-log']
@@ -660,6 +682,7 @@ features:
       - Landing content has one row per section key and locale, refuses blank, over-long and malformed image values, and is seeded with the landing's built-in copy; the landing-images Storage bucket (public read, PNG/JPEG/WebP up to 2 MiB) lets only Admin and Content Writer write objects, as tests/rls/content.test.ts asserts against a storage stand-in in supabase-bootstrap.sql.
       - Invoices and Receipts follow money rules enforced in the database (drizzle/0025): amounts above zero, unpaid -> paid -> manual_refund_recorded only, paid Invoices and Receipts fixed, a paid Invoice and its one Receipt committed together.
       - Roles are a table with names and descriptions; deactivating one revokes it from every Staff Account holding it, and Admin cannot be deactivated.
+      - staff_accounts.notify_new_items is null (the Role default, on while holding Admin) until the account chooses; set_my_notifications() changes only that column on the caller's own row.
       - tests/rls runs against a throwaway postgres:17 and asserts the access matrix that core/testing/fake-supabase.ts mirrors.
       - db/seed/ holds the Delivery Zone and Catalog Item seed scripts.
       - The public reads only live Promotions (active, starts_at <= now() < ends_at); effective_price() prices a Catalog Item at its largest live percentage off, and submit_booking() records that price on each Booking Item.
@@ -674,18 +697,19 @@ features:
       - tests/rls/money.test.ts
       - tests/rls/email-outbox.test.ts
       - tests/rls/availability.test.ts
+      - tests/rls/staff-notifications.test.ts
     screenshots: []
     tickets: [36, 44, 51, 55]
     status: live
 
   - id: email
-    name: Transactional email (booking confirmation)
+    name: Transactional email (booking confirmation, staff notifications)
     routes: []
     roles: [public]
     owns:
       - supabase/**
     tables:
-      read: [bookings, booking_items, catalog_items, delivery_zones, email_outbox]
+      read: [bookings, booking_items, catalog_items, delivery_zones, inquiries, settings, staff_accounts, staff_roles, roles, email_outbox]
       written: [email_outbox]
     behaviour:
       - submit_booking() queues one booking_confirmation row in email_outbox, in the same transaction as the Booking, when the Customer gave a deliverable email address; no address or an undeliverable one queues nothing and the Booking is still saved.
@@ -694,12 +718,17 @@ features:
       - Only Admin can read email_outbox, and nobody can change it through the API; queue_booking_confirmation() refuses calls from outside submit_booking().
       - The send-email Edge Function claims due rows once (FOR UPDATE SKIP LOCKED with a lease), sends over SMTP from secrets, and retries after 1, 5, 30 and 120 minutes before marking a row failed.
       - Customer values are kept on one line in the subject and text and HTML-escaped in the HTML body.
+      - Each new Booking (at commit, once its items are saved) and each new Inquiry queues one staff_new_booking or staff_new_inquiry row per active Staff Account with an active Role and notifications on, keyed <template>:<id>:<staff account id> so a retry never queues twice.
+      - Staff emails carry the Customer's name, the event date, the zone and item count or the guest count and a 140-character note excerpt, and a link from the optional site_url Setting; never contact details.
+      - A staff notification that fails to queue is logged as a warning and never blocks the Booking or Inquiry; with nobody to notify, nothing is queued.
       - Not deployed yet; docs/email.md lists the go-live steps.
     tests:
       - supabase/functions/_shared/email/email.test.ts
+      - supabase/functions/_shared/email/staff-notifications.test.ts
       - tests/rls/email-outbox.test.ts
+      - tests/rls/staff-notifications.test.ts
     screenshots: []
-    tickets: [38, 42]
+    tickets: [42]
     status: in-progress
 
   - id: scripts-ci

@@ -68,6 +68,7 @@ Generated from the YAML. Do not edit by hand.
 | `admin-promotions` | `/admin/promotions` | admin | in-progress |
 | `admin-staff` | `/admin/staff` | admin | planned |
 | `admin-settings` | `/admin/settings` | admin | live |
+| `admin-notifications` | `/admin/notifications` | admin, content_writer, accounting | live |
 | `admin-events-log` | `/admin/events-log` | admin | live |
 | `admin-content` | `/admin/content` | admin, content_writer | live |
 | `admin-reviews` | `/admin/reviews` | admin, content_writer | planned |
