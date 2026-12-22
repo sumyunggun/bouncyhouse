@@ -392,14 +392,14 @@ features:
     owns:
       - src/app/admin/home/**
     tables:
-      read: [bookings, inquiries, quotes, invoices, receipts]
+      read: [bookings, inquiries, quotes, invoices, receipts, reviews]
       written: []
     behaviour:
       - Shows one panel per Role the Staff Account holds, always in the order Admin, Accounting, Content Writer; no Role shows no panels.
       - The Admin panel counts real Bookings in the next 7 days, lists the next upcoming Bookings, and counts active Inquiries.
       - The Accounting panel shows open Quote count and total from real Quotes (read only for Accounting).
       - The Admin and Accounting panels count and total the active unpaid Invoices in the database, in exact cents; Accounting also lists them. Nothing is read for a Content Writer.
-      - The Content Writer panel shows pending Reviews from sample data.
+      - The Content Writer panel lists the stored pending Reviews newest first with a count, with loading, empty and error states (read only for Content Writer).
       - Each panel links through to its sections; a failed load says so and reloads on retry.
     tests:
       - src/app/admin/home/admin-home.component.spec.ts
@@ -619,7 +619,6 @@ features:
     owns:
       - src/app/admin/reviews/**
       - src/app/admin/data/admin-reviews.service.ts
-      - src/app/admin/data/reviews.data.ts
     tables:
       read: [reviews]
       written: [reviews]
@@ -627,7 +626,6 @@ features:
       - Lists the active Reviews stored in the database, newest first, with the name the Customer chose (or "No name given"), rating, text, the day it arrived and its status; loading, empty and error states, with a retry.
       - Approve and Reject save the Review's status; an approved Review shows on the storefront. A failed change keeps the status and says so on the row.
       - Admin and Content Writer use it; Content Writer can change only the status.
-    notes: The admin home's pending-Reviews panel still shows the sample rows in admin/data/reviews.data.ts; only the admin-home feature may change it.
     tests:
       - src/app/admin/reviews/reviews.component.spec.ts
     screenshots: []

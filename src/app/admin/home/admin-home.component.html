@@ -141,34 +141,43 @@
       @case ('content_writer') {
         <section class="home-panel" data-panel="content_writer" aria-labelledby="home-panel-content-writer">
           <h2 id="home-panel-content-writer">Reviews awaiting approval</h2>
-          <div class="kpi-row">
-            <a class="kpi" routerLink="/admin/reviews">
-              <span class="kpi-value">{{ pendingReviews.length }}</span>
-              <span class="kpi-label">Pending reviews (sample data)</span>
-            </a>
-          </div>
-          @if (pendingReviews.length > 0) {
-            <table class="admin-table">
-              <caption>Pending reviews (sample data)</caption>
-              <thead>
-                <tr>
-                  <th>Reviewer</th>
-                  <th>Rating</th>
-                  <th>Review</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (review of pendingReviews; track review.reviewerName) {
+          @if (pendingReviews(); as pending) {
+            <div class="kpi-row">
+              <a class="kpi" routerLink="/admin/reviews">
+                <span class="kpi-value">{{ pending.length }}</span>
+                <span class="kpi-label">Pending reviews</span>
+              </a>
+            </div>
+            @if (pending.length > 0) {
+              <table class="admin-table">
+                <caption>Pending reviews, newest first</caption>
+                <thead>
                   <tr>
-                    <td>{{ review.reviewerName }}</td>
-                    <td>{{ review.rating }}/5</td>
-                    <td>{{ review.snippet }}</td>
+                    <th>Reviewer</th>
+                    <th>Rating</th>
+                    <th>Review</th>
                   </tr>
-                }
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  @for (review of pending; track review.id) {
+                    <tr>
+                      <td>{{ review.displayName ?? 'No name given' }}</td>
+                      <td>{{ review.rating === null ? 'No rating' : review.rating + '/5' }}</td>
+                      <td>{{ review.text }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            } @else {
+              <p class="home-empty">No reviews are waiting for approval.</p>
+            }
+          } @else if (reviews().status === 'error') {
+            <div class="home-error" role="alert">
+              <p>Could not load the pending reviews. Check your connection and try again.</p>
+              <button type="button" (click)="loadReviews()">Try again</button>
+            </div>
           } @else {
-            <p class="home-empty">No reviews are waiting for approval.</p>
+            <p class="home-empty" role="status">Loading the pending reviews…</p>
           }
           <a class="home-more" routerLink="/admin/reviews">Approve or reject in Reviews</a>
         </section>
