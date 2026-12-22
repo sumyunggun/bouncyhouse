@@ -710,6 +710,8 @@ features:
       - Landing content has one row per section key and locale, refuses blank, over-long and malformed image values, and is seeded with the landing's built-in copy; the landing-images Storage bucket (public read, PNG/JPEG/WebP up to 2 MiB) lets only Admin and Content Writer write objects, as tests/rls/content.test.ts asserts against a storage stand-in in supabase-bootstrap.sql.
       - Invoices and Receipts follow money rules enforced in the database (drizzle/0025): amounts above zero, unpaid -> paid -> manual_refund_recorded only, paid Invoices and Receipts fixed, a paid Invoice and its one Receipt committed together.
       - Roles are a table with names and descriptions; deactivating one revokes it from every Staff Account holding it, and Admin cannot be deactivated.
+      - The last active Admin (an active admin staff_roles row on an active Staff Account) cannot be removed by any session, by deactivating, moving or deleting either row, and two Admins removing each other at once are checked one after the other (drizzle/0033_db_guards.sql).
+      - reviews.rating is null or 1 to 5 (reviews_rating_range).
       - staff_accounts.notify_new_items is null (the Role default, on while holding Admin) until the account chooses; set_my_notifications() changes only that column on the caller's own row.
       - tests/rls runs against a throwaway postgres:17 and asserts the access matrix that core/testing/fake-supabase.ts mirrors.
       - db/seed/ holds the Delivery Zone and Catalog Item seed scripts.
@@ -729,8 +731,9 @@ features:
       - tests/rls/availability.test.ts
       - tests/rls/staff-notifications.test.ts
       - tests/rls/review-link.test.ts
+      - tests/rls/db-guards.test.ts
     screenshots: []
-    tickets: [36, 44, 51, 55, 58]
+    tickets: [36, 44, 51, 55, 58, 59, 60]
     status: live
 
   - id: email
