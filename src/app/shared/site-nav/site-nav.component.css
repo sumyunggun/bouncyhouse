@@ -95,14 +95,15 @@
   cursor: pointer;
 }
 
-/* Mobile: brand on the first row; Menu and Request a Booking share the
-   second; the opened link list spans the full width below them. */
+/* Mobile: brand on the first row, the Menu button right-aligned on the
+   second; Request a Booking is hidden; the opened link list spans the full
+   width below. */
 @media (max-width: 720px) {
   .site-nav {
-    grid-template-columns: auto 1fr;
+    grid-template-columns: 1fr auto;
     grid-template-areas:
       'brand brand'
-      'toggle cta';
+      'toggle toggle';
     gap: var(--space-8) var(--space-12);
     padding: var(--space-12) var(--space-16);
   }
@@ -114,6 +115,11 @@
   .menu-toggle {
     display: inline-flex;
     align-items: center;
+    justify-self: end;
+  }
+
+  .cta-primary {
+    display: none;
   }
 
   /* An implicit third row, so the closed list adds no row gap and the bar

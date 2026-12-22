@@ -63,6 +63,23 @@ describe('SiteNavComponent', () => {
     expect(getComputedStyle(link('/book')!).display).not.toBe('none');
   });
 
+  describe('mobile breakpoint styles', () => {
+    const mobileRules = (): CSSStyleRule[] =>
+      Array.from(document.styleSheets)
+        .flatMap((sheet) => Array.from(sheet.cssRules))
+        .filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule && rule.conditionText.includes('720px'))
+        .flatMap((media) => Array.from(media.cssRules) as CSSStyleRule[]);
+    const ruleFor = (cls: string) => mobileRules().find((rule) => rule.selectorText.includes(`.${cls}`));
+
+    it('hides the Booking link at or below 720px', () => {
+      expect(ruleFor('cta-primary')?.style.display).toBe('none');
+    });
+
+    it('right-aligns the menu button at or below 720px', () => {
+      expect(ruleFor('menu-toggle')?.style.justifySelf).toBe('end');
+    });
+  });
+
   it('is exactly --nav-height tall with the menu closed, so the hero fills the rest of the screen', () => {
     const navHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-height'));
     expect(navHeight).toBeGreaterThan(0);
