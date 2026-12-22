@@ -169,8 +169,9 @@ async function seed(sql: Sql): Promise<void> {
     await tx`insert into invoices (id, booking_id, amount, kind) values
       (${ID.invoice}, ${ID.booking}, 400, 'deposit'),
       (${ID.invoiceLeaf}, ${ID.booking}, 400, 'balance')`;
+    await tx`update invoices set status = 'paid' where id = ${ID.invoice}`;
     await tx`insert into receipts (id, invoice_id, paid_at, amount) values
-      (${ID.receipt}, ${ID.invoice}, now(), 400)`;
+      (${ID.receipt}, ${ID.invoice}, now() - interval '1 day', 400)`;
   });
 }
 

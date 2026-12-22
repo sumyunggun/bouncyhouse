@@ -1,6 +1,6 @@
 {
-  "id": "2d4f3a2d-399c-42f9-9e11-559c739019a9",
-  "prevId": "58549ff4-e1d0-44c2-9f10-8001d413585b",
+  "id": "6c86ca70-bed9-4619-b1eb-65e6dbaedb9c",
+  "prevId": "6deff73a-c8a6-4fe7-b31a-a25e7ee14b24",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1598,7 +1598,16 @@
           "withCheck": "(select public.has_role('accounting'))"
         }
       },
-      "checkConstraints": {},
+      "checkConstraints": {
+        "invoices_amount_positive": {
+          "name": "invoices_amount_positive",
+          "value": "\"invoices\".\"amount\" > 0"
+        },
+        "invoices_only_unpaid_deactivated": {
+          "name": "invoices_only_unpaid_deactivated",
+          "value": "\"invoices\".\"is_active\" or \"invoices\".\"status\" = 'unpaid'"
+        }
+      },
       "isRLSEnabled": true
     },
     "public.quotes": {
@@ -1732,7 +1741,7 @@
         },
         "paid_at": {
           "name": "paid_at",
-          "type": "timestamp",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
         },
@@ -1741,6 +1750,24 @@
           "type": "numeric(10, 2)",
           "primaryKey": false,
           "notNull": true
+        },
+        "refunded_at": {
+          "name": "refunded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refund_amount": {
+          "name": "refund_amount",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refund_note": {
+          "name": "refund_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "date_created": {
           "name": "date_created",
@@ -1792,7 +1819,15 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "receipts_one_per_invoice": {
+          "name": "receipts_one_per_invoice",
+          "columns": [
+            "invoice_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
       "policies": {
         "receipts_admin_all": {
           "name": "receipts_admin_all",
@@ -1815,7 +1850,28 @@
           "withCheck": "(select public.has_role('accounting'))"
         }
       },
-      "checkConstraints": {},
+      "checkConstraints": {
+        "receipts_amount_positive": {
+          "name": "receipts_amount_positive",
+          "value": "\"receipts\".\"amount\" > 0"
+        },
+        "receipts_always_active": {
+          "name": "receipts_always_active",
+          "value": "\"receipts\".\"is_active\""
+        },
+        "receipts_refund_complete": {
+          "name": "receipts_refund_complete",
+          "value": "(\"receipts\".\"refunded_at\" is null and \"receipts\".\"refund_amount\" is null and \"receipts\".\"refund_note\" is null) or (\"receipts\".\"refunded_at\" is not null and \"receipts\".\"refund_amount\" is not null)"
+        },
+        "receipts_refund_within_payment": {
+          "name": "receipts_refund_within_payment",
+          "value": "\"receipts\".\"refund_amount\" is null or (\"receipts\".\"refund_amount\" > 0 and \"receipts\".\"refund_amount\" <= \"receipts\".\"amount\")"
+        },
+        "receipts_refund_after_payment": {
+          "name": "receipts_refund_after_payment",
+          "value": "\"receipts\".\"refunded_at\" is null or \"receipts\".\"refunded_at\" >= \"receipts\".\"paid_at\""
+        }
+      },
       "isRLSEnabled": true
     },
     "public.events_log": {

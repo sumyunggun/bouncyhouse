@@ -1,1 +1,42 @@
 @import '../admin-shared.css';
+
+.invoices-toolbar {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.invoices-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 28rem;
+  margin-bottom: 1.5rem;
+}
+
+.invoices-form label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.invoices-field-error,
+.invoices-error {
+  color: #b00020;
+}
+
+.invoices-inactive {
+  opacity: 0.65;
+}
+
+.invoices-inactive-tag {
+  margin-left: 0.5rem;
+  font-size: 0.85em;
+}
+
+[data-table='balances'] {
+  margin-top: 0.75rem;
+}
+
+h2 {
+  margin-top: 1.5rem;
+}

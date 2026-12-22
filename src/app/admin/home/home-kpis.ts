@@ -1,4 +1,4 @@
-import { InvoiceRow } from '../data/invoices.data';
+import { Invoice } from '../data/invoice';
 import { Quote } from '../data/quote';
 import { ReviewRow } from '../data/reviews.data';
 
@@ -19,8 +19,13 @@ function withTotal<T extends { amount: number }>(rows: T[]): RowsAndTotal<T> {
   return { rows, total: rows.reduce((sum, row) => sum + row.amount, 0) };
 }
 
-export function unpaidInvoices<T extends InvoiceRow>(invoices: readonly T[]): RowsAndTotal<T> {
-  return withTotal(invoices.filter((invoice) => invoice.status === 'unpaid'));
+// Active unpaid Invoices and what they add up to, in cents. A deactivated
+// Invoice no longer asks for payment, so it is left out.
+export function unpaidInvoices<T extends Pick<Invoice, 'status' | 'isActive' | 'amountCents'>>(
+  invoices: readonly T[],
+): { rows: T[]; totalCents: number } {
+  const rows = invoices.filter((invoice) => invoice.isActive && invoice.status === 'unpaid');
+  return { rows, totalCents: rows.reduce((sum, invoice) => sum + invoice.amountCents, 0) };
 }
 
 export function openQuotes<T extends Pick<Quote, 'amount' | 'status'>>(quotes: readonly T[]): RowsAndTotal<T> {

@@ -134,6 +134,69 @@ describe('AdminHomeComponent', () => {
     expect(root.textContent).not.toContain('Quote');
   });
 
+  function seedInvoices(): void {
+    const booking = supabase.seed('bookings', bookingRow('b-inv', 'Thandi Nkosi', 20));
+    for (const [amount, status, isActive] of [
+      [0.1, 'unpaid', true],
+      [0.2, 'unpaid', true],
+      [1200.25, 'unpaid', true],
+      [500, 'paid', true],
+      [700, 'manual_refund_recorded', true],
+      [999, 'unpaid', false],
+    ] as const) {
+      supabase.seed('invoices', { booking_id: booking['id'], kind: 'deposit', amount, status, is_active: isActive });
+    }
+  }
+
+  it('counts and totals the active unpaid Invoices in the database for Admin', async () => {
+    supabase = FakeSupabase.signedInWith(['admin']);
+    seedInvoices();
+    const root = await render(['admin']);
+    expect(kpiTexts(root)).toContain('3Unpaid invoices (R1,200.55)');
+  });
+
+  it('shows Accounting the unpaid Invoice count, what is outstanding on them, and each one', async () => {
+    supabase = FakeSupabase.signedInWith(['accounting']);
+    seedInvoices();
+    const root = await render(['accounting']);
+    expect(kpiTexts(root)).toContain('3Unpaid invoices');
+    expect(kpiTexts(root)).toContain('R1,200.55Outstanding on unpaid invoices');
+    const rows = Array.from(root.querySelectorAll('[data-panel="accounting"] tbody tr')).map((row) =>
+      (row.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    );
+    expect(rows.length).toBe(3);
+    expect(rows).toContain(`Thandi Nkosi, ${futureDate(20)}depositR1,200.25`);
+  });
+
+  it('shows zero unpaid Invoices when there are none', async () => {
+    const root = await render(['accounting']);
+    expect(kpiTexts(root)).toContain('0Unpaid invoices');
+    expect(root.textContent).toContain('No unpaid invoices.');
+  });
+
+  it('says so when the Invoice figures cannot be loaded, and reloads on retry', async () => {
+    supabase = FakeSupabase.signedInWith(['admin']);
+    seedInvoices();
+    supabase.failingTables.add('invoices');
+    const fixture = await create(['admin']);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('Could not load invoice figures');
+
+    supabase.failingTables.delete('invoices');
+    (Array.from(root.querySelectorAll('[data-panel="admin"] button')).find((b) => b.textContent?.includes('Try again')) as HTMLElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(kpiTexts(root)).toContain('3Unpaid invoices (R1,200.55)');
+  });
+
+  it('does not read Invoices for a Content Writer', async () => {
+    supabase = FakeSupabase.signedInWith(['content_writer']);
+    await render(['content_writer']);
+    expect(supabase.readCount('invoices')).toBe(0);
+  });
+
   it('renders only the pending Reviews panel for Content Writer', async () => {
     const root = await render(['content_writer']);
     expect(renderedPanels(root)).toEqual(['content_writer']);
@@ -146,21 +209,6 @@ describe('AdminHomeComponent', () => {
         (element.textContent ?? '').replace(/\s+/g, ' ').trim(),
       );
     }
-
-    it('labels the Admin unpaid invoices figure', async () => {
-      const root = await render(['admin']);
-      const figure = labels(root, '.kpi-label').find((label) => label.startsWith('Unpaid invoices'));
-      expect(figure).toContain('sample data');
-    });
-
-    it('labels every invoice figure and the invoice table for Accounting', async () => {
-      const root = await render(['accounting']);
-      const invoiceLabels = labels(root, '.kpi-label, h3').filter((label) => /invoices?/i.test(label));
-      expect(invoiceLabels.length).toBe(3);
-      for (const label of invoiceLabels) {
-        expect(label).toContain('sample data');
-      }
-    });
 
     it('labels the pending reviews figure and table', async () => {
       const root = await render(['content_writer']);

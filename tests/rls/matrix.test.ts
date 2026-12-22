@@ -195,19 +195,26 @@ const RULES: Record<string, TableRules> = {
     insert: MONEY_STAFF,
     update: MONEY_STAFF,
     doInsert: (tx) => tx`insert into invoices (booking_id, amount, kind) values (${ID.booking}, 10, 'full')`,
-    doUpdate: (tx) => tx`update invoices set status = 'paid' where id = ${ID.invoiceLeaf}`,
+    doUpdate: (tx) => tx`update invoices set amount = amount where id = ${ID.invoiceLeaf}`,
     doDelete: (tx) => tx`delete from invoices where id = ${ID.invoiceLeaf}`,
     setActive: (tx, isActive) => tx`update invoices set is_active = ${isActive} where id = ${ID.invoiceLeaf}`,
+    // Only an unpaid Invoice can be deactivated (invoices_only_unpaid_deactivated).
+    deactivateAll: (tx) => tx`update invoices set is_active = false where status = 'unpaid'`,
   },
   receipts: {
     manage: MONEY_STAFF,
     select: { ...everyone('none'), admin: 'all', accounting: 'all', multi: 'all' },
     insert: MONEY_STAFF,
     update: MONEY_STAFF,
-    doInsert: (tx) => tx`insert into receipts (invoice_id, paid_at, amount) values (${ID.invoice}, now(), 1)`,
+    // A Receipt goes with its Invoice being paid, in the same transaction.
+    doInsert: async (tx) => {
+      await tx`update invoices set status = 'paid' where id = ${ID.invoiceLeaf}`;
+      return tx`insert into receipts (invoice_id, paid_at, amount) values (${ID.invoiceLeaf}, now(), 400)`;
+    },
     doUpdate: (tx) => tx`update receipts set amount = amount where id = ${ID.receipt}`,
     doDelete: (tx) => tx`delete from receipts where id = ${ID.receipt}`,
-    setActive: (tx, isActive) => tx`update receipts set is_active = ${isActive} where id = ${ID.receipt}`,
+    // No setActive: a Receipt is never deactivated (receipts_always_active);
+    // tests/rls/money.test.ts asserts that.
   },
   staff_accounts: {
     select: { anon: 'none', nonstaff: 'none', admin: 'all', writer: 'filtered', accounting: 'filtered', multi: 'filtered' },

@@ -486,8 +486,9 @@ describe('rows are deactivated, not deleted', () => {
 });
 
 // Each Role deactivates and reactivates rows only in the tables it manages
-// (issues #39, #40, #41): Content Writer on content, Accounting on quotes,
-// invoices and receipts. Everyone else still sees only active rows.
+// (issues #39, #40, #41): Content Writer on content, Accounting on quotes
+// and unpaid invoices (receipts are never deactivated, see
+// tests/rls/money.test.ts). Everyone else still sees only active rows.
 describe('the managing Role deactivates and reactivates its own records', () => {
   // Deactivates the row as actor, then reads it back as actor and as each
   // observer, then reactivates it as actor.
@@ -518,7 +519,6 @@ describe('the managing Role deactivates and reactivates its own records', () => 
   for (const [table, id] of [
     ['quotes', ID.quote],
     ['invoices', ID.invoiceLeaf],
-    ['receipts', ID.receipt],
   ] as const) {
     test(`accounting deactivates and reactivates a row in ${table}, hidden from the content writer meanwhile`, async () => {
       expect(await cycle('accounting', table, id, ['writer', 'nonstaff'])).toEqual({

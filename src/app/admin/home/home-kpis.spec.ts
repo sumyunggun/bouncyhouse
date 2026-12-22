@@ -9,19 +9,20 @@ import {
 
 describe('home KPIs', () => {
   describe('unpaidInvoices', () => {
-    it('counts and totals only unpaid Invoices', () => {
+    it('counts and totals only active unpaid Invoices, exactly in cents', () => {
       const result = unpaidInvoices([
-        { customerName: 'A', amount: 1200, status: 'paid' },
-        { customerName: 'B', amount: 1575, status: 'unpaid' },
-        { customerName: 'C', amount: 425, status: 'unpaid' },
-        { customerName: 'D', amount: 900, status: 'manual_refund_recorded' },
+        { id: 'A', amountCents: 120_000, status: 'paid', isActive: true },
+        { id: 'B', amountCents: 10, status: 'unpaid', isActive: true },
+        { id: 'C', amountCents: 20, status: 'unpaid', isActive: true },
+        { id: 'D', amountCents: 90_000, status: 'manual_refund_recorded', isActive: true },
+        { id: 'E', amountCents: 50_000, status: 'unpaid', isActive: false },
       ]);
-      expect(result.rows.map((invoice) => invoice.customerName)).toEqual(['B', 'C']);
-      expect(result.total).toBe(2000);
+      expect(result.rows.map((invoice) => invoice.id)).toEqual(['B', 'C']);
+      expect(result.totalCents).toBe(30);
     });
 
     it('is zero for no Invoices', () => {
-      expect(unpaidInvoices([])).toEqual({ rows: [], total: 0 });
+      expect(unpaidInvoices([])).toEqual({ rows: [], totalCents: 0 });
     });
   });
 
