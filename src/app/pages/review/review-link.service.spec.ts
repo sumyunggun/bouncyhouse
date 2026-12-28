@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { FakeSupabase } from '../../core/testing/fake-supabase';
 import { ReviewLinkService, ReviewLinkUnusableError } from './review-link.service';
 
-const TOKEN = 'abcDEF0123456789_-abcDEF0123456789_-abcDEF0';
+const TOKEN = 'a'.repeat(43);
 
 describe('ReviewLinkService', () => {
   function setup(supabase: FakeSupabase): ReviewLinkService {
