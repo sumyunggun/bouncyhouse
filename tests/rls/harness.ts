@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
@@ -109,6 +110,27 @@ export async function applyMigrations(sql: Sql, migrationsFolder = MIGRATIONS): 
   await migrate(drizzle(sql), { migrationsFolder });
 }
 
+// An empty database as it stood after the migration `lastTag`, for checking
+// what later migrations do to rows already there.
+export async function createDbAsOf(lastTag: string): Promise<TestDb> {
+  const folder = mkdtempSync(join(tmpdir(), 'migrations-'));
+  try {
+    cpSync(MIGRATIONS, folder, { recursive: true });
+    const journalPath = join(folder, 'meta', '_journal.json');
+    const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as { entries: { tag: string }[] };
+    const last = journal.entries.findIndex((entry) => entry.tag === lastTag);
+    if (last === -1) {
+      throw new Error(`no migration ${lastTag}`);
+    }
+    writeFileSync(journalPath, JSON.stringify({ ...journal, entries: journal.entries.slice(0, last + 1) }));
+    const db = await createEmptyDb();
+    await applyMigrations(db.sql, folder);
+    return db;
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
 export async function createTestDb(): Promise<TestDb> {
   const db = await createEmptyDb();
   await applyMigrations(db.sql);
@@ -116,7 +138,7 @@ export async function createTestDb(): Promise<TestDb> {
   return db;
 }
 
-async function seed(sql: Sql): Promise<void> {
+export async function seed(sql: Sql): Promise<void> {
   await sql.begin(async (tx) => {
     await tx`insert into staff_accounts (id, email) values
       (${ID.admin}, 'admin@example.test'),

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, integer, numeric, pgTable, text, date, unique, uuid } from 'drizzle-orm/pg-core';
+import { check, integer, numeric, pgTable, text, date, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { audited } from './audit';
 import { publicInsert, roleAll, roleSelect, submittingBooking } from './rls';
 import { deliveryZones } from './delivery-zones';
@@ -91,7 +91,10 @@ export const bookingItems = pgTable(
 // event_date itself, inside its own transaction, so a Unit is never
 // double-booked for the same date (issue #36): event_date is copied from
 // the Booking onto each row so the uniqueness below can be enforced here,
-// per Unit per date, rather than by a cross-table check.
+// per Unit per date, rather than by a cross-table check. Only an active row
+// holds its Unit: the database deactivates a Booking's rows when it is
+// cancelled, rejected or deactivated, and reactivates them when it is
+// restored (migration release_booking_units).
 export const bookingItemUnits = pgTable(
   'booking_item_units',
   {
@@ -106,7 +109,7 @@ export const bookingItemUnits = pgTable(
     ...audited(),
   },
   (table) => [
-    unique('booking_item_units_unit_event_date').on(table.unitId, table.eventDate),
+    uniqueIndex('booking_item_units_unit_event_date').on(table.unitId, table.eventDate).where(sql`${table.isActive}`),
     publicInsert(
       'booking_item_units',
       sql`${submittingBooking()} and exists (select 1 from "units" where "units"."id" = ${table.unitId} and "units"."is_active")`,
