@@ -74,7 +74,7 @@ features:
       - The sidebar totals each picked item at its effective price, after any live Promotion.
       - The event date comes first; until it is chosen the sidebar asks for it and Continue to booking stays disabled.
       - Once a date is chosen, AvailabilityService reads free Unit counts through item_availability() (counts only, no Booking data), again on every date change and on Continue.
-      - Cards show how many are free that day; an item with none free shows as unavailable and cannot be added, and adding stops at the free count. Items without Units are never limited.
+      - Cards show how many are free that day; an item with none free shows as unavailable and cannot be added, and adding stops at the free count. Items without Units are never limited; an item whose Units are all deactivated is unavailable.
       - Picked items the date cannot cover are flagged in the sidebar and Continue is blocked until the date or the items change. A date before today or over two years ahead is refused.
       - When availability cannot be read the Customer may still continue; submit_booking() has the final say.
     notes: Being redesigned on branch more_cowbell-redesign. The behaviour above is the current code.
@@ -107,7 +107,8 @@ features:
       - Leaving the first step reads availability again and stops, listing the items the date cannot cover with a link back to /products, or refusing a date over two years ahead.
       - Lists Delivery Zones with their flat fee, or "price on application" when the fee is empty.
       - Submitting calls submit_booking() with an idempotency key, then replaces the form with a thank-you message and empties the draft.
-      - When submit_booking() refuses with "Not enough available for that date" it says something was just booked, lists the items now short and keeps the draft.
+      - When submit_booking() refuses with "Not enough available for that date" it says something is no longer available, lists the items now short (a deactivated item included) and keeps the draft.
+      - When submit_booking() refuses a Delivery Zone deactivated since it was chosen, it goes back to the first step, reloads the zones and asks for another, keeping the rest.
       - Shows an error line when zones cannot load or the submit fails.
       - The validation module also holds the Inquiry rules used by storefront-inquiry.
     notes: Being redesigned on branch more_cowbell-redesign. The behaviour above is the current code.
@@ -315,6 +316,8 @@ features:
     roles: [public]
     owns:
       - src/app/core/supabase.service.ts
+      - src/app/core/supabase.service.spec.ts
+      - scripts/supabase-client-parity.test.ts
       - scripts/supabase-env.ts
       - scripts/supabase-env.test.ts
       - scripts/write-env.ts
@@ -323,10 +326,14 @@ features:
       written: []
     behaviour:
       - SupabaseService builds one browser client from the anon key and URL in the generated environment files.
+      - The client is put together from auth-js, postgrest-js and storage-js, and offers auth, from, rpc and storage; Realtime and Edge Function calls are left out to keep the initial bundle small.
+      - It sends the same requests and keeps sessions under the same storage key as supabase-js's createClient; the three packages stay at the versions supabase-js depends on.
       - With either value empty it warns and every use of the client throws a clear "not configured" error.
       - scripts/write-env.ts writes the environment files from SUPABASE_URL and SUPABASE_ANON_KEY before start, build, test and typecheck.
       - The build guard in scripts/supabase-env.ts rejects values that must never ship to the browser.
     tests:
+      - src/app/core/supabase.service.spec.ts
+      - scripts/supabase-client-parity.test.ts
       - scripts/supabase-env.test.ts
     screenshots: []
     tickets: []
@@ -722,6 +729,8 @@ features:
       - The public reads only live Promotions (active, starts_at <= now() < ends_at); effective_price() prices a Catalog Item at its largest live percentage off, and submit_booking() records that price on each Booking Item.
       - save_promotion() (SECURITY INVOKER, executable by authenticated and service_role) creates or edits a Promotion and sets its active Catalog Item links in one transaction; links are deactivated or reactivated, never deleted, and only Admin's row-level security lets it write.
       - item_availability(date) (SECURITY DEFINER, executable by anon, authenticated and service_role) returns per active Catalog Item only whether it tracks Units and how many active Units are free that day; it refuses dates before today or over two years ahead with a fixed message, and the public still cannot read booking_item_units.
+      - Only an active booking_item_units row holds its Unit, one per Unit and date. Cancelling, rejecting or deactivating a Booking, or deactivating a Booking Item, deactivates its rows and frees the Units; restoring it takes them back, or is refused when another Booking has since taken one (drizzle/0038_release_booking_units.sql).
+      - submit_booking() refuses, for every caller, a deactivated Delivery Zone ("That Delivery Zone is no longer available") and, with "Not enough available for that date", a deactivated Catalog Item, an item whose Units are all deactivated, and the loser of two submissions for the same Unit.
       - claim_units_for_date() (SECURITY DEFINER, executable by anon and authenticated because submit_booking() is SECURITY INVOKER) refuses any call made outside submit_booking() before reading or locking a Unit, so the public cannot learn which Unit ids are free.
     tests:
       - tests/rls/matrix.test.ts
@@ -780,6 +789,7 @@ features:
     owns:
       - scripts/**
       - '!scripts/supabase-env*'
+      - '!scripts/supabase-client-parity.test.ts'
       - '!scripts/write-env.ts'
     tables:
       read: []

@@ -260,6 +260,20 @@
       "when": 1797933763319,
       "tag": "0036_last_admin_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798476003954,
+      "tag": "0037_active_unit_claims_unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798476004369,
+      "tag": "0038_release_booking_units",
+      "breakpoints": true
     }
   ]
 }

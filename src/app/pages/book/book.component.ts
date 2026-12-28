@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { FormErrors, validateBookingForm } from '../../core/booking-form-validation';
 import { AvailabilityService, availabilityProblemText } from '../../core/availability.service';
 import { BookingDraftService } from '../../core/booking-draft.service';
-import { BookingService, NotEnoughAvailableError } from '../../core/booking.service';
+import { BookingService, DeliveryZoneUnavailableError, NotEnoughAvailableError } from '../../core/booking.service';
 import { DeliveryZoneService } from '../../core/delivery-zone.service';
 import { DeliveryZone } from '../../core/delivery-zone.model';
 
@@ -64,10 +64,7 @@ export class BookComponent implements OnInit {
 
   ngOnInit(): void {
     this.editingDate.set(this.draft.eventDate() === '');
-    this.deliveryZoneService
-      .getAll()
-      .then((zones) => this.zones.set(zones))
-      .catch(() => this.zonesLoadError.set(true));
+    void this.loadZones();
   }
 
   get step(): (typeof STEPS)[number] {
@@ -138,14 +135,34 @@ export class BookComponent implements OnInit {
         await this.availability.refresh();
         this.showProblems.set(true);
         this.submitError.set(
-          'Something in your booking has just been booked by someone else for this date. Change the date or your items, then try again.',
+          'Something in your booking is no longer available for this date. Change the date or your items, then try again.',
         );
+      } else if (error instanceof DeliveryZoneUnavailableError) {
+        await this.askForAnotherZone();
       } else {
         this.submitError.set('Something went wrong submitting your booking. Please try again.');
       }
     } finally {
       this.submitting.set(false);
     }
+  }
+
+  private async loadZones(): Promise<void> {
+    try {
+      this.zones.set(await this.deliveryZoneService.getAll());
+      this.zonesLoadError.set(false);
+    } catch {
+      this.zonesLoadError.set(true);
+    }
+  }
+
+  // Goes back to the first step with the zones as they are now, once the
+  // chosen one can no longer be booked.
+  private async askForAnotherZone(): Promise<void> {
+    await this.loadZones();
+    this.draft.deliveryZone.set(null);
+    this.stepIndex.set(0);
+    this.errors.set({ deliveryZoneId: 'The delivery zone you chose is no longer available. Please choose another.' });
   }
 
   // Reads availability for the chosen date; false, with the reason shown,
