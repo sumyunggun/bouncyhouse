@@ -315,6 +315,8 @@ features:
     roles: [public]
     owns:
       - src/app/core/supabase.service.ts
+      - src/app/core/supabase.service.spec.ts
+      - scripts/supabase-client-parity.test.ts
       - scripts/supabase-env.ts
       - scripts/supabase-env.test.ts
       - scripts/write-env.ts
@@ -323,10 +325,14 @@ features:
       written: []
     behaviour:
       - SupabaseService builds one browser client from the anon key and URL in the generated environment files.
+      - The client is put together from auth-js, postgrest-js and storage-js, and offers auth, from, rpc and storage; Realtime and Edge Function calls are left out to keep the initial bundle small.
+      - It sends the same requests and keeps sessions under the same storage key as supabase-js's createClient; the three packages stay at the versions supabase-js depends on.
       - With either value empty it warns and every use of the client throws a clear "not configured" error.
       - scripts/write-env.ts writes the environment files from SUPABASE_URL and SUPABASE_ANON_KEY before start, build, test and typecheck.
       - The build guard in scripts/supabase-env.ts rejects values that must never ship to the browser.
     tests:
+      - src/app/core/supabase.service.spec.ts
+      - scripts/supabase-client-parity.test.ts
       - scripts/supabase-env.test.ts
     screenshots: []
     tickets: []
@@ -780,6 +786,7 @@ features:
     owns:
       - scripts/**
       - '!scripts/supabase-env*'
+      - '!scripts/supabase-client-parity.test.ts'
       - '!scripts/write-env.ts'
     tables:
       read: []
