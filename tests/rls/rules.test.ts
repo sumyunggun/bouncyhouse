@@ -517,7 +517,7 @@ describe('submitting a Booking with its items (submit_booking)', () => {
       ]);
       return { message: err.message, ...(await saved(tx, 'Partial Customer')) };
     });
-    expect(result.message).toContain('violates row-level security policy for table "booking_items"');
+    expect(result.message).toBe('Not enough available for that date');
     expect(result.bookings).toEqual([] as never);
   });
 

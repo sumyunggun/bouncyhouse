@@ -22,16 +22,22 @@ export interface BookingSubmission {
 }
 
 // submit_booking() refused the Booking because too few Units are free on
-// its date: something was booked since availability was last read.
+// its date, or an item has been deactivated: something changed since
+// availability was last read.
 export class NotEnoughAvailableError extends Error {}
 
+// submit_booking() refused the Booking because its Delivery Zone has been
+// deactivated since the Customer chose it.
+export class DeliveryZoneUnavailableError extends Error {}
+
 const NOT_ENOUGH_AVAILABLE = 'Not enough available for that date';
+const DELIVERY_ZONE_UNAVAILABLE = 'That Delivery Zone is no longer available';
 
 // Submits a Booking and its items through the database's submit_booking()
 // (drizzle/0019), which saves them together or not at all, snapshots each
 // item's effective price after any live Promotion (migration
 // effective_price_submit_booking), whatever the client shows, claims a free Unit per item where the Catalog Item has
-// any (issue #36), and is idempotent on idempotencyKey. The public cannot
+// any (issue #36), refuses a deactivated Delivery Zone or item, and is idempotent on idempotencyKey. The public cannot
 // read the Booking back (docs/spec.md §2). No payment is collected here.
 @Injectable({
   providedIn: 'root',
@@ -51,11 +57,16 @@ export class BookingService {
       idempotency_key: booking.idempotencyKey,
     });
 
-    if (error?.message.includes(NOT_ENOUGH_AVAILABLE)) {
-      throw new NotEnoughAvailableError(error.message);
+    if (!error) {
+      return;
     }
-    if (error) {
-      throw new Error(`Failed to submit Booking: ${error.message}`);
+    const message = `Failed to submit Booking: ${error.message}`;
+    if (error.message.includes(NOT_ENOUGH_AVAILABLE)) {
+      throw new NotEnoughAvailableError(message);
     }
+    if (error.message.includes(DELIVERY_ZONE_UNAVAILABLE)) {
+      throw new DeliveryZoneUnavailableError(message);
+    }
+    throw new Error(message);
   }
 }

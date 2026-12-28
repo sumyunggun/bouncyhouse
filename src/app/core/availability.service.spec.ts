@@ -16,7 +16,9 @@ describe('AvailabilityService', () => {
   const day = daysAhead(30);
 
   beforeEach(() => {
-    supabase = new FakeSupabase().withRows('catalog_items', [
+    supabase = new FakeSupabase([
+      { id: 'u-admin', email: 'admin@example.com', password: 'right-pass', roles: ['admin'] },
+    ]).withRows('catalog_items', [
       { id: 'castle', name: 'Jumping Castle', price: '500.00', kind: 'equipment' },
       { id: 'bar', name: 'Bar Service', price: '1200.00', kind: 'bar_service' },
       { id: 'tent', name: 'Cabana Tent', price: '400.00', kind: 'equipment' },
@@ -102,6 +104,29 @@ describe('AvailabilityService', () => {
     const second = availability.refresh();
     await Promise.all([first, second]);
     expect(availability.of(TENT.id)).toEqual({ state: 'available', free: 1 });
+  });
+
+  it('shows an item whose Units are all deactivated as unavailable', async () => {
+    supabase.tables.units.filter((unit) => unit['catalog_item_id'] === 'castle').forEach((unit) => (unit['is_active'] = false));
+    draft.eventDate.set(day);
+    await availability.refresh();
+    expect(availability.of(CASTLE.id)).toEqual({ state: 'unavailable' });
+  });
+
+  it('shows an item as free again once the Booking holding it is cancelled', async () => {
+    const booking = supabase.seed('bookings', { customer_name: 'Earlier', customer_contact: '+27', event_date: day });
+    const item = supabase.seed('booking_items', { booking_id: booking['id'], catalog_item_id: 'castle', quantity: 2 });
+    for (const unitId of ['castle-1', 'castle-2']) {
+      supabase.seed('booking_item_units', { booking_item_id: item['id'], unit_id: unitId, event_date: day });
+    }
+    draft.eventDate.set(day);
+    await availability.refresh();
+    expect(availability.of(CASTLE.id)).toEqual({ state: 'unavailable' });
+
+    supabase.signInAs('admin@example.com');
+    await supabase.client.from('bookings').update({ status: 'cancelled' }).eq('id', booking['id']);
+    await availability.refresh();
+    expect(availability.of(CASTLE.id)).toEqual({ state: 'available', free: 2 });
   });
 
   it('says when the date is outside the bookable window', async () => {
