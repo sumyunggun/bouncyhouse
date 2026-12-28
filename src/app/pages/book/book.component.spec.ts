@@ -218,12 +218,45 @@ describe('BookComponent (booking wizard)', () => {
       await press('Submit Booking');
 
       expect(errors()).toEqual([
-        'Something in your booking has just been booked by someone else for this date. Change the date or your items, then try again.',
+        'Something in your booking is no longer available for this date. Change the date or your items, then try again.',
       ]);
       expect(problems()).toEqual(['Jumping Castle: not available on this date']);
       expect(draft().lines()).toEqual([{ item: castle, quantity: 1 }]);
       expect(supabase.tables.bookings).toEqual([]);
     });
+
+    it('explains a refusal when an item is taken out of the catalog before submitting', async () => {
+      await startWith([castle, bar]);
+      await fillEveryStep();
+      supabase.tables.catalog_items.find((item) => item['id'] === bar.id)!['is_active'] = false;
+      await press('Submit Booking');
+
+      expect(errors()).toEqual([
+        'Something in your booking is no longer available for this date. Change the date or your items, then try again.',
+      ]);
+      expect(problems()).toEqual(['Bar Service: not available on this date']);
+      expect(supabase.tables.bookings).toEqual([]);
+    });
+  });
+
+  it('asks for another zone when the chosen one is withdrawn before submitting, keeping the rest', async () => {
+    await startWith([castle]);
+    await fillEveryStep();
+    supabase.tables.delivery_zones.find((zone) => zone['id'] === 'z-regional')!['is_active'] = false;
+    await press('Submit Booking');
+
+    expect(step()).toContain('Date and delivery');
+    expect(errors()).toEqual(['The delivery zone you chose is no longer available. Please choose another.']);
+    const zone = el.querySelector('[name="deliveryZoneId"]') as HTMLSelectElement;
+    expect([...zone.options].map((option) => option.value)).toEqual(['', 'z-local']);
+    expect(supabase.tables.bookings).toEqual([]);
+
+    await type('deliveryZoneId', 'z-local');
+    await press('Next');
+    await press('Next');
+    await press('Submit Booking');
+    expect(el.textContent).toContain("We've received your booking request");
+    expect(supabase.tables.bookings.map((booking) => booking['delivery_zone_id'])).toEqual(['z-local']);
   });
 
   it('shows the items, date, zone and total before submitting', async () => {

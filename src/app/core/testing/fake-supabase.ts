@@ -28,9 +28,11 @@ import {
 // column `effective_price`, worked out as public.effective_price() does
 // (migration effective_price_submit_booking). submit_booking() also
 // claims a free Unit per quantity for each item whose Catalog Item has
-// Units the caller can see, recording it in `booking_item_units`, and
-// refuses with "Not enough available for that date" when too few are
-// free. The `item_availability` function answers as migration
+// Units, recording it in `booking_item_units`, and refuses with "Not
+// enough available for that date" when too few are free or the Catalog
+// Item is not active, and refuses an inactive Delivery Zone. Changing
+// whether a Booking or Booking Item stands releases or takes back its
+// Units as migration release_booking_units does. The `item_availability` function answers as migration
 // item_availability does: free Unit counts per active Catalog Item,
 // counted over every row whatever the caller may read, for dates from
 // today (UTC) up to two years ahead. Promotion windows are
@@ -90,6 +92,7 @@ interface FakeSession {
 type AuthListener = (event: string, session: FakeSession | null) => void;
 
 const CONNECTION_LOST = { message: 'connection lost', code: '08006' };
+const NOT_ENOUGH_AVAILABLE = { message: 'Not enough available for that date', code: '23514' };
 
 export class FakeSupabase {
   session: FakeSession | null = null;
@@ -439,7 +442,11 @@ export class FakeSupabase {
       quantity: item['quantity'] ?? null,
       unit_price: this.effectivePrice(item['catalog_item_id']),
     }));
-    const refused = this.refuseInsert('bookings', [booking]) ?? this.refuseInsert('booking_items', lines);
+    const refused =
+      this.refuseInsert('bookings', [booking]) ??
+      this.refuseZone(args['delivery_zone_id']) ??
+      (lines.every((line) => this.isActive('catalog_items', line.catalog_item_id)) ? null : NOT_ENOUGH_AVAILABLE) ??
+      this.refuseInsert('booking_items', lines);
     if (refused) {
       return { data: null, error: refused };
     }
@@ -450,7 +457,7 @@ export class FakeSupabase {
       return units;
     });
     if (claims.some((claim) => claim === null)) {
-      return { data: null, error: { message: 'Not enough available for that date', code: '23514' } };
+      return { data: null, error: NOT_ENOUGH_AVAILABLE };
     }
     this.seed('bookings', { ...booking, id: bookingId });
     lines.forEach((line, index) => {
@@ -462,13 +469,75 @@ export class FakeSupabase {
     return { data: null, error: null };
   }
 
+  private isActive(table: FakeTable, id: unknown): boolean {
+    return this.tables[table].some((row) => row['id'] === id && row['is_active'] === true);
+  }
+
+  // Why submit_booking() would refuse the Delivery Zone: it does not exist
+  // or is not active. No zone at all is accepted.
+  private refuseZone(id: unknown): FakeResult['error'] {
+    if (id == null || this.isActive('delivery_zones', id)) {
+      return null;
+    }
+    return this.tables.delivery_zones.some((zone) => zone['id'] === id)
+      ? { message: 'That Delivery Zone is no longer available', code: '23514' }
+      : {
+          message:
+            'insert or update on table "bookings" violates foreign key constraint "bookings_delivery_zone_id_delivery_zones_id_fk"',
+          code: '23503',
+        };
+  }
+
+  // sync_booking_units(): the booking_item_units rows to switch when these
+  // Bookings or Booking Items change by `values`, and what to, or the
+  // refusal when a Unit to take back is held by another Booking.
+  unitClaimChanges(
+    table: string,
+    rows: FakeRow[],
+    values: FakeRow,
+  ): { claims: FakeRow[]; holds: boolean }[] | { refused: FakeResult['error'] } {
+    if (table !== 'bookings' && table !== 'booking_items') {
+      return [];
+    }
+    const stands = (row: FakeRow | undefined) =>
+      row?.['is_active'] === true && !['cancelled', 'rejected'].includes(String(row['status']));
+    const changes = rows
+      .map((row) => ({ row, holds: stands({ ...row, ...values }) }))
+      .filter(({ row, holds }) => stands(row) !== holds)
+      .map(({ row, holds }) => {
+        const items = this.tables.booking_items.filter((item) =>
+          table === 'bookings'
+            ? item['booking_id'] === row['id'] && (!holds || item['is_active'] === true)
+            : item['id'] === row['id'] &&
+              (!holds || stands(this.tables.bookings.find((booking) => booking['id'] === item['booking_id']))),
+        );
+        const claims = this.tables.booking_item_units.filter(
+          (claim) => claim['is_active'] !== holds && items.some((item) => item['id'] === claim['booking_item_id']),
+        );
+        return { claims, holds };
+      });
+    const taken = changes
+      .filter(({ holds }) => holds)
+      .flatMap(({ claims }) => claims)
+      .some((claim) => this.isHeld(claim['unit_id'], claim['event_date']));
+    return taken
+      ? { refused: { message: 'A Unit of this Booking has since been booked by someone else for that date', code: '23505' } }
+      : changes;
+  }
+
+  // Whether an active booking_item_units row holds the Unit on the date.
+  private isHeld(unitId: unknown, eventDate: unknown): boolean {
+    return this.tables.booking_item_units.some(
+      (claim) => claim['unit_id'] === unitId && claim['event_date'] === eventDate && claim['is_active'] === true,
+    );
+  }
+
   // The Units submit_booking() would claim for one item: none for a
-  // Catalog Item with no Units the caller can see, `quantity` free ones
+  // Catalog Item with no Units, active or not, `quantity` free ones
   // otherwise (not already `claimed` earlier in the same submission), or
   // null when too few are free on the date.
   private claimUnits(line: FakeRow, eventDate: unknown, claimed: readonly string[]): string[] | null {
-    const tracked = this.visibleRows('units').some((unit) => unit['catalog_item_id'] === line['catalog_item_id']);
-    if (!tracked) {
+    if (!this.hasUnits(line['catalog_item_id'])) {
       return [];
     }
     const free = this.freeUnits(line['catalog_item_id'], eventDate).filter((id) => !claimed.includes(id));
@@ -476,17 +545,20 @@ export class FakeSupabase {
     return free.length < quantity ? null : free.slice(0, quantity);
   }
 
-  // Ids of the Catalog Item's active Units that no booking_item_units row
-  // holds on the date, as claim_units_for_date() finds them.
+  // has_units(): whether the Catalog Item has any Unit, active or not.
+  private hasUnits(catalogItemId: unknown): boolean {
+    return this.tables.units.some((unit) => unit['catalog_item_id'] === catalogItemId);
+  }
+
+  // Ids of the Catalog Item's active Units that no active
+  // booking_item_units row holds on the date, as claim_units_for_date() finds them.
   private freeUnits(catalogItemId: unknown, eventDate: unknown): string[] {
     return this.tables.units
       .filter(
         (unit) =>
           unit['catalog_item_id'] === catalogItemId &&
           unit['is_active'] === true &&
-          !this.tables.booking_item_units.some(
-            (claim) => claim['unit_id'] === unit['id'] && claim['event_date'] === eventDate,
-          ),
+          !this.isHeld(unit['id'], eventDate),
       )
       .map((unit) => unit['id'] as string)
       .sort();
@@ -509,9 +581,7 @@ export class FakeSupabase {
     const data = this.tables.catalog_items
       .filter((item) => item['is_active'] === true)
       .map((item) => {
-        const tracksUnits = this.tables.units.some(
-          (unit) => unit['catalog_item_id'] === item['id'] && unit['is_active'] === true,
-        );
+        const tracksUnits = this.hasUnits(item['id']);
         return {
           catalog_item_id: item['id'],
           tracks_units: tracksUnits,
@@ -819,7 +889,8 @@ export class FakeSupabase {
     }
     for (const [name, columns] of Object.entries(access.unique ?? {})) {
       const key = (row: FakeRow) => JSON.stringify(columns.map((column) => row[column]));
-      const taken = new Set(this.rows(table).map(key));
+      const holding = this.rows(table).filter((row) => !access.uniqueAmongActive || row['is_active'] === true);
+      const taken = new Set(holding.map(key));
       for (const value of values) {
         const stored = { ...COLUMN_DEFAULTS[table], ...value };
         if (taken.has(key(stored))) {
@@ -916,6 +987,8 @@ interface TableAccess {
   // The table's unique constraints, by name: the columns no two rows
   // may share.
   unique?: Record<string, readonly string[]>;
+  // Whether those hold between active rows only.
+  uniqueAmongActive?: boolean;
   // The table's guard triggers: why the database refuses this insert, or
   // this change to a row; null when it accepts it.
   guardInsert?: (row: FakeRow, db: FakeSupabase) => string | null;
@@ -1019,7 +1092,7 @@ const TABLE_ACCESS: Record<string, TableAccess> = {
     checks: { booking_items_quantity_positive: (row) => Number(row['quantity']) > 0 },
   },
   // Anyone may claim active Units (only through submit_booking()); one
-  // claim per Unit and date.
+  // active claim per Unit and date.
   booking_item_units: {
     seeAll: ['admin'],
     seeActive: ['accounting'],
@@ -1029,6 +1102,7 @@ const TABLE_ACCESS: Record<string, TableAccess> = {
     update: ['admin'],
     notNull: ['booking_item_id', 'unit_id', 'event_date'],
     unique: { booking_item_units_unit_event_date: ['unit_id', 'event_date'] },
+    uniqueAmongActive: true,
   },
   inquiries: { seeAll: ['admin'], seeActive: [], insert: 'anyone', update: ['admin'] },
   delivery_zones: { seeAll: ['admin'], seeActive: 'anyone', insert: ['admin'], update: ['admin'] },
@@ -1404,8 +1478,16 @@ class FakeQuery implements PromiseLike<FakeResult> {
         if (refused) {
           return { data: null, error: refused };
         }
+        const unitClaims = db.unitClaimChanges(table, rows, values as FakeRow);
+        if ('refused' in unitClaims) {
+          return { data: null, error: unitClaims.refused };
+        }
+        const date_modified = new Date().toISOString();
         for (const row of rows) {
-          Object.assign(row, values, { date_modified: new Date().toISOString() });
+          Object.assign(row, values, { date_modified });
+        }
+        for (const { claims, holds } of unitClaims) {
+          claims.forEach((claim) => Object.assign(claim, { is_active: holds, date_modified }));
         }
       }
     }
