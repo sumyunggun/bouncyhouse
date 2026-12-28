@@ -6,7 +6,7 @@ import { routes } from '../../app.routes';
 import { FakeSupabase } from '../../core/testing/fake-supabase';
 import { ReviewComponent } from './review.component';
 
-const TOKEN = 'abcDEF0123456789_-abcDEF0123456789_-abcDEF0';
+const TOKEN = 'a'.repeat(43);
 const DAY_MS = 86_400_000;
 
 describe('ReviewComponent', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { renderEmail, TemplateError } from './templates.ts';
 
-const TOKEN = 'abcDEF0123456789_-abcDEF0123456789_-abcDEF0';
+const TOKEN = 'a'.repeat(43);
 const URL = `https://bouncy.example/review/${TOKEN}`;
 
 const request = (overrides: Record<string, unknown> = {}) => ({
